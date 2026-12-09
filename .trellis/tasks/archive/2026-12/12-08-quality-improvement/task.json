@@ -3,7 +3,7 @@
   "name": "quality-improvement",
   "title": "Eight-hour quality improvement",
   "description": "Audit and improve learning correctness, reliability, and regression coverage over eight hours",
-  "status": "in_progress",
+  "status": "completed",
   "dev_type": null,
   "scope": null,
   "package": null,
@@ -11,19 +11,23 @@
   "creator": "capyapple",
   "assignee": "capyapple",
   "createdAt": "2026-12-08",
-  "completedAt": null,
+  "completedAt": "2026-12-09",
   "branch": "main",
   "base_branch": "main",
   "worktree_path": null,
-  "commit": null,
+  "commit": "bdc79cc9c6f0153ff306f8810b132c923e175e3e",
   "pr_url": null,
   "subtasks": [],
   "children": [],
   "parent": null,
   "relatedFiles": [],
-  "notes": "Original window ended; implementation/final offline verification complete. User confirmed local work commits then archive/journal. Non-PR-backed main/base-main metadata accurate; no further continuation/push/publication.",
+  "notes": "Original window ended; implementation/final verification complete. User approved work commits, archive and journal. Work commits completed; managed wrap-up follows. Never PR-backed; main/base-main metadata accurate. No further continuation, push or publication.",
   "meta": {
     "final_verification_utc": "2026-12-08T20:36:59.843128+00:00",
-    "commit_plan_approved": true
+    "commit_plan_approved": true,
+    "work_commits": [
+      "bdc79cc9c6f0153ff306f8810b132c923e175e3e",
+      "4dfdfcc9837a2de44072bebba504b88c700b7575"
+    ]
   }
 }
