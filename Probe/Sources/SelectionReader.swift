@@ -35,7 +35,7 @@ enum SelectionReader {
         })
         let extracted = extractor.read(focused: focused)
         guard permit.isValid else { return cancelled }
-        guard let result = extracted, !app.isTerminated else {
+        guard let result = extracted, !app.isTerminated, access.hasTimeRemaining else {
             return Result(role: access.text(focused, attribute: "AXRole") ?? "未知", text: "", message: "没有读取到有效选区；目标应用可能未通过辅助功能暴露选中文字。" + access.failureDescription)
         }
         let message = result.requiresConfirmation
@@ -57,6 +57,7 @@ private final class NativeSelectionAccess: SelectionAccess {
     private let permit: SelectionCapturePermit
     private let deadline = ProcessInfo.processInfo.systemUptime + 1.5
     init(permit: SelectionCapturePermit) { self.permit = permit }
+    var hasTimeRemaining: Bool { ProcessInfo.processInfo.systemUptime < deadline }
     private var substantiveError: AXError?
     var failureDescription: String {
         if let error = substantiveError {
@@ -69,7 +70,7 @@ private final class NativeSelectionAccess: SelectionAccess {
             }
             return " \(label)（AX \(error.rawValue)）。"
         }
-        return ProcessInfo.processInfo.systemUptime >= deadline ? " 已达到读取时限。" : ""
+        return !hasTimeRemaining ? " 已达到读取时限。" : ""
     }
 
     private func succeeded(_ error: AXError) -> Bool {

@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 
 /// Keep the API key in a private per-user file outside the repository.
 enum KeyStore {
@@ -80,15 +81,34 @@ final class NotebookStore {
     private(set) var entries: [SavedAnalysis] = []
     private(set) var loadError: String?
     private let file: URL
+    /// Exact bytes last loaded or written by this instance; nil means the file was absent.
+    private var persistedData: Data?
 
     init(file: URL) {
         self.file = file
+        reload()
+    }
+
+    /// Read disk state without writing. Keep the last readable list on failure.
+    ///
+    /// A successful read publishes the disk snapshot and clears loadError. A failed
+    /// read keeps entries and the prior snapshot, sets loadError, and blocks writes
+    /// until a successful reload. A missing file is a successful empty snapshot.
+    func reload() {
         do {
-            if FileManager.default.fileExists(atPath: file.path) {
-                entries = try JSONDecoder().decode([SavedAnalysis].self, from: Data(contentsOf: file))
+            let data = try readPersistedData()
+            let loaded = try data.map { try JSONDecoder().decode([SavedAnalysis].self, from: $0) } ?? []
+            // UUID-based selection and deletion require one distinct record per identity.
+            guard Set(loaded.map(\.id)).count == loaded.count else {
+                throw AppError.message("收藏记录标识重复。")
             }
+            // Publish the list and its exact bytes only after the full decode succeeds.
+            entries = loaded
+            persistedData = data
+            loadError = nil
         } catch {
-            loadError = "收藏文件无法读取，原文件已保留。请备份后检查：\(file.path)"
+            let retained = entries.isEmpty ? "原文件已保留。" : "已保留上次可读列表，并暂停写入。"
+            loadError = "收藏文件无法读取，" + retained + "请备份后检查：\(file.path)"
         }
     }
 
@@ -109,11 +129,35 @@ final class NotebookStore {
         try persist(entries.filter { $0.id != id })
     }
 
+    /// Read the current file, treating only a missing file as an empty notebook.
+    private func readPersistedData() throws -> Data? {
+        do { return try Data(contentsOf: file) }
+        catch let error as CocoaError where error.code == .fileReadNoSuchFile { return nil }
+    }
+
     private func persist(_ updated: [SavedAnalysis]) throws {
         if let loadError { throw AppError.message(loadError) }
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        // Atomic data replacement changes its inode. Keep a separate lock file and never unlink it.
+        let descriptor = open(file.appendingPathExtension("lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        guard descriptor >= 0 else { throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno)) }
+        defer { close(descriptor) }
+        // Reject contention instead of waiting for another instance on the UI save path.
+        guard flock(descriptor, LOCK_EX | LOCK_NB) == 0 else {
+            let code = errno
+            if code == EWOULDBLOCK {
+                throw AppError.message("收藏正在被其他实例写入，未修改文件。请稍后在“我的收藏”中重新读取后重试。")
+            }
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(code))
+        }
+        // Refuse observed external changes instead of replacing favorites from a stale snapshot.
+        // The sidecar lock covers cooperating instances only, not arbitrary external programs.
+        guard try readPersistedData() == persistedData else {
+            throw AppError.message("收藏文件已被其他程序修改，未覆盖文件。请在“我的收藏”中点击“重新读取收藏”后重试。")
+        }
         let data = try JSONEncoder().encode(updated)
         try data.write(to: file, options: [.atomic, .completeFileProtectionUnlessOpen])
+        persistedData = data
         entries = updated
     }
 }

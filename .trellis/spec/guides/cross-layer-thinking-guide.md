@@ -61,9 +61,9 @@ For each boundary:
 
 ### Mistake 2: Scattered Validation
 
-**Bad**: Validating the same thing in multiple layers
+**Bad**: Each layer owns a different private copy of the same validation rule.
 
-**Good**: Validate once at the entry point
+**Good**: Give the rule one owner. Apply it at independently reachable entry points before their side effects. A settings form and a request client can both be entry points; sharing one pure policy avoids drift without assuming every caller passed through the form. Do not add duplicate checks to internal paths that cannot bypass an already validated boundary.
 
 ### Mistake 3: Leaky Abstractions
 
@@ -325,3 +325,18 @@ state correctly, but several commands still re-parsed event payload fields with
 local casts. The fix was to make the core event layer own `ThreadChannelEvent`
 and `isThreadEvent`, make `reduceChannelMetadata` the only channel metadata
 projection, and make `reduceThreads` the only thread replay reducer.
+
+---
+
+## Consumer Format And Completion Boundaries
+
+Check the actual consumer contract, not only the producer's language type. SelectEnglish defects show the distinction:
+
+- Nonempty key text is not necessarily a single-line authorization value. Use the shared local rule before credential mutation and HTTP, without echoing keys.
+- A parsed URL can still have an unusable port. Enforce the service range before save/request.
+- String grapheme count is not AX UTF-16 length. Share the protocol unit across extraction, preview and request.
+- An operation started before a deadline can return after it. Recheck after IO and final metadata before publication.
+- A decoded array of identifiable records does not prove unique identifiers. Check collection identity before publishing when consumers select/delete by ID; preserve ambiguous originals instead of silently repairing them.
+- Comparing a byte snapshot does not exclude another writer. Keep exclusion scope and stale-snapshot checks distinct; do not introduce ownership waits on the UI path.
+
+Use discriminating regressions: specific local error plus zero HTTP; unchanged disk and memory after failure; fake time advanced inside operations; separate processes for file ownership. Keep live validation separate from historical decoding, and never rewrite persisted data just to satisfy a new live-input rule. Domain details remain in [macOS selection workflows](../macos/selection-workflows.md).

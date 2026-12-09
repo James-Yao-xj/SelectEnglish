@@ -163,14 +163,14 @@ final class ResultPopup: NSObject {
         footer.addArrangedSubview(footerSpace)
         stack.addArrangedSubview(footer)
         for child in stack.arrangedSubviews { child.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true }
-        localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .keyDown]) { [weak self] event in
+        localMonitor = NSEvent.addLocalMonitorForEvents(matching: PopupMouseEvent.monitoredMouseDowns.union(.keyDown)) { [weak self] event in
             guard let self else { return event }
             if event.type == .keyDown {
                 if self.panel.isVisible && event.keyCode == 53 { self.dismiss(); return nil }
             } else { self.handleMouseDown(event) }
             return event
         }
-        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: PopupMouseEvent.monitoredMouseDowns) { [weak self] event in
             self?.handleMouseDown(event)
         }
 

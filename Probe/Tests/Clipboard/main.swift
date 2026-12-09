@@ -39,13 +39,21 @@ import Foundation
         let text = try await ClipboardSelectionTransaction.run(pasteboard: board, wait: {}, isCurrent: { true }, performCopy: { board.copy(" \n fresh \t") })
         check(text == " \n fresh \t" && board.items == original, "fresh copy and all item/type bytes roundtrip")
 
-        for payload in ["", "  \n", String(repeating: "x", count: 20_001), " " + String(repeating: "x", count: 20_000)] {
+        for payload in ["", "  \n", String(repeating: "x", count: 20_001), " " + String(repeating: "x", count: 20_000),
+                        String(repeating: "😀", count: 10_001), "e" + String(repeating: "\u{301}", count: 20_000)] {
             let fake = FakePasteboard(original)
             do {
                 _ = try await ClipboardSelectionTransaction.run(pasteboard: fake, wait: {}, isCurrent: { true }, performCopy: { fake.copy(payload) })
                 preconditionFailure("invalid text accepted")
             } catch {}
             check(fake.items == original, "failed copied text restores backup")
+        }
+        // Byte checks detect normalization that canonical String equality would hide.
+        for payload in [String(repeating: "😀", count: 10_000), "e" + String(repeating: "\u{301}", count: 19_999)] {
+            let fake = FakePasteboard(original)
+            let result = try await ClipboardSelectionTransaction.run(pasteboard: fake, wait: {}, isCurrent: { true }, performCopy: { fake.copy(payload) })
+            check(Array(result.utf8) == Array(payload.utf8) && fake.items == original,
+                  "exact UTF-16 boundary returns unchanged text and restores the clipboard backup")
         }
         let validationFailure = FakePasteboard(original)
         var validations = 0

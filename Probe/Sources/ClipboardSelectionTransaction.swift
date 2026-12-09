@@ -21,7 +21,7 @@ enum ClipboardSelectionError: Error, LocalizedError {
         case .backupUnavailable: return "无法完整备份剪贴板，未执行复制。"
         case .changed: return "剪贴板或当前选区已变化，请重新选中后重试。"
         case .noText: return "未取得新的可复制文字，请确认选区后重试。"
-        case .oversized: return "选中文字超过 20,000 字符，请缩小选区。"
+        case .oversized: return "选中文字过长（长度上限 20,000），请缩小选区。"
         case .restoreFailed: return "无法恢复剪贴板，请检查剪贴板内容。"
         }
     }
@@ -37,7 +37,7 @@ enum ClipboardSelectionError: Error, LocalizedError {
     ///   validateSource: Awaits worker-side window validation; lightweight guards run again after it.
     ///   performCopy: Sends Copy to the source. Check source identity before its side effect.
     /// Returns:
-    ///   Unchanged fresh text, limited to 20,000 characters.
+    ///   Unchanged fresh text, limited to 20,000 UTF-16 code units.
     /// Throws:
     ///   Backup, copy, timeout, cancellation, or restoration errors.
     static func run(isCurrent: @escaping () -> Bool,
@@ -90,7 +90,7 @@ enum ClipboardSelectionError: Error, LocalizedError {
                     let text = pasteboard.string() ?? ""
                     guard pasteboard.changeCount == count else { throw ClipboardSelectionError.changed }
                     guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ClipboardSelectionError.noText }
-                    guard text.count <= 20_000 else { throw ClipboardSelectionError.oversized }
+                    guard text.utf16.count <= SelectedTextLimit.maximumUTF16Units else { throw ClipboardSelectionError.oversized }
                     try checkCurrent()
                     guard pasteboard.changeCount == ownedCount else { throw ClipboardSelectionError.changed }
                     try pasteboard.restore(backup)

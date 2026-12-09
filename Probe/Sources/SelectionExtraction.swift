@@ -38,27 +38,29 @@ struct SelectionExtraction<Access: SelectionAccess> {
             guard calls < maximumCalls, now() < deadline, canContinue() else { return nil }
             calls += 1
             let value = operation()
-            return canContinue() ? value : nil
+            return canContinue() && now() < deadline ? value : nil
         }
         func selected(_ node: Access.Node) -> String? {
             if let text = call({ access.text(node, attribute: "AXSelectedText") }), !text.isEmpty {
-                return text.utf16.count <= 20_000 ? text : nil
+                return text.utf16.count <= SelectedTextLimit.maximumUTF16Units ? text : nil
             }
             if let range = call({ access.selectedRange(node) }), range.location != NSNotFound, range.location >= 0,
-               range.length > 0, range.length <= 20_000, range.location <= Int.max - range.length,
+               range.length > 0, range.length <= SelectedTextLimit.maximumUTF16Units, range.location <= Int.max - range.length,
                let text = call({ access.string(node, range: range) }), !text.isEmpty, text.utf16.count == range.length {
                 return text
             }
             if let marker = call({ access.selectedMarker(node) }),
-               let length = call({ access.length(node, marker: marker) }), length > 0, length <= 20_000,
+               let length = call({ access.length(node, marker: marker) }), length > 0, length <= SelectedTextLimit.maximumUTF16Units,
                let text = call({ access.string(node, marker: marker) }), !text.isEmpty, text.utf16.count == length {
                 return text
             }
             return nil
         }
-        func result(_ text: String, node: Access.Node, requiresConfirmation: Bool) -> Result {
-            Result(text: text, role: call({ access.text(node, attribute: "AXRole") }) ?? "未知",
-                   requiresConfirmation: requiresConfirmation)
+        func result(_ text: String, node: Access.Node, requiresConfirmation: Bool) -> Result? {
+            let role = call({ access.text(node, attribute: "AXRole") }) ?? "未知"
+            // Metadata calls share the deadline; a late result must not be published.
+            guard canContinue(), now() < deadline else { return nil }
+            return Result(text: text, role: role, requiresConfirmation: requiresConfirmation)
         }
         if let text = selected(focused) { return result(text, node: focused, requiresConfirmation: false) }
 

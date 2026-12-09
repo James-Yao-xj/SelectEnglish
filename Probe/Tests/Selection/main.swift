@@ -12,7 +12,12 @@ final class FakeAccess: SelectionAccess {
     var rangeStrings: [Int: String] = [:]
     var markerStrings: [Int: String] = [:]
     var calls: [String] = []
-    func text(_ node: Int, attribute: String) -> String? { calls.append("\(node):\(attribute)"); return texts[node]?[attribute] }
+    var onTextRead: ((String) -> Void)?
+    func text(_ node: Int, attribute: String) -> String? {
+        calls.append("\(node):\(attribute)")
+        onTextRead?(attribute)
+        return texts[node]?[attribute]
+    }
     func parent(_ node: Int) -> Int? { calls.append("\(node):parent"); return parents[node] }
     func children(_ node: Int, limit: Int) -> [Int] { calls.append("\(node):children"); return Array((descendants[node] ?? []).prefix(limit)) }
     func selectedRange(_ node: Int) -> NSRange? { calls.append("\(node):range"); return ranges[node] }
@@ -59,6 +64,27 @@ marker.markerStrings[10] = "Hello"
 marker.lengths[10] = 0
 marker.calls = []
 check(read(marker) == nil && !marker.calls.contains("1:markerString"), "empty marker range not read")
+// AX ranges count UTF-16 units, not user-perceived characters.
+let unicodeText = "A😀é"
+let unicode = FakeAccess()
+unicode.ranges[1] = NSRange(location: 0, length: 4)
+unicode.rangeStrings[1] = unicodeText
+check(read(unicode)?.text == unicodeText, "range returns complete surrogate-pair text unchanged")
+unicode.ranges[1] = NSRange(location: 0, length: 3)
+check(read(unicode) == nil, "grapheme count cannot substitute for UTF-16 range length")
+unicode.ranges = [:]
+unicode.markers[1] = 20
+unicode.lengths[20] = 4
+unicode.markerStrings[20] = unicodeText
+check(read(unicode)?.text == unicodeText, "marker returns complete Unicode selection unchanged")
+unicode.lengths[20] = 3
+check(read(unicode) == nil, "marker length uses UTF-16 units too")
+let unicodeLimit = FakeAccess()
+let allowedUnicode = String(repeating: "😀", count: 10_000)
+unicodeLimit.texts[1] = ["AXSelectedText": allowedUnicode]
+check(read(unicodeLimit)?.text == allowedUnicode, "exact 20,000 UTF-16 unit selection remains intact")
+unicodeLimit.texts[1] = ["AXSelectedText": allowedUnicode + "a"]
+check(read(unicodeLimit) == nil, "over-limit Unicode selection is rejected without truncation")
 let pdf = FakeAccess()
 pdf.texts[1] = ["AXURL": "chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/index.html"]
 pdf.descendants = [1: [2], 2: [3], 3: [1]]
@@ -105,4 +131,18 @@ var ticks: TimeInterval = 0
 let timed = SelectionExtraction(access: pdf, now: { ticks += 1; return ticks }, canContinue: { true }, maximumSeconds: 0.1)
 check(timed.read(focused: 1) == nil, "deadline bounds traversal")
 check(!pdf.calls.contains(where: { $0.contains("AXValue") }), "no whole-document attribute fallback")
+// Either selected-text or metadata calls can finish after the deadline.
+for expiredAttribute in ["AXSelectedText", "AXRole"] {
+    let lateAccess = FakeAccess()
+    lateAccess.texts[1] = ["AXSelectedText": "Late complete text", "AXRole": "AXTextArea"]
+    var elapsed: TimeInterval = 0
+    lateAccess.onTextRead = { attribute in
+        if attribute == expiredAttribute { elapsed = 2 }
+    }
+    let late = SelectionExtraction(access: lateAccess, now: { elapsed }, canContinue: { true })
+    check(late.read(focused: 1) == nil, "text or metadata returned after the deadline cannot publish a selection")
+    let expectedCalls = expiredAttribute == "AXSelectedText" ? ["1:AXSelectedText"] : ["1:AXSelectedText", "1:AXRole"]
+    check(lateAccess.calls == expectedCalls, "expired read must issue no later AX operations")
+}
+
 print("Selection: focused/range/marker/PDF scope/cycle/budget/deadline checks passed")

@@ -1,6 +1,6 @@
 # SelectEnglish 数据与隐私说明
 
-更新日期：2026-11-18。适用于本仓库的原生应用；第三方 AI、GitHub 下载服务和 macOS 自身的数据处理另由各自服务决定。
+更新日期：2026-12-09。适用于本仓库的原生应用；第三方 AI、GitHub 下载服务和 macOS 自身的数据处理另由各自服务决定。
 
 ## 读取和发送
 
@@ -23,7 +23,7 @@ v0.11.0-beta.1 / build 21 提供默认关闭的浏览器复制兼容，并要求
 | 数据 | 位置与生命周期 |
 |---|---|
 | API 密钥 | `~/Library/Application Support/SelectEnglish/Private/api-key`，UTF-8 明文；目录权限 0700，文件 0600；保存、替换或主动删除。权限限制不是加密，同用户进程或有相应权限的备份仍可能读取。 |
-| 收藏 | `~/Library/Application Support/SelectEnglish/notebook.json`，手动收藏时保存原文、结果、时间和标识；删除收藏后更新本机文件。旧备份不随应用删除。 |
+| 收藏 | `~/Library/Application Support/SelectEnglish/notebook.json`，手动收藏时保存原文、结果、时间和标识；删除收藏后更新本机文件。旧备份不随应用删除。同目录保留空的 `notebook.json.lock`，用于本版本实例之间的写入互斥，不保存原文或密钥。 |
 | 接口、模型、服务来源绑定、首次使用状态、复制兼容开关 | macOS UserDefaults，域 `com.selectenglish.probe`；密钥不放入偏好设置。 |
 | 当前选区和分析、最近一次成功结果复用 | 运行内存；不自动写入历史记录，退出后不再保留这些内存状态。 |
 

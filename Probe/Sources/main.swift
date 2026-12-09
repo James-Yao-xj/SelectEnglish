@@ -26,6 +26,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private let notebookPicker = NSPopUpButton(frame: .zero, pullsDown: false)
     private let notebookView = NSTextView()
     private let notebookState = NSTextField(wrappingLabelWithString: "")
+    private let notebookDeleteButton = NSButton(title: "删除选中收藏", target: nil, action: nil)
     private let diagnosticsState = NSTextField(wrappingLabelWithString: "")
     private let diagnosticTarget = NSPopUpButton(frame: .zero, pullsDown: false)
     private var diagnosticTimer: Timer?
@@ -186,11 +187,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         window.delegate = self
         stack.addArrangedSubview(NSTextField(wrappingLabelWithString: "保存配置后，重按或显式翻译命令直接读到的焦点选文会发送到指定的 AI 接口；复制结果和 PDF 子树候选须先确认预览。未配置时只显示原文。密钥以明文保存在本机用户私有文件中，仅当前用户可读写。旧版升级后需重新输入一次；同一服务留空可保留本地密钥，更换服务域名需输入新密钥。"))
         stack.addArrangedSubview(NSTextField(labelWithString: "完整 HTTPS 接口地址（包含 /chat/completions）"))
+        endpointField.setAccessibilityLabel("完整 HTTPS 接口地址")
         endpointField.placeholderString = "https://你的服务地址/v1/chat/completions"
         stack.addArrangedSubview(endpointField)
         stack.addArrangedSubview(NSTextField(labelWithString: "模型名称"))
+        modelField.setAccessibilityLabel("模型名称")
         stack.addArrangedSubview(modelField)
         stack.addArrangedSubview(NSTextField(labelWithString: "API 密钥（只输入新密钥，不显示已保存密钥）"))
+        keyField.setAccessibilityLabel("新 API 密钥，留空保留已保存密钥")
         keyField.placeholderString = "留空以保留已保存密钥"
         stack.addArrangedSubview(keyField)
         browserCopyToggle.target = self
@@ -205,12 +209,18 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private func makeNotebookWindow() {
         let (window, stack) = window(title: "SelectEnglish · 我的收藏", width: 760, height: 650)
         notebookWindow = window
+        notebookPicker.setAccessibilityLabel("选择收藏记录")
         notebookPicker.target = self
         notebookPicker.action = #selector(selectFavorite)
         stack.addArrangedSubview(notebookPicker)
         stack.addArrangedSubview(notebookState)
         stack.addArrangedSubview(scroll(notebookView, height: 420))
-        stack.addArrangedSubview(buttons([("删除选中收藏", #selector(deleteFavorite))]))
+        notebookDeleteButton.target = self
+        notebookDeleteButton.action = #selector(deleteFavorite)
+        notebookDeleteButton.isEnabled = false
+        let actions = buttons([("重新读取收藏", #selector(reloadNotebook))])
+        actions.addArrangedSubview(notebookDeleteButton)
+        stack.addArrangedSubview(actions)
         finishLayout(stack)
     }
 
@@ -220,6 +230,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         stack.addArrangedSubview(diagnosticsState)
         stack.addArrangedSubview(buttons([("授权辅助功能", #selector(authorize)), ("授权输入监听", #selector(authorizeInput)), ("重新启动监听", #selector(restartMonitor))]))
         stack.addArrangedSubview(NSTextField(wrappingLabelWithString: "输入监听仅用于观察鼠标和触控板手势，不监听键盘。辅助功能用于读取你选中的文字。手动检查不会自动发送 AI。"))
+        diagnosticTarget.setAccessibilityLabel("读取选区的目标应用")
         stack.addArrangedSubview(diagnosticTarget)
         stack.addArrangedSubview(buttons([("刷新应用", #selector(refreshTargets)), ("读取指定应用选区", #selector(readTarget))]))
         finishLayout(stack)
@@ -306,7 +317,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         capture(app: source, automaticallyAnalyze: true)
     }
 
-    private func showSelectionCommandError() {
+    private func showSelectionCommandError(message: String = "请先在浏览器或其他应用选中文字，再按 ⌃⌥⌘T 或打开菜单栏“译”翻译选区。") {
         invalidate()
         // A failed command must not leave an older snapshot available as the current selection.
         currentSource = ""
@@ -314,7 +325,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         sourceView.string = ""
         resultView.string = ""
         popup.requiresAnalysisConfirmation = false
-        stateLabel.stringValue = "请先在浏览器或其他应用选中文字，再按 ⌃⌥⌘T 或打开菜单栏“译”翻译选区。"
+        stateLabel.stringValue = message
         showResult()
     }
 
@@ -325,17 +336,21 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     }
 
     @objc private func showSettings() {
-        browserCopyToggle.state = UserDefaults.standard.bool(forKey: "selection.browserCopyFallback") ? .on : .off
-        endpointField.stringValue = UserDefaults.standard.string(forKey: "ai.endpoint") ?? ""
-        modelField.stringValue = UserDefaults.standard.string(forKey: "ai.model") ?? ""
-        keyField.stringValue = ""
-        settingsState.stringValue = "密钥保存在本机私有文件。从旧版升级请重新输入一次；留空可保留本地已有密钥。"
+        // Repeated presentation must not replace an open settings draft.
+        if !settingsWindow.isVisible && !settingsWindow.isMiniaturized {
+            browserCopyToggle.state = UserDefaults.standard.bool(forKey: "selection.browserCopyFallback") ? .on : .off
+            endpointField.stringValue = UserDefaults.standard.string(forKey: "ai.endpoint") ?? ""
+            modelField.stringValue = UserDefaults.standard.string(forKey: "ai.model") ?? ""
+            keyField.stringValue = ""
+            settingsState.stringValue = "密钥保存在本机私有文件。从旧版升级请重新输入一次；留空可保留本地已有密钥。"
+        }
         show(settingsWindow)
     }
     @objc private func showNotebook() { refreshNotebook(); show(notebookWindow) }
     @objc private func showDiagnostics() { refreshTargets(); refreshDiagnostics(); show(diagnosticsWindow) }
 
     private func show(_ window: NSWindow) {
+        if window.isMiniaturized { window.deminiaturize(nil) }
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
@@ -352,6 +367,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                 throw AppError.message("更换 AI 服务时必须输入该服务的新密钥，不能复用旧服务密钥。")
             }
             if !newKey.isEmpty {
+                try AIConfiguration.validateKey(newKey)
                 try KeyStore.saveBound(newKey, origin: configuration.origin)
             }
             UserDefaults.standard.set(configuration.endpoint, forKey: "ai.endpoint")
@@ -471,7 +487,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         lastCapture = "\(name) · \(result.role) · \(result.message)（AX读取 \(String(format: "%.2f", readSeconds)) 秒）" + (copyFailure ?? "")
         if result.text.isEmpty {
             stateLabel.stringValue = copyFailure ?? (AXIsProcessTrusted()
-                ? "没有读到选中文字。PDF 请重新选中后按 ⌃⌥⌘T；也可在设置中启用复制取词。"
+                ? "没有读到选文。请确认选区非空并缩短后重试（文本长度上限 20,000）；PDF 推荐按 ⌃⌥⌘T，或在设置中启用复制取词。"
                 : "请从菜单栏“译”打开触发状态，授权辅助功能后重试。")
         } else {
             switch effectiveOrigin {
@@ -495,8 +511,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         invalidate()
         currentAnalysis = nil
         resultView.string = ""
-        guard !currentSource.isEmpty else { stateLabel.stringValue = "请先在其他应用选中英文，再用力点按。"; return }
-        guard currentSource.count <= 20_000 else { stateLabel.stringValue = "原文超过 20,000 个字符，请缩短选区。"; return }
+        guard !currentSource.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { stateLabel.stringValue = "请先在其他应用选中英文，再用力点按。"; return }
+        guard currentSource.utf16.count <= SelectedTextLimit.maximumUTF16Units else { stateLabel.stringValue = "原文过长（长度上限 20,000），请缩短选区。"; return }
         popup.requiresAnalysisConfirmation = false
         let settings: AIConfiguration
         do { settings = try configuration() }
@@ -533,9 +549,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                 self.stateLabel.stringValue = "完成，共 \(String(format: "%.1f", totalSeconds)) 秒（AI \(String(format: "%.1f", aiSeconds)) 秒）。"
             } catch {
                 guard self.generation == requestGeneration, !Task.isCancelled else { return }
-                if let network = error as? URLError, network.code == .timedOut {
-                    self.stateLabel.stringValue = "请求超时（60 秒），请重试。"
-                } else { self.stateLabel.stringValue = "分析失败：\(error.localizedDescription)" }
+                self.stateLabel.stringValue = AppError.analysisStatus(for: error)
             }
             if self.generation == requestGeneration { self.analysisTask = nil; self.popup.refresh() }
         }
@@ -591,9 +605,18 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         selectFavorite()
     }
 
+    @objc private func reloadNotebook() {
+        notebook.reload()
+        refreshNotebook()
+    }
+
     @objc private func selectFavorite() {
-        guard let entry = NotebookMenuSelection.entry(for: notebookPicker.selectedItem, in: notebook.entries) else {
-            notebookView.string = "尚无收藏。"
+        let entry = NotebookMenuSelection.entry(for: notebookPicker.selectedItem, in: notebook.entries)
+        notebookDeleteButton.isEnabled = entry != nil && notebook.loadError == nil
+        guard let entry else {
+            notebookView.string = notebook.loadError == nil
+                ? "尚无收藏。"
+                : "收藏暂时无法读取，原文件已保留。请先备份文件，再检查上方的错误提示。"
             return
         }
         notebookView.string = "原文\n\(entry.source)\n\n\(entry.analysis.displayText)"
@@ -620,16 +643,23 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
 
     @objc private func restartMonitor() { monitor.start(); refreshDiagnostics() }
     @objc private func refreshTargets() {
-        let previous = diagnosticTarget.selectedItem?.tag
+        let previous = diagnosticTarget.selectedItem?.representedObject as? SelectionCommandIdentity
         diagnosticTarget.removeAllItems()
         for app in NSWorkspace.shared.runningApplications.filter({ $0.activationPolicy == .regular && $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }).sorted(by: { ($0.localizedName ?? "") < ($1.localizedName ?? "") }) {
             diagnosticTarget.addItem(withTitle: app.localizedName ?? "未知应用")
-            diagnosticTarget.lastItem!.tag = Int(app.processIdentifier)
+            diagnosticTarget.lastItem!.representedObject = SelectionCommandIdentity(pid: app.processIdentifier, launchDate: app.launchDate)
         }
-        if let previous { diagnosticTarget.selectItem(withTag: previous) }
+        if let previous, let item = diagnosticTarget.itemArray.first(where: {
+            ($0.representedObject as? SelectionCommandIdentity) == previous
+        }) { diagnosticTarget.select(item) }
     }
     @objc private func readTarget() {
-        guard let item = diagnosticTarget.selectedItem, let app = NSRunningApplication(processIdentifier: pid_t(item.tag)) else { return }
+        guard let identity = diagnosticTarget.selectedItem?.representedObject as? SelectionCommandIdentity,
+              let app = NSRunningApplication(processIdentifier: identity.pid), !app.isTerminated,
+              identity.matches(pid: app.processIdentifier, launchDate: app.launchDate) else {
+            showSelectionCommandError(message: "诊断目标已退出或改变。请刷新应用列表，重新选择目标后读取选区。")
+            return
+        }
         capture(app: app, automaticallyAnalyze: false)
     }
 
