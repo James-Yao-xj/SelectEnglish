@@ -449,3 +449,38 @@ Replaced operational-report style README with Chinese product overview, real fea
 ### Status
 
 [OK] **Completed**
+
+
+## Session 14: SelectEnglish eight-hour quality improvement
+<!-- trellis-session: v=2 fp=7b3e48abc656f593 -->
+
+**Date**: 2026-12-09
+**Task**: SelectEnglish eight-hour quality improvement
+**Branch**: `main`
+
+### Summary
+
+Completed approved background quality fixes, offline verification, local work commits and task archive.
+
+### Main Changes
+
+- Source/Unicode/input and transport correctness; notebook conflict/reload/identity protection; native usability and failure guidance.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `bdc79cc9c6f0153ff306f8810b132c923e175e3e` | fix: improve learning correctness and local reliability |
+| `4dfdfcc9837a2de44072bebba504b88c700b7575` | docs: record quality improvement evidence |
+
+### Testing
+
+- [OK] Final complete isolated offline suite plus universal unsigned build/static bundle/fingerprint checks passed.
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- Separate native/provider acceptance before any publication; no automatic continuation or push.
