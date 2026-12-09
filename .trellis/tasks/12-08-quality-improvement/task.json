@@ -1,0 +1,29 @@
+{
+  "id": "quality-improvement",
+  "name": "quality-improvement",
+  "title": "Eight-hour quality improvement",
+  "description": "Audit and improve learning correctness, reliability, and regression coverage over eight hours",
+  "status": "in_progress",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "capyapple",
+  "assignee": "capyapple",
+  "createdAt": "2026-12-08",
+  "completedAt": null,
+  "branch": "main",
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "Original window ended; implementation/final offline verification complete. User confirmed local work commits then archive/journal. Non-PR-backed main/base-main metadata accurate; no further continuation/push/publication.",
+  "meta": {
+    "final_verification_utc": "2026-12-08T20:36:59.843128+00:00",
+    "commit_plan_approved": true
+  }
+}
