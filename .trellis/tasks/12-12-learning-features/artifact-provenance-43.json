@@ -1,0 +1,185 @@
+{
+  "inspected_at_utc": "2026-12-12T08:17:59.600168+00:00",
+  "app": ".build/learning-features/SelectEnglish.app",
+  "files": [
+    "Contents/Info.plist",
+    "Contents/MacOS/SelectEnglishProbe",
+    "Contents/Resources/LICENSE",
+    "Contents/Resources/PRIVACY.md"
+  ],
+  "architectures": [
+    "arm64",
+    "x86_64"
+  ],
+  "minimum_versions": [
+    "13.0",
+    "13.0"
+  ],
+  "system_dependencies": [
+    "/System/Library/Frameworks/AVFAudio.framework/Versions/A/AVFAudio",
+    "/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit",
+    "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/ApplicationServices",
+    "/System/Library/Frameworks/CFNetwork.framework/Versions/A/CFNetwork",
+    "/System/Library/Frameworks/Carbon.framework/Versions/A/Carbon",
+    "/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation",
+    "/System/Library/Frameworks/CoreGraphics.framework/Versions/A/CoreGraphics",
+    "/System/Library/Frameworks/Foundation.framework/Versions/C/Foundation",
+    "/usr/lib/libSystem.B.dylib",
+    "/usr/lib/libobjc.A.dylib",
+    "/usr/lib/swift/libswiftAVFoundation.dylib",
+    "/usr/lib/swift/libswiftAppKit.dylib",
+    "/usr/lib/swift/libswiftCore.dylib",
+    "/usr/lib/swift/libswiftCoreAudio.dylib",
+    "/usr/lib/swift/libswiftCoreFoundation.dylib",
+    "/usr/lib/swift/libswiftCoreImage.dylib",
+    "/usr/lib/swift/libswiftCoreMIDI.dylib",
+    "/usr/lib/swift/libswiftCoreMedia.dylib",
+    "/usr/lib/swift/libswiftDarwin.dylib",
+    "/usr/lib/swift/libswiftDispatch.dylib",
+    "/usr/lib/swift/libswiftIOKit.dylib",
+    "/usr/lib/swift/libswiftMetal.dylib",
+    "/usr/lib/swift/libswiftOSLog.dylib",
+    "/usr/lib/swift/libswiftObjectiveC.dylib",
+    "/usr/lib/swift/libswiftQuartzCore.dylib",
+    "/usr/lib/swift/libswiftSpatial.dylib",
+    "/usr/lib/swift/libswiftUniformTypeIdentifiers.dylib",
+    "/usr/lib/swift/libswiftXPC.dylib",
+    "/usr/lib/swift/libswift_Concurrency.dylib",
+    "/usr/lib/swift/libswiftos.dylib",
+    "/usr/lib/swift/libswiftsimd.dylib"
+  ],
+  "input_manifest": [
+    {
+      "path": "LICENSE",
+      "sha256": "bb434380ebc02744f50f94f8b18c981b6b39005fc26099f9f9a1711ad8d2ee4a"
+    },
+    {
+      "path": "PRIVACY.md",
+      "sha256": "b2257c42ead11a4fddaf1e695266423bb8f98b78d8677e7bb9cd9233d64624a5"
+    },
+    {
+      "path": "Probe/Info.plist",
+      "sha256": "cd5b7d1a0f88d06c47ce0b3661957fca9cb27006478046e01fcb0538e3c88241"
+    },
+    {
+      "path": "Probe/Sources/Analysis.swift",
+      "sha256": "7c18478373890bd901b7be811107203c8facff2f7c627c9d3d9ebce0fb007c69"
+    },
+    {
+      "path": "Probe/Sources/BrowserCopyFallback.swift",
+      "sha256": "8a19f73f6c69db5591cde7e54408f678d258c525d5c8d20f744d46a01c64a228"
+    },
+    {
+      "path": "Probe/Sources/ClipboardSelectionTransaction.swift",
+      "sha256": "8e34d1f0ce0c981e17feeea264cb6af257b6b6a2506f3e9f6dbaaaf4df924023"
+    },
+    {
+      "path": "Probe/Sources/DeferredCaptureTriggerState.swift",
+      "sha256": "c82fb5073648d4213fb9b97cca3930b40cce34bbdafde12a9de1baa2aad57d2d"
+    },
+    {
+      "path": "Probe/Sources/ForceClickMonitor.swift",
+      "sha256": "307e629df0da932e852ccd77d3b96667f0ca7529c1a33952d93aba79ed03e998"
+    },
+    {
+      "path": "Probe/Sources/GestureGate.swift",
+      "sha256": "856606b4cc88843922ad90a028647abe49fdc419e712f1ccdc602b4f57e39a19"
+    },
+    {
+      "path": "Probe/Sources/NotebookCardExport.swift",
+      "sha256": "d87013797b57a0c63b876ea95c720555ecd44192f872be686510733fd3fe56c2"
+    },
+    {
+      "path": "Probe/Sources/NotebookExport.swift",
+      "sha256": "c0e3acacb16e5666c7300b924c686d28143e3599c678cc68a81e696eb46d1687"
+    },
+    {
+      "path": "Probe/Sources/NotebookImport.swift",
+      "sha256": "1efa695ce97c94bc181bbae4a03b52bddf72823960432c22ed6f599d98466e1e"
+    },
+    {
+      "path": "Probe/Sources/NotebookImportCoordinator.swift",
+      "sha256": "339155f902fadcd95be1e6cf4791ff1b28a2aa9e26d13011d1b777aa629cf914"
+    },
+    {
+      "path": "Probe/Sources/NotebookMenuSelection.swift",
+      "sha256": "288138a76ca98c7a57666b99ee233befb53efcffd5cd3fdf9ab72f5be57a1af1"
+    },
+    {
+      "path": "Probe/Sources/NotebookReviewSession.swift",
+      "sha256": "9f63ab6bd362e10e652ce67976c13c96bc682f4ac42a82f4f260c48ca9279da3"
+    },
+    {
+      "path": "Probe/Sources/NotebookSearch.swift",
+      "sha256": "52d5f119b7289098fdb779c1bc20d9c9bff39b20f057c961864808dcdd5932c6"
+    },
+    {
+      "path": "Probe/Sources/NotebookSearchCoordinator.swift",
+      "sha256": "32e21be564f9adf4a36b3fbd76b12f8ec269e909bee0f7fd0d247bb6025836c1"
+    },
+    {
+      "path": "Probe/Sources/OnboardingPolicy.swift",
+      "sha256": "2b34ec88c6d6a25869f32bdfb3b43e6ec219d47e7ffc558abe14a4a8b1a4890a"
+    },
+    {
+      "path": "Probe/Sources/PopupDismissalState.swift",
+      "sha256": "d7b8435031a4de89296c4f95f71e6f5c407dce2c3e2062f3fd8bb8fe0840a97f"
+    },
+    {
+      "path": "Probe/Sources/PopupGeometry.swift",
+      "sha256": "35764cb9ffe779fc13154d147ab74666d5d9813a06f22e38dd76d83567ef4c79"
+    },
+    {
+      "path": "Probe/Sources/PopupMouseEvent.swift",
+      "sha256": "6a3ab5e0ebdd82432a576c77a3b885018ba7d1e46c69f42bde095a6fdde8fcfc"
+    },
+    {
+      "path": "Probe/Sources/ResultPopup.swift",
+      "sha256": "a2c9f9cdfa9b1506634706d0d5370e73f8fb5ea3a61218f073f048f8a1995173"
+    },
+    {
+      "path": "Probe/Sources/SelectedTextLimit.swift",
+      "sha256": "6a02cbffcbc2bb1062d44cf50e9e61168cb211485a0dd225bf1122569910331a"
+    },
+    {
+      "path": "Probe/Sources/SelectionCapturePermit.swift",
+      "sha256": "529b755b45052db1b5923bf8d260bb97703e75ed4ba8fae0b6ecda433cd6ad03"
+    },
+    {
+      "path": "Probe/Sources/SelectionCommand.swift",
+      "sha256": "2ae169cdefb8eefc718641e16b76816607c6392cf1524055b0f12d7c64533b7b"
+    },
+    {
+      "path": "Probe/Sources/SelectionExtraction.swift",
+      "sha256": "ddfaae865a239485868265b771989c7939e93a21b0e91b0db4bee2a4cb37a333"
+    },
+    {
+      "path": "Probe/Sources/SelectionReader.swift",
+      "sha256": "d74ef21c9f8743a24400139c91d0a7ce3d723717f06d40fbe008975df1ffe9b4"
+    },
+    {
+      "path": "Probe/Sources/SpeechPlayback.swift",
+      "sha256": "edd9f6d60ba55e73a0b379a04880963feed16d188d429001877f9f31f1e220f3"
+    },
+    {
+      "path": "Probe/Sources/Storage.swift",
+      "sha256": "76b216e3f56b3f4ef7d87a30e84486c19cece287a9b23ebf9830002e3956f9aa"
+    },
+    {
+      "path": "Probe/Sources/SystemSpeechEngine.swift",
+      "sha256": "e7022887a061ed476f49f9257374102343fd0220caca0021b9f91c061ba56411"
+    },
+    {
+      "path": "Probe/Sources/main.swift",
+      "sha256": "1466298dd72bf37b074f6b349ab2addb35a8a96414009ddb4e0ca393327e4f83"
+    },
+    {
+      "path": "Probe/build.sh",
+      "sha256": "ef816854b88c4b44461fc5e711f8e846525725dfe010fea278f07d92359417c6"
+    }
+  ],
+  "source_input_sha256": "e28101df7e1138a58a9c6fc5fef117d20a4ffdb028e9936ead89418316eef693",
+  "executable_sha256": "d4d08973cf316ac0ed0ab967eadd488534b9d97c24649b575f90e5a299e6108f",
+  "scope": "Static metadata/content checks only; no runtime OS13/Intel/native/audio/model verification"
+}
+

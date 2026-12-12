@@ -1,0 +1,70 @@
+# Implementation
+
+- [x] Inspect clean baseline, previous task and native notebook flow.
+- [x] Record user authorization/no-question override and new eight-hour deadline.
+- [x] Implement pure search policy and meaningful Unicode/history/order/identity tests.
+- [x] Wire native search/count/no-match states, preserving UUID delete targeting and errors.
+- [x] Run isolated offline suite, then unsigned universal build without launch.
+- [x] Update spec, usage docs and evidence; select next useful feature.
+- [x] Implement read-only recall snapshot/reveal/navigation and meaningful regressions.
+- [x] Finish recall build/spec review; choose explicit portable favorites export next.
+- [x] Implement explicit snapshot export on a utility queue with literal UTF8 serializer and temp-file failure tests.
+- [x] Complete export build/full-scope state review; next assess saved-vocabulary recall.
+- [x] Add contextual vocabulary practice mode, shared eligibility, native availability and historical/Unicode/answer-isolation regressions.
+- [x] Complete vocabulary build/review; next assess fixed-expression recall using existing saved fields.
+- [x] Implement saved-expression recall with typed cards/shared historical formatting and focused regressions.
+- [x] Finish expression suite/build and cumulative state review; next assess in-memory per-card re-practice marks.
+- [x] Add in-memory per-card re-practice marks and marked-only rounds with identity/reset/no-write tests.
+- [x] Finish re-practice build; next assess optional shuffle-and-restart with content/multiplicity invariants.
+- [x] Implement optional shuffle-and-restart using fresh immutable snapshots and content/multiplicity regressions.
+- [x] Finish shuffle checks/build.
+- [x] Review cumulative integration/error states and synthetic search scale;5000-record miss costs219.61ms in pure synchronous search.
+- [x] Address evidenced search responsiveness with serial cancellable latest-query publication and visible-action snapshot.
+- [x] Verify suite/build10 and split oversized notebook learning code-spec to remove injection truncation.
+- [x] Review async action transitions; implement explicit native JSON backup of current results with protected destination policy.
+- [x] Verify full suite11/refined export tests/universal build11 and privacy-resource freshness.
+- [x] Implement reverse recall in all modes, shared eligibility and captured direction through marked/shuffled rounds.
+- [x] Complete reverse suite12/build12/spec review.
+- [x] Review learning-flow integration and installed SDK speech feasibility/type-check, with no audio/voice enumeration.
+- [x] Implement explicit Alex-only system speech using lazy effects, fake-engine tests/request-identity relay; full isolated suite14 and unsigned universal build14 passed.
+- [x] Review speech lifecycle; add explicit recall pronunciation with reverse-answer gating/shared engine/lifecycle and all-mode regressions.
+- [x] Full isolated suite15/unsigned universal build15/context and privacy-resource checks passed.
+- [x] Cumulative interaction review; optional10/20/all short rounds with selected-start/no-wrap semantics and25-record all-mode/direction regressions.
+- [x] Full isolated suite16/unsigned universal build16/context+diff/resource checks passed.
+- [x] Plan safe explicit JSON import; implement pure bounded decode/additive preview with byte-aware conflicts/base fingerprint.
+- [x] Full isolated suite17 (including exact/over50MiB)/unsigned universal build17/context+diff checks passed.
+- [x] Guarded NotebookStore.applyImport with stale/load-error/no-op/real atomic failure/retry and separate-process busy regressions; all Storage test inputs updated.
+- [x] Complete isolated suite18/unsigned universal build18/context+diff/resource checks passed.
+- [x] Add bounded protected regular-file reader with raw/history/50MiB/alias/permission/FIFO regressions; suite19/build19/context+diff passed.
+- [x] Add explicit native file/preview/apply flow plus serial cancelled preparation, frozen counts/base/whole-store scope, no late-close preview/commit; fake-only async regressions.
+- [x] Complete isolated suite20/unsigned universal build20/context+diff/current4file bundle/resources passed.
+- [x] Cumulative source review; add preparing-only explicit import cancellation and fixed notebook/card AX names, universal build21 passed.
+- [x] Explicit chronological display with stable ties/worker cancellation/visible-action snapshots; full suite22/universal build22 passed.
+- [x] Actual unique-card reveal coverage (no mastery/grades/persistence), all-mode/direction/raw/no-write regressions and full suite23/build23 passed.
+- [x] Explicit first-unrevealed navigation with hidden-answer/audio/no-count/no-deck effects; all-mode/direction regressions/full suite24/universal build24 passed.
+- [x] Cumulative full-scope source/test dependency review, no new blocking issue; review.md evidence/limits/deferred-native matrix.
+- [x] Shared runtime normal/slow preference, stop/no-auto-replay/lazy/fake SDK-rate regressions; full suite26/universal build26 passed.
+- [x] Structured Q/A CSV with independent Python parsing/typed mode+direction/protected bounded write; full suite27/refined50-card test/universal build27 passed.
+- [x] Reproduced CSV quote+combining delimiter corruption; literal-only escape fix/independent Unicode regression/full suite28/build28 and break-loop spec capture.
+- [x] Single-line bounded favorites preview labels with whitespace/Unicode/pathological-grapheme/raw-byte/UUID-collision regressions; full isolated suite29 and unsigned universal build29 passed.
+- [x] Ordered restart of exact current round, single/short/marked/permuted/full snapshot tests and native same-row restart menu; full suite31/build31 passed.
+- [x] Window-scoped Edit Command-F with nonnil/key-window/action guards, current SDK protocol and unsigned universal build32; no native focus execution.
+- [x] Managed-window Command-W with sheet/popup exclusions/normal performClose path, SDK source review and unsigned universal build33; no actual close execution.
+- [x] Reproduced accepted compact50MiB backup exporting above input cap; aligned JSON output bound, exact/one-byte-over destination/store regressions, full suite34/build34 passed.
+- [x] Retained export outcome/progress across pending search publication with loadError priority/no search restart; source causal review and unsigned build35 passed.
+- [x] Exact current-round CSV pure overload preserving subset/order/state; independent-parser regressions/full suite37/build37 passed; native action pending.
+- [x] Protected current-round writer/native save action with panel identity/close/status/no-body-refresh ownership, temp-file tests/full suite38/build38 passed (native acceptance deferred).
+- [x] Aligned notebook-result choosing identity/visible guard/close invalidation with current-round flow; build39 passed, deferred native checklist expanded.
+- [x] Measured full-deck work for short rounds; bounded selected/fallback stream with sparse/dense differential regressions, full suite40/build40 passed.
+- [x] In-app scrollable help now explains delivered learning/export/import/speech/keyboard flows with accurate labels/data scope; refined universal build41 passed, no native UI.
+- [x] One task-only final-publication guard mutation is detected by existing fake async test with controlled exit1; production unchanged, mutant removed.
+- [x] Current task-app static4file/resources/systemdeps/minos13/universal checks and deterministic32-input/executable fingerprints recorded43 without rebuild/launch.
+- [x] Private recall draft foundation/round+card stale-edit guard, raw/reset/coverage/audio invariants and output/store exclusion; full suite44/refined Werror CSV/build44 passed.
+- [x] Explicit accessory recall draft editor with guarded Keep/Cancel/stale lifecycle/native-only own-draft body, no automatic grades/persistence; refined build45 passed, native acceptance deferred.
+- [x] Popup Escape now requires its own originating window; synthetic owner-routing/pending-state regressions/full suite46/build46 passed, no global listener expansion.
+- [x] Captured Escape event-ownership five-dimension retrospective and shared cross-layer rule; source-only follow-up/context budget check47, no runtime changes.
+- [x] Explicit same-card hide/reveal preserves draft/marks/past coverage and relocks reverse audio; focused Werror/full suite51/unsigned universal build51 passed.
+- [x] Added fake-only speech owner-deallocation/zero-factory/late-completion assertions; focused Werror compile/fresh nice10 test61 passed, no product change/rebuild.
+- [x] Original improvement window ended; final full-scope offline suite/static/context review and report completed, native acceptance explicitly deferred.
+
+Use task-local test-isolated.py and build-isolated.py. No default daily build outputs, actual clipboard/AX/credentials or live requests. Existing unrelated tasks remain untouched. User explicitly forbids questions; do not reinstate markdown approval questions during this window.

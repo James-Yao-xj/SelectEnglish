@@ -1,0 +1,10 @@
+{"file": ".trellis/spec/macos/index.md", "reason": "Native UI, historical notebook and background privacy contracts"}
+{"file": ".trellis/spec/macos/selection-workflows.md", "reason": "UUID identity, reload, locking and Unicode boundaries"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Pure search projection and UI effect boundaries"}
+{"file": ".trellis/spec/macos/notebook-learning.md", "reason": "Local notebook search/worker/recall/export executable contracts and tests"}
+{"file": ".trellis/tasks/12-12-learning-features/research/system-speech.md", "reason": "Installed SDK evidence and no-audio fake-first speech implementation boundaries"}
+{"file": ".trellis/spec/macos/speech-playback.md", "reason": "Explicit source speech effects, native relay identity, lifecycle and fake-only validation"}
+{"file": ".trellis/spec/macos/notebook-import.md", "reason": "Native JSON decode/additive plan and staged safe import contracts"}
+{"file": ".trellis/tasks/12-12-learning-features/review.md", "reason": "Interim cumulative feature evidence, explicit limits and deferred native acceptance"}
+{"file": ".trellis/spec/macos/notebook-round-export.md", "reason": "Current immutable round CSV projection and staged native effect ownership; preserve exact subsets and caller state"}
+{"file": ".trellis/spec/macos/notebook-drafts.md", "reason": "Private recall draft model/edit ownership and staged own-UI capture/output exclusion contracts"}

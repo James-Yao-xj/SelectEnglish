@@ -1,0 +1,52 @@
+Gesture gate: 4 checks passed
+PASS: background credential read and post-read cancellation (fake reader only)
+PASS: isolated local credential save/replace/reopen/delete/modes/UTF-8/I/O failures
+PASS: isolated provider binding fails closed before/after mutation and on same-origin errors
+PASS: actual redirect delegate rejects same-origin, cross-origin and downgrade decisions (unresumed task)
+PASS: request contract and structured success
+PASS: plain/fenced JSON line endings and redacted incomplete/extra-content rejection
+PASS: serialized official DeepSeek host/model boundaries
+PASS: exact single-word vocabulary, case/boundary punctuation and preserved inflection
+PASS: sentence vocabulary provenance, technical boundaries and multiline source forms
+PASS: expression source spans, inflections, whitespace, separated idioms and HTTP rejection
+PASS: isolated alphanumeric and plus-suffix terms require exact vocabulary; fragments and sentences may stay empty
+PASS: learning order, contextual vocabulary, single word, optional empty arrays, and live schema validation
+PASS: HTTP error redaction
+PASS: HTTP status guidance, secret redaction and no automatic retries
+PASS: malformed and empty response
+PASS: blank and Unicode-whitespace response content classified as empty
+PASS: timeout and cancellation
+PASS: pre-entry cancellation prevents HTTP requests
+PASS: network failure guidance and app error preservation
+PASS: endpoint and length limits
+PASS: service port bounds, exact custom endpoints and zero invalid-port requests
+PASS: historical favorites open unchanged and coexist with new records
+PASS: over-limit historical Unicode sources remain readable, unchanged and compatible with new saves
+PASS: production notebook menu identity prevents stale-selection wrong deletion
+PASS: stale notebook save/delete and post-load corruption preserve disk and memory
+PASS: external notebook removal, read failure, and restored-snapshot retry
+PASS: real temporary-filesystem write failure preserves favorites and permits retry
+PASS: explicit notebook reload, failed-read retention, write block, repair and historical recovery
+PASS: duplicate notebook identity rejection, retained snapshot and repair recovery
+PASS: notebook persistence, deletion, corruption preservation
+PASS: cross-process notebook contention, preservation, release/retry and stable sidecar
+PASS: four simultaneous actual-store writer pairs reject unacknowledged overwrite
+Notebook search checks passed
+Notebook async search checks passed
+Notebook review checks passed
+Notebook export checks passed
+Notebook import decode/preview/atomic apply checks passed (temporary stores; no native file panel)
+Notebook async import checks passed (fake readers; no files/panels/commits)
+Notebook CSV card export checks passed (independent Python parser; temporary files only)
+Speech checks passed (fake engine only; no voice query or audio)
+Popup geometry: edge, monitor, menu-strip, and stable-anchor checks passed
+Popup dismissal: pending, event-order, supersession and visible/idle checks passed
+Popup keyboard: foreign/unknown owner forwarding and popup-only Escape checks passed
+Popup mouse events: all buttons, recorded positions, visible dismissal and pending cancellation passed
+Onboarding: fresh, seen, configured, and partial-setup decisions passed
+Selection: focused/range/marker/PDF scope/cycle/budget/deadline checks passed
+Browser copy: targeted Command-C intent/source/cancel/creation/cleanup checks passed (fake poster only)
+PASS: clipboard fresh copy, lossless backup, failures, bounds, cancellation and concurrent-copy preservation
+Selection command source, window and preview action-routing checks passed
+Deferred trigger: event time, click ordering, cancellation and supersession checks passed
+Capture cancellation: active-call discard, zero queued AX and latest serial request checks passed

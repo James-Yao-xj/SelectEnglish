@@ -1,0 +1,31 @@
+{
+  "id": "learning-features",
+  "name": "learning-features",
+  "title": "Eight-hour learning feature improvements",
+  "description": "Autonomous background-only eight-hour feature development authorized 2026-12-12; improve retrieval and active learning without foreground interaction or questions.",
+  "status": "in_progress",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "capyapple",
+  "assignee": "capyapple",
+  "createdAt": "2026-12-12",
+  "completedAt": null,
+  "branch": "main",
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {
+    "windowStartUTC": "2026-12-12T03:13:37Z",
+    "windowDeadlineUTC": "2026-12-12T11:13:37Z",
+    "authorization": "User explicitly requested autonomous implementation and no questions, overriding local confirmation gates. Background-only; no push/publish/live APIs/user data access.",
+    "scheduledTaskId": "scheduled-task:b0767907-4f82-4b66-b75e-915192e5a98c"
+  }
+}
