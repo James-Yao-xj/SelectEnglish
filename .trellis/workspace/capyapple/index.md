@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 14
-- **Last Active**: 2026-12-09
+- **Total Sessions**: 15
+- **Last Active**: 2026-12-12
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~486 | Active |
+| `journal-1.md` | ~525 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 15 | 2026-12-12 | Local notebook learning workflows | `eef503dbbdabbd795a738e901d23e2ed9486164a`, `cbb6abe1284f0eccd2b829023e001e4546be5db9` | `main` |
 | 14 | 2026-12-09 | SelectEnglish eight-hour quality improvement | `bdc79cc9c6f0153ff306f8810b132c923e175e3e`, `4dfdfcc9837a2de44072bebba504b88c700b7575` | `main` |
 | 13 | 2026-11-09 | Rewrite reader-facing README | `3aea968684379b3c26297cb84f2444ff99899d55` | `main` |
 | 12 | 2026-11-08 | Prepare public beta distribution and onboarding | `5a37379`, `184d20c`, `4434e8a` | `main` |

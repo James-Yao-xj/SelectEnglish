@@ -484,3 +484,42 @@ Completed approved background quality fixes, offline verification, local work co
 ### Next Steps
 
 - Separate native/provider acceptance before any publication; no automatic continuation or push.
+
+
+## Session 15: Local notebook learning workflows
+<!-- trellis-session: v=2 fp=659b8ef6a2350f95 -->
+
+**Date**: 2026-12-12
+**Task**: Local notebook learning workflows
+**Branch**: `main`
+
+### Summary
+
+Completed the authorized background-only improvement window and local learning features. Final offline verification passed; native UI/audio/model/hardware acceptance remains deferred. Local work only, no push or publication.
+
+### Main Changes
+
+- Add cancellable ordered favorites search and fixed bidirectional sentence/word/expression recall, short rounds, marks, reveal coverage, private drafts and same-card hide.
+- Add protected TXT/JSON/CSV and exact-deck export, bounded additive frozen-preview import, installed-Alex-only explicit normal/slow speech and popup event ownership safeguards.
+- Capture executable contracts, consumer-boundary retrospectives, rejected research and precise offline/native evidence limits; archive only this never-PR-backed main task.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `eef503dbbdabbd795a738e901d23e2ed9486164a` | feat: add local notebook learning workflows |
+| `cbb6abe1284f0eccd2b829023e001e4546be5db9` | docs: record learning feature evidence |
+
+### Testing
+
+- [OK] Final complete task-isolated offline suite passed, including fake owner-release speech assertions; no user data or live provider/audio.
+- [OK] Unsigned arm64+x86_64 build51 remained current; final static four-file/resources/system-dependency/minOS checks and expected three input changes passed, no rebuild.
+- [OK] Context9/10 bounds, helper syntax/archived repository discovery and three rewritten manifest references passed. Two original historical JSON terminal blank lines retained as documented formatting exceptions.
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- Separate permitted foreground acceptance for layout, keyboard/IME/VoiceOver, installed/missing Alex and audible stop; real model, OS13 and Intel hardware remain unverified.
