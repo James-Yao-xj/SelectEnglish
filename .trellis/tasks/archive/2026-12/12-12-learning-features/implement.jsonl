@@ -2,7 +2,7 @@
 {"file": ".trellis/spec/macos/selection-workflows.md", "reason": "UUID identity, reload, locking and Unicode boundaries"}
 {"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Pure search projection and UI effect boundaries"}
 {"file": ".trellis/spec/macos/notebook-learning.md", "reason": "Local notebook search/worker/recall/export executable contracts and tests"}
-{"file": ".trellis/tasks/12-12-learning-features/research/system-speech.md", "reason": "Installed SDK evidence and no-audio fake-first speech implementation boundaries"}
+{"file": ".trellis/tasks/archive/2026-12/12-12-learning-features/research/system-speech.md", "reason": "Installed SDK evidence and no-audio fake-first speech implementation boundaries"}
 {"file": ".trellis/spec/macos/speech-playback.md", "reason": "Explicit source speech effects, native relay identity, lifecycle and fake-only validation"}
 {"file": ".trellis/spec/macos/notebook-import.md", "reason": "Native JSON decode/additive plan and staged safe import contracts"}
 {"file": ".trellis/spec/macos/notebook-round-export.md", "reason": "Current immutable round CSV projection and staged native effect ownership; preserve exact subsets and caller state"}

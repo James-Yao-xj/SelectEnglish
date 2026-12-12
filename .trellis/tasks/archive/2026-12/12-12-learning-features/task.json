@@ -3,7 +3,7 @@
   "name": "learning-features",
   "title": "Eight-hour learning feature improvements",
   "description": "Autonomous background-only eight-hour feature development authorized 2026-12-12; improve retrieval and active learning without foreground interaction or questions.",
-  "status": "in_progress",
+  "status": "completed",
   "dev_type": null,
   "scope": null,
   "package": null,
@@ -11,21 +11,26 @@
   "creator": "capyapple",
   "assignee": "capyapple",
   "createdAt": "2026-12-12",
-  "completedAt": null,
+  "completedAt": "2026-12-12",
   "branch": "main",
   "base_branch": "main",
   "worktree_path": null,
-  "commit": null,
+  "commit": "eef503dbbdabbd795a738e901d23e2ed9486164a",
   "pr_url": null,
   "subtasks": [],
   "children": [],
   "parent": null,
   "relatedFiles": [],
-  "notes": "",
+  "notes": "Authorized window ended; final offline suite/static verification passed. Native UI/audio/model/hardware acceptance deferred. Local unpublished work, never PR-backed; documented main/base-main archive override.",
   "meta": {
     "windowStartUTC": "2026-12-12T03:13:37Z",
     "windowDeadlineUTC": "2026-12-12T11:13:37Z",
     "authorization": "User explicitly requested autonomous implementation and no questions, overriding local confirmation gates. Background-only; no push/publish/live APIs/user data access.",
-    "scheduledTaskId": "scheduled-task:b0767907-4f82-4b66-b75e-915192e5a98c"
+    "scheduledTaskId": "scheduled-task:b0767907-4f82-4b66-b75e-915192e5a98c",
+    "workCommits": [
+      "eef503dbbdabbd795a738e901d23e2ed9486164a",
+      "cbb6abe1284f0eccd2b829023e001e4546be5db9"
+    ],
+    "finalVerifiedUTC": "2026-12-12T11:22:25.796555+00:00"
   }
 }
