@@ -7,6 +7,10 @@ struct Analysis: Codable, Equatable {
         let meaning: String
         let usage: String
         let example: String
+
+        var displayText: String {
+            "\(phrase)\n释义：\(meaning)\n用法：\(usage)\n例句：\(example)"
+        }
     }
     struct Vocabulary: Codable, Equatable {
         let word: String
@@ -119,6 +123,13 @@ struct Analysis: Codable, Equatable {
         return false
     }
 
+    private var hasHistoricalSections: Bool { vocabulary == nil || sentenceExplanation == nil }
+
+    /// Keep the historical qualification in every presentation of saved expressions.
+    var expressionHeading: String {
+        hasHistoricalSections ? "历史表达（旧记录未区分固定搭配）" : "固定表达"
+    }
+
     /// Share the same content order between the attributed popup and stored-result view.
     var displaySections: [(heading: String, text: String)] {
         let words: String
@@ -128,12 +139,10 @@ struct Analysis: Codable, Equatable {
             }.joined(separator: "\n\n")
         } else { words = "此历史收藏未包含生词分析。" }
         let sentence = translation + "\n\n解析：" + (sentenceExplanation ?? "此历史收藏未包含句意解析。")
-        let historical = vocabulary == nil || sentenceExplanation == nil
-        let expressionTitle = historical ? "历史表达（旧记录未区分固定搭配）" : "固定表达"
         let expressionText = expressions.isEmpty
-            ? (historical ? "此历史收藏没有表达记录。" : "原文没有明显的固定表达。")
-            : expressions.map { "\($0.phrase)\n释义：\($0.meaning)\n用法：\($0.usage)\n例句：\($0.example)" }.joined(separator: "\n\n")
-        return [("生词", words), ("整句解释", sentence), (expressionTitle, expressionText)]
+            ? (hasHistoricalSections ? "此历史收藏没有表达记录。" : "原文没有明显的固定表达。")
+            : expressions.map(\.displayText).joined(separator: "\n\n")
+        return [("生词", words), ("整句解释", sentence), (expressionHeading, expressionText)]
     }
 
     var displayText: String {

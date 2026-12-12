@@ -9,7 +9,8 @@ var state = PopupDismissalState()
 state.beginCapture(generation: 1, startedAt: 100)
 check(state.completeCapture(generation: 1), "capture completes before visible mouse checks")
 
-// These recorded events need no window, event posting, or physical pointer movement.
+// Synthetic nil-window fixtures exercise recorded-position metadata.
+// No actual event recording, posting, window creation or physical pointer movement.
 for (type, mask) in [(NSEvent.EventType.leftMouseDown, NSEvent.EventTypeMask.leftMouseDown),
                      (.rightMouseDown, .rightMouseDown), (.otherMouseDown, .otherMouseDown)] {
     check(PopupMouseEvent.monitoredMouseDowns.contains(mask), "production monitors must subscribe to this mouse button")

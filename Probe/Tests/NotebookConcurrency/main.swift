@@ -113,6 +113,9 @@ func expectBusy(_ operation: () throws -> Void) throws {
         try check(store.loadError == nil && store.entries.map(\.id) == [originalID], "read-only reload does not require write ownership")
         try expectBusy { try store.save(source: "Must not commit", analysis: analysis) }
         try expectBusy { try store.delete(id: originalID) }
+        let imported = SavedAnalysis(id: UUID(), createdAt: Date(timeIntervalSince1970: 123), source: "Imported fixture", analysis: analysis)
+        let importPlan = try NotebookImport.plan(incoming: [imported], existing: store.entries)
+        try expectBusy { _ = try store.applyImport(importPlan) }
         let afterBusy = try Data(contentsOf: file)
         try check(afterBusy == originalBytes && store.entries.map(\.id) == [originalID], "busy writes preserve bytes and memory")
         try Data().write(to: folder.appendingPathComponent("release"))
@@ -125,6 +128,9 @@ func expectBusy(_ operation: () throws -> Void) throws {
 
         // Closing the holder permits retry; data replacement must not replace the lock inode.
         let lockInode = try manager.attributesOfItem(atPath: lock.path)[.systemFileNumber] as! NSNumber
+        let importedCount = try store.applyImport(importPlan)
+        try check(importedCount == 1 && NotebookStore(file: file).entries.map(\.id) == [originalID, imported.id], "busy import preview retries safely after another process releases ownership")
+        try store.delete(id: imported.id)
         try store.save(source: "Successful retry", analysis: analysis)
         try store.delete(id: originalID)
         let currentInode = try manager.attributesOfItem(atPath: lock.path)[.systemFileNumber] as! NSNumber

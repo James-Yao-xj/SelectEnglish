@@ -75,6 +75,11 @@ final class ResultPopup: NSObject {
     var onFavorite: (() -> Void)?
     var onSettings: (() -> Void)?
     var onCancel: (() -> Void)?
+    var onSpeech: (() -> Void)?
+    var onSlowSpeechChange: ((Bool) -> Void)?
+    private let speechSlowButton = NSButton(checkboxWithTitle: "慢速", target: nil, action: nil)
+    private var speechButton: NSButton!
+    private let speechStatus = NSTextField(wrappingLabelWithString: "")
     private let panel = LookupPanel(contentRect: NSRect(x: 0, y: 0, width: 420, height: 250),
                                     styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     private var analyzeButton: NSButton!
@@ -117,6 +122,7 @@ final class ResultPopup: NSObject {
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 10
+        stack.detachesHiddenViews = true
         stack.translatesAutoresizingMaskIntoConstraints = false
         material.addSubview(stack)
         NSLayoutConstraint.activate([
@@ -158,15 +164,34 @@ final class ResultPopup: NSObject {
         footer.addArrangedSubview(analyzeButton)
         footer.addArrangedSubview(action("收藏", selector: #selector(favorite)))
         footer.addArrangedSubview(action("取消", selector: #selector(cancel)))
+        speechButton = action("朗读原文", selector: #selector(toggleSpeech))
+        speechButton.toolTip = "使用已安装的 Alex 英语音色；不会自动下载音色。"
+        speechButton.isEnabled = false
+        footer.addArrangedSubview(speechButton)
+        speechSlowButton.font = .systemFont(ofSize: 12)
+        speechSlowButton.setAccessibilityLabel("慢速朗读")
+        speechSlowButton.toolTip = "切换会停止当前朗读；再次点击朗读后使用所选语速。仅本次运行保留。"
+        speechSlowButton.target = self
+        speechSlowButton.action = #selector(changeSpeechRate)
+        footer.addArrangedSubview(speechSlowButton)
         let footerSpace = NSView()
         footerSpace.setContentHuggingPriority(.defaultLow, for: .horizontal)
         footer.addArrangedSubview(footerSpace)
         stack.addArrangedSubview(footer)
+        speechStatus.font = .systemFont(ofSize: 11)
+        speechStatus.textColor = KraftPaperView.secondaryInk
+        speechStatus.maximumNumberOfLines = 2
+        speechStatus.isHidden = true
+        stack.addArrangedSubview(speechStatus)
         for child in stack.arrangedSubviews { child.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true }
         localMonitor = NSEvent.addLocalMonitorForEvents(matching: PopupMouseEvent.monitoredMouseDowns.union(.keyDown)) { [weak self] event in
             guard let self else { return event }
             if event.type == .keyDown {
-                if self.panel.isVisible && event.keyCode == 53 { self.dismiss(); return nil }
+                if PopupKeyboardEvent.shouldDismiss(keyCode: event.keyCode, popupVisible: self.panel.isVisible,
+                                                    eventTargetsPopup: event.window === self.panel) {
+                    self.dismiss()
+                    return nil
+                }
             } else { self.handleMouseDown(event) }
             return event
         }
@@ -246,6 +271,20 @@ final class ResultPopup: NSObject {
         panel.makeKeyAndOrderFront(nil)
     }
 
+    /// Update an existing panel only; engine events never present or activate it.
+    func updateSpeech(canPlay: Bool, isSpeaking: Bool, status: String, isSlow: Bool) {
+        let title = isSpeaking ? "停止朗读" : "朗读原文"
+        speechButton.attributedTitle = NSAttributedString(string: title, attributes: [
+            .font: NSFont.systemFont(ofSize: 12), .foregroundColor: KraftPaperView.secondaryInk
+        ])
+        speechButton.setAccessibilityLabel(title)
+        speechButton.isEnabled = isSpeaking || canPlay
+        speechSlowButton.state = isSlow ? .on : .off
+        speechStatus.stringValue = status
+        speechStatus.isHidden = status.isEmpty
+        refresh()
+    }
+
     /// Resize around the same trigger anchor, within the current monitor's visible area.
     func refresh() {
         let width: CGFloat = 388
@@ -253,7 +292,10 @@ final class ResultPopup: NSObject {
         let content = resultView.attributedString().length > 0 ? resultView.attributedString() : NSAttributedString(string: "", attributes: attributes)
         let contentHeight = content.boundingRect(with: NSSize(width: width, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin, .usesFontLeading]).height
         let statusHeight = (stateLabel.stringValue as NSString).boundingRect(with: NSSize(width: width, height: 100), options: [.usesLineFragmentOrigin], attributes: [.font: NSFont.systemFont(ofSize: 12)]).height
-        let height = 154 + min(310, max(24, contentHeight + 8)) + min(48, max(16, statusHeight))
+        let speechHeight = speechStatus.isHidden ? 0 : 10 + min(32, max(14,
+            (speechStatus.stringValue as NSString).boundingRect(with: NSSize(width: width, height: 100),
+                options: [.usesLineFragmentOrigin], attributes: [.font: NSFont.systemFont(ofSize: 11)]).height))
+        let height = speechHeight + 154 + min(310, max(24, contentHeight + 8)) + min(48, max(16, statusHeight))
         panel.setFrame(PopupGeometry.frame(anchor: anchor, visibleFrames: NSScreen.screens.map(\.visibleFrame), contentHeight: height, screenFrames: NSScreen.screens.map(\.frame)), display: true)
     }
 
@@ -282,6 +324,8 @@ final class ResultPopup: NSObject {
     @objc private func retry() { onRetry?() }
     @objc private func favorite() { onFavorite?() }
     @objc private func cancel() { onCancel?() }
+    @objc private func toggleSpeech() { onSpeech?() }
+    @objc private func changeSpeechRate() { onSlowSpeechChange?(speechSlowButton.state == .on) }
     @objc private func settings() { dismiss(); onSettings?() }
 
     deinit {

@@ -125,3 +125,9 @@ AIConfiguration.validateKey rejects empty/whitespace-only keys and keys containi
 
 ## Notebook identity integrity
 After decoding and before publishing entries/snapshot, require unique SavedAnalysis UUIDs. Distinct rows with a duplicate ID cannot be selected/deleted independently; filter-by-ID deletion would otherwise remove both. Treat duplicate IDs as a read-integrity failure: preserve original bytes, retain the last readable list on reload, set loadError and block mutation until successful repair/reload. Never silently deduplicate, regenerate IDs or rewrite history. This is a storage identity invariant, not live AI/schema revalidation; unique historical records keep their missing fields/raw text unchanged. Tests cover initial rejection, post-load retention/write block, byte equality and explicit repair enabling later deletion.
+
+## Notebook learning features
+Read [notebook-learning.md](notebook-learning.md) before editing favorites search, background filtering, recall/marks/shuffle or portable export. This separate contract stays within context-injection file limits.
+
+### Escape owner routing — December12 batch46
+The existing local monitor sees own-app window events. PopupKeyboardEvent.shouldDismiss requires Escape53, visible popup and event.window===panel; foreign/unknown-window keys and other keys are returned untouched. This prevents a visible popup swallowing draft/settings/notebook sheet cancellation. LookupPanel cancelOperation remains popup-native fallback; global monitor/CG tap/event mask/keyboard permissions unchanged. Pure synthetic window metadata checks owner forwarding with pending capture intact, hidden-popup/non-Escape forwarding and own visible-popup dismissal/invalidation. No NSEvent/window/view creation, physical keyboard or full responder-chain delivery proof. Native acceptance remains separate.

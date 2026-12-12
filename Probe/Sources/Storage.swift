@@ -81,6 +81,8 @@ final class NotebookStore {
     private(set) var entries: [SavedAnalysis] = []
     private(set) var loadError: String?
     private let file: URL
+    /// Exports must stay outside this directory to protect runtime data and its lock.
+    var storageDirectory: URL { file.deletingLastPathComponent() }
     /// Exact bytes last loaded or written by this instance; nil means the file was absent.
     private var persistedData: Data?
 
@@ -127,6 +129,16 @@ final class NotebookStore {
 
     func delete(id: UUID) throws {
         try persist(entries.filter { $0.id != id })
+    }
+
+    /// Apply the exact read-only preview once. Existing records are never replaced.
+    /// Call with the same main-thread ownership as save/delete; commit before publication.
+    func applyImport(_ plan: NotebookImport.Plan) throws -> Int {
+        if let loadError { throw AppError.message(loadError) }
+        guard try plan.matchesExisting(entries) else { throw NotebookImport.Failure.stalePreview }
+        guard !plan.additions.isEmpty else { return 0 }
+        try persist(entries + plan.additions)
+        return plan.additions.count
     }
 
     /// Read the current file, treating only a missing file as an empty notebook.

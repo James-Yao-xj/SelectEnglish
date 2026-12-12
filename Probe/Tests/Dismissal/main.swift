@@ -24,3 +24,28 @@ check(!state.shouldDismissMouseDown(timestamp: 301, popupVisible: true, pointIns
 check(state.shouldDismissMouseDown(timestamp: 301, popupVisible: true, pointInsidePopup: false), "outside visible popup closes")
 check(!state.shouldDismissMouseDown(timestamp: 302, popupVisible: false, pointInsidePopup: false), "hidden completed popup ignores idle clicks")
 print("Popup dismissal: pending, event-order, supersession and visible/idle checks passed")
+
+// Synthetic window metadata only: never create a native event, window or text editor.
+enum KeyOwner: Equatable { case popup, draftEditor, settings, notebook, unknown }
+var keyboardPending = PopupDismissalState()
+keyboardPending.beginCapture(generation: 20, startedAt: 500)
+var popupKeyboardDismissals = 0
+func forwardsToOwner(_ owner: KeyOwner, code: UInt16 = 53, visible: Bool = true) -> Bool {
+    if PopupKeyboardEvent.shouldDismiss(keyCode: code, popupVisible: visible, eventTargetsPopup: owner == .popup) {
+        popupKeyboardDismissals += 1
+        keyboardPending.invalidateCapture()
+        return false
+    }
+    return true
+}
+for owner in [KeyOwner.draftEditor, .settings, .notebook, .unknown] {
+    check(forwardsToOwner(owner), "other window or unknown Escape reaches its own responder")
+    check(keyboardPending.hasPendingCapture && popupKeyboardDismissals == 0,
+          "foreign Escape must not invalidate popup capture or consume editor cancellation")
+}
+check(forwardsToOwner(.popup, code: 36), "other popup keys retain normal responder routing")
+check(forwardsToOwner(.popup, visible: false) && keyboardPending.hasPendingCapture,
+      "hidden popup does not intercept key events in local monitor")
+check(!forwardsToOwner(.popup) && popupKeyboardDismissals == 1 && !keyboardPending.hasPendingCapture,
+      "visible popup owns Escape and follows existing dismissal/invalidation path")
+print("Popup keyboard: foreign/unknown owner forwarding and popup-only Escape checks passed")

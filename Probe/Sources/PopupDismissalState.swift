@@ -28,3 +28,10 @@ struct PopupDismissalState {
         return pendingGeneration != nil
     }
 }
+
+/// A local monitor sees all app windows; only the result popup owns its Escape key.
+enum PopupKeyboardEvent {
+    static func shouldDismiss(keyCode: UInt16, popupVisible: Bool, eventTargetsPopup: Bool) -> Bool {
+        keyCode == 53 && popupVisible && eventTargetsPopup
+    }
+}

@@ -144,7 +144,19 @@ ChromePDFium clears a prior selection on new leftMouseDown before pressurestage2
 
 ## Detailed workflow contracts
 
+Read [notebook-learning.md](notebook-learning.md) for favorites search/background filtering, recall/marks/shuffle and portable export.
+
 Read [selection-workflows.md](selection-workflows.md) for registered commands, preview confirmation, deferred cancellation, scoped PDF candidates and sentence vocabulary source forms. Read [release-evidence.md](release-evidence.md) before changing release scripts or CI evidence. These contracts are included explicitly in the current task context manifests.
 
 ## Native QA connection diagnosis
 An inventory or browser-extension timeout does not prove the Mac is locked or all computer use is unavailable. Try the known target app directly with the supported CUA app API, then verify current UI state. Keep browser extension failures separate from native app control. Never infer authorization from a stale enabled Settings toggle; current-process AX/listen diagnostics remain authoritative. Do not bypass authentication or use shell UI automation as a fallback.
+
+Explicit selected-source speech: [speech-playback.md](speech-playback.md) — lazy system effects, token relay, fake-only tests and no-audio development boundary.
+
+Native JSON import foundation: [notebook-import.md](notebook-import.md) — bounded protected file reads, pure additive plans and guarded store commit and explicit cancellable native preview/apply (native acceptance unexecuted).
+
+Current fixed-round CSV: [notebook-round-export.md](notebook-round-export.md) — exact short/marked/shuffled snapshot projection and explicit protected save with choosing-panel identity/close ownership.
+
+In-app feature guidance (batch41): extend the existing bounded scrollable help text when learning features become available. Describe actual entry labels, frozen/filter/export scope/full answers, explicit additive import and system-speech prerequisites/data boundaries; preserve permission/first-launch actions and avoid UI-effect or learning-performance claims. Copy-only wiring needs source/build review, not mirrored string tests; native readability remains separate acceptance.
+
+Recall draft foundation: [notebook-drafts.md](notebook-drafts.md) — per-position in-memory user text, transient edit identity, stale callback rejection and output/speech/capture exclusions; explicit accessory editor, native acceptance deferred.

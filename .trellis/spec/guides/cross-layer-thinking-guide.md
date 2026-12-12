@@ -340,3 +340,17 @@ Check the actual consumer contract, not only the producer's language type. Selec
 - Comparing a byte snapshot does not exclude another writer. Keep exclusion scope and stale-snapshot checks distinct; do not introduce ownership waits on the UI path.
 
 Use discriminating regressions: specific local error plus zero HTTP; unchanged disk and memory after failure; fake time advanced inside operations; separate processes for file ownership. Keep live validation separate from historical decoding, and never rewrite persisted data just to satisfy a new live-input rule. Domain details remain in [macOS selection workflows](../macos/selection-workflows.md).
+
+### Protocol Delimiters And Unicode Neighbors
+
+An ASCII delimiter remains syntax even when it belongs to a Unicode grapheme. CSV quote escaping in SelectEnglish showed that default Foundation text replacement missed U+0022 beside combining/variation scalars, yielding three parsed columns from a two-column record. Use proven literal delimiter replacement in that encoder; keep canonical natural-language search/provenance rules unchanged.
+
+Test adjacent combining marks, variation selectors, ZWJ and repeated delimiters, then parse with an independent consumer and compare raw decoded UTF8. Accented text elsewhere in a fixture does not exercise this boundary. Generated cell headings/formula-safe prefixes do not replace correct quoting. Prefer standard JSON encoders over handwritten protocol escaping. Domain regression lives in macOS notebook-learning.md.
+
+### UI Event And Callback Ownership
+
+Document each event domain before triggering a controller effect. A local app monitor can receive events for sibling windows/sheets. Popup Escape must check the event's originating window before consumption/dismissal; outside-click dismissal retains its separate pointer/time domain. Forward unknown or unrelated keyboard events to their normal responder. Keep global key observation and permission boundaries unchanged.
+
+Before asynchronous effects, recheck the relevant request/chooser/round/card identity as well as lifecycle visibility. Own-process exclusion, window ownership and per-card edit ownership protect different boundaries. New input widgets should trigger a review of existing shared observers and every provider/speech/serializer/storage projection.
+
+Use synthetic foreign-owner events to assert no unrelated cancellation or mutation, and explicit owner events to assert the intended effect. Pure metadata/source checks do not replace actual keyboard/menu/IME/focus acceptance. Keep the adapter small and auditable; a generic input framework is not required. SelectEnglish domain details: macOS selection-workflows.md and notebook-drafts.md.

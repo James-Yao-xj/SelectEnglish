@@ -5,10 +5,34 @@ probe_tests="$PWD/.build/tests"
 mkdir -p "$probe_tests/module-cache"
 swiftc -module-cache-path "$probe_tests/module-cache" Probe/Sources/GestureGate.swift Probe/Tests/main.swift -o "$probe_tests/gesture-tests"
 "$probe_tests/gesture-tests"
-swiftc -parse-as-library -module-cache-path "$probe_tests/module-cache" Probe/Sources/SelectedTextLimit.swift Probe/Sources/Analysis.swift Probe/Sources/Storage.swift Probe/Sources/NotebookMenuSelection.swift Probe/Tests/Services/main.swift -o "$probe_tests/service-tests"
+swiftc -parse-as-library -module-cache-path "$probe_tests/module-cache" Probe/Sources/SelectedTextLimit.swift Probe/Sources/Analysis.swift Probe/Sources/Storage.swift Probe/Sources/NotebookImport.swift Probe/Sources/NotebookMenuSelection.swift Probe/Tests/Services/main.swift -o "$probe_tests/service-tests"
 "$probe_tests/service-tests"
-swiftc -parse-as-library -module-cache-path "$probe_tests/module-cache" Probe/Sources/SelectedTextLimit.swift Probe/Sources/Analysis.swift Probe/Sources/Storage.swift Probe/Tests/NotebookConcurrency/main.swift -o "$probe_tests/notebook-concurrency-tests"
+swiftc -parse-as-library -module-cache-path "$probe_tests/module-cache" Probe/Sources/SelectedTextLimit.swift Probe/Sources/Analysis.swift Probe/Sources/Storage.swift Probe/Sources/NotebookImport.swift Probe/Tests/NotebookConcurrency/main.swift -o "$probe_tests/notebook-concurrency-tests"
 "$probe_tests/notebook-concurrency-tests"
+
+swiftc -parse-as-library -module-cache-path "$probe_tests/module-cache" Probe/Sources/SelectedTextLimit.swift Probe/Sources/Analysis.swift Probe/Sources/Storage.swift Probe/Sources/NotebookImport.swift Probe/Sources/NotebookMenuSelection.swift Probe/Sources/NotebookSearch.swift Probe/Tests/NotebookSearch/main.swift -o "$probe_tests/notebook-search-tests"
+"$probe_tests/notebook-search-tests"
+
+swiftc -parse-as-library -module-cache-path "$probe_tests/module-cache" Probe/Sources/SelectedTextLimit.swift Probe/Sources/Analysis.swift Probe/Sources/Storage.swift Probe/Sources/NotebookImport.swift Probe/Sources/NotebookSearch.swift Probe/Sources/NotebookSearchCoordinator.swift Probe/Tests/NotebookSearchAsync/main.swift -o "$probe_tests/notebook-search-async-tests"
+"$probe_tests/notebook-search-async-tests"
+
+swiftc -parse-as-library -module-cache-path "$probe_tests/module-cache" Probe/Sources/SelectedTextLimit.swift Probe/Sources/Analysis.swift Probe/Sources/Storage.swift Probe/Sources/NotebookImport.swift Probe/Sources/NotebookReviewSession.swift Probe/Tests/NotebookReview/main.swift -o "$probe_tests/notebook-review-tests"
+"$probe_tests/notebook-review-tests"
+
+swiftc -parse-as-library -module-cache-path "$probe_tests/module-cache" Probe/Sources/SelectedTextLimit.swift Probe/Sources/Analysis.swift Probe/Sources/Storage.swift Probe/Sources/NotebookImport.swift Probe/Sources/NotebookExport.swift Probe/Sources/NotebookReviewSession.swift Probe/Sources/NotebookCardExport.swift Probe/Tests/NotebookExport/main.swift -o "$probe_tests/notebook-export-tests"
+"$probe_tests/notebook-export-tests"
+
+swiftc -parse-as-library -module-cache-path "$probe_tests/module-cache" Probe/Sources/SelectedTextLimit.swift Probe/Sources/Analysis.swift Probe/Sources/Storage.swift Probe/Sources/NotebookExport.swift Probe/Sources/NotebookReviewSession.swift Probe/Sources/NotebookCardExport.swift Probe/Sources/NotebookImport.swift Probe/Tests/NotebookImport/main.swift -o "$probe_tests/notebook-import-tests"
+"$probe_tests/notebook-import-tests"
+
+swiftc -parse-as-library -module-cache-path "$probe_tests/module-cache" Probe/Sources/SelectedTextLimit.swift Probe/Sources/Analysis.swift Probe/Sources/Storage.swift Probe/Sources/NotebookImport.swift Probe/Sources/NotebookImportCoordinator.swift Probe/Tests/NotebookImportAsync/main.swift -o "$probe_tests/notebook-import-async-tests"
+"$probe_tests/notebook-import-async-tests"
+
+swiftc -parse-as-library -module-cache-path "$probe_tests/module-cache" Probe/Sources/SelectedTextLimit.swift Probe/Sources/Analysis.swift Probe/Sources/Storage.swift Probe/Sources/NotebookImport.swift Probe/Sources/NotebookReviewSession.swift Probe/Sources/NotebookCardExport.swift Probe/Sources/NotebookExport.swift Probe/Tests/NotebookCardExport/main.swift -o "$probe_tests/notebook-card-export-tests"
+"$probe_tests/notebook-card-export-tests"
+
+swiftc -parse-as-library -module-cache-path "$probe_tests/module-cache" Probe/Sources/SelectedTextLimit.swift Probe/Sources/SpeechPlayback.swift Probe/Sources/SystemSpeechEngine.swift Probe/Tests/Speech/main.swift -o "$probe_tests/speech-tests"
+"$probe_tests/speech-tests"
 
 swiftc -module-cache-path "$probe_tests/module-cache" Probe/Sources/PopupGeometry.swift Probe/Tests/Geometry/main.swift -o "$probe_tests/geometry-tests"
 "$probe_tests/geometry-tests"
