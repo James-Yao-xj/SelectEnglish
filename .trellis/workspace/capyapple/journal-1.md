@@ -523,3 +523,26 @@ Completed the authorized background-only improvement window and local learning f
 ### Next Steps
 
 - Separate permitted foreground acceptance for layout, keyboard/IME/VoiceOver, installed/missing Alex and audible stop; real model, OS13 and Intel hardware remain unverified.
+
+
+## Session 16: SelectEnglish engineering performance and reliability
+<!-- trellis-session: v=2 fp=68fb78190e3efcab -->
+
+**Date**: 2026-12-13
+**Task**: SelectEnglish engineering performance and reliability
+**Branch**: `main`
+
+### Summary
+
+Reduced startup work, notebook reload, search and export costs. Added cooperative cancellation, bounded response handling, clipboard safeguards and isolated test binaries. Passed 21 offline programs, unsigned universal build and strict typechecks on both targets. Native and live service verification remain outstanding.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `b0f3f2c` | perf: reduce startup, analysis and notebook costs and isolate offline tests |
+| `e34719b` | docs: record engineering optimization measurements and verification |
+
+### Status
+
+[OK] **Completed**
