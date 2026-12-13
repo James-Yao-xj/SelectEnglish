@@ -1,0 +1,7 @@
+{"file":".trellis/spec/macos/index.md","reason":"Preserve existing index contracts during optimization"}
+{"file":".trellis/spec/macos/notebook-learning.md","reason":"Preserve existing notebook-learning contracts during optimization"}
+{"file":".trellis/spec/macos/notebook-round-export.md","reason":"Preserve existing notebook-round-export contracts during optimization"}
+{"file":".trellis/spec/macos/notebook-import.md","reason":"Preserve existing notebook-import contracts during optimization"}
+{"file":".trellis/spec/macos/selection-workflows.md","reason":"Preserve existing selection-workflows contracts during optimization"}
+{"file":".trellis/spec/macos/speech-playback.md","reason":"Preserve existing speech-playback contracts during optimization"}
+{"file":".trellis/spec/macos/notebook-drafts.md","reason":"Preserve existing notebook-drafts contracts during optimization"}
