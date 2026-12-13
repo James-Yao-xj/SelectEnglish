@@ -8,8 +8,8 @@ enum NotebookMenuSelection {
     /// Bound the display copy first: a single grapheme can contain thousands of scalars.
     /// This is presentation only, not the selection UTF16 limit.
     static func previewTitle(for entry: SavedAnalysis, dateLabel: String) -> String {
-        let bounded = String(String.UnicodeScalarView(entry.source.unicodeScalars.prefix(maximumPreviewScalars)))
-        let preview = bounded.prefix(55).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let bounded = String(entry.source.unicodeScalars.prefix(maximumPreviewScalars))
+        let preview = String(bounded.prefix(55)).collapsingWhitespace()
         return preview.isEmpty ? dateLabel : dateLabel + " · " + preview
     }
 
@@ -19,9 +19,12 @@ enum NotebookMenuSelection {
         return item
     }
 
-    /// Resolve the selected record by UUID, never by its current array position or display title.
-    static func entry(for item: NSMenuItem?, in entries: [SavedAnalysis]) -> SavedAnalysis? {
+    /// A picker position is only a hint. The unique UUID remains authoritative after refreshes.
+    static func entry(for item: NSMenuItem?, in entries: [SavedAnalysis], indexHint: Int? = nil) -> SavedAnalysis? {
         guard let id = item?.representedObject as? UUID else { return nil }
+        if let indexHint, entries.indices.contains(indexHint), entries[indexHint].id == id {
+            return entries[indexHint]
+        }
         return entries.first { $0.id == id }
     }
 }

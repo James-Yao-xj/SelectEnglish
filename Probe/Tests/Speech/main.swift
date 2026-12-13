@@ -50,9 +50,20 @@ final class WeakPlaybackOwner {
         playback.setRate(.normal)
         playback.stop()
         check(factories == 0 && engine.stops == 0 && playback.state == .idle, "construct/stop-before-play has zero engine effects")
-        for text in ["", " \n\u{2003}"] {
+        for text in ["", " \n\u{2003}", String(repeating: "\u{2003}", count: 20_001)] {
             playback.play(text)
             check(playback.state == .problem(.empty) && !SpeechPlayback.canPlay(text), "blank selected text rejects locally")
+        }
+        for unit in ["x", "测", "😀", "e\u{301}", "\r\n", "👩‍💻"] {
+            let boundary = SelectedTextLimit.maximumUTF16Units / unit.utf16.count
+            for count in (boundary - 1)...(boundary + 1) {
+                for suffix in ["", "x", "😀"] {
+                    let value = String(repeating: unit, count: count) + suffix
+                    let expected = value.utf16.count <= SelectedTextLimit.maximumUTF16Units
+                        && !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    check(SpeechPlayback.canPlay(value) == expected, "button eligibility uses the raw UTF16 boundary")
+                }
+            }
         }
         let over = String(repeating: "e\u{301}", count: 10_001)
         playback.play(over)

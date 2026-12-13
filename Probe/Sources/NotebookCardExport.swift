@@ -29,8 +29,15 @@ enum NotebookCardExport {
             let remaining = byteLimit - output.count
             guard remaining >= 2, text.utf8.count <= remaining - 2 else { throw sizeError() }
             // CSV quotes are protocol delimiters, even inside a Unicode grapheme.
-            let quoted = "\"" + text.replacingOccurrences(of: "\"", with: "\"\"", options: .literal) + "\""
-            try append(Data(quoted.utf8))
+            var value = text
+            let hasQuote = value.withUTF8 { memchr($0.baseAddress, 0x22, $0.count) != nil }
+            if hasQuote {
+                value = text.replacingOccurrences(of: "\"", with: "\"\"", options: .literal)
+            }
+            guard value.utf8.count <= remaining - 2 else { throw sizeError() }
+            output.append(0x22)
+            output.append(contentsOf: value.utf8)
+            output.append(0x22)
         }
         try append(Data("\"Question\",\"Answer\"\r\n".utf8))
         while true {

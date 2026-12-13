@@ -51,3 +51,6 @@ Shared source/footer and review-row checkbox reflects policy, static AX purpose;
 
 ### Owner-release regression evidence
 Fake-only tests observe weak policy lifetime: release before play creates no engine; active release stops once even with synchronous stop completion, and retained late completion cannot retain/recreate owner or effects. A weak-property test observer avoids requiring newer weak-local syntax. Compile the native adapter but never instantiate synthesizer/utterance/voices/audio in offline checks. This policy lifetime test is not native audible-stop timing proof.
+
+### Refresh eligibility and explicit failures
+Button refresh checks whether the UTF16 view reaches the first excess unit before trimming possibly huge imported whitespace. Keep the exact inclusive 20000-unit limit regardless of grapheme boundaries. Explicit play still reports empty before overlong, including overlong blank input, and never truncates accepted source. Test both paths with fake-only speech, including a scalar crossing the boundary. No hard cost guarantee for Foundation bridging or explicit blank classification.

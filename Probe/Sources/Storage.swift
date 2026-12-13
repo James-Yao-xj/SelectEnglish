@@ -85,6 +85,8 @@ final class NotebookStore {
     var storageDirectory: URL { file.deletingLastPathComponent() }
     /// Exact bytes last loaded or written by this instance; nil means the file was absent.
     private var persistedData: Data?
+    /// Only a validated disk read can establish this, never an in-memory edit.
+    private var hasValidatedSnapshot = false
 
     init(file: URL) {
         self.file = file
@@ -99,6 +101,11 @@ final class NotebookStore {
     func reload() {
         do {
             let data = try readPersistedData()
+            if hasValidatedSnapshot && data == persistedData {
+                // This also recovers from a failed read followed by an exact repair.
+                loadError = nil
+                return
+            }
             let loaded = try data.map { try JSONDecoder().decode([SavedAnalysis].self, from: $0) } ?? []
             // UUID-based selection and deletion require one distinct record per identity.
             guard Set(loaded.map(\.id)).count == loaded.count else {
@@ -107,6 +114,7 @@ final class NotebookStore {
             // Publish the list and its exact bytes only after the full decode succeeds.
             entries = loaded
             persistedData = data
+            hasValidatedSnapshot = true
             loadError = nil
         } catch {
             let retained = entries.isEmpty ? "原文件已保留。" : "已保留上次可读列表，并暂停写入。"
@@ -170,6 +178,7 @@ final class NotebookStore {
         let data = try JSONEncoder().encode(updated)
         try data.write(to: file, options: [.atomic, .completeFileProtectionUnlessOpen])
         persistedData = data
+        hasValidatedSnapshot = false
         entries = updated
     }
 }

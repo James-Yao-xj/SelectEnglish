@@ -32,6 +32,49 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) {
         })
         check(partial.isEmpty && checks == 3, "cancellation between records discards partial matches")
 
+        let word = Analysis.Vocabulary(word: "term", partOfSpeech: "noun", meaning: "释义")
+        let phrase = Analysis.Expression(phrase: "phrase", meaning: "表达", usage: "usage", example: "example")
+        for words in [true, false] {
+            let long = SavedAnalysis(id: UUID(), createdAt: latest.createdAt, source: "long",
+                analysis: Analysis(translation: "译文",
+                    expressions: words ? [] : Array(repeating: phrase, count: 129),
+                    vocabulary: words ? Array(repeating: word, count: 129) : []))
+            var polls = 0
+            let stopped = NotebookSearch.results(in: [old, long], query: "source") {
+                polls += 1
+                return polls < 5
+            }
+            check(stopped.isEmpty && polls == 5, "cancel inside one large nested list discards earlier matches")
+            var earlyPolls = 0
+            let early = NotebookSearch.results(in: [long], query: words ? "term" : "phrase") {
+                earlyPolls += 1
+                return true
+            }
+            check(early.map(\.id) == [long.id] && earlyPolls == 3, "first nested hit skips later batches and returns once")
+        }
+
+        let mixed = (0..<8192).map { $0.isMultiple(of: 2) ? latest : old }
+        var orderChecks = 0
+        let sorted = NotebookSearch.ordered(mixed, by: .oldestFirst) {
+            orderChecks += 1
+            return true
+        }
+        check(sorted.count == mixed.count && sorted.prefix(4096).allSatisfy { $0.id == old.id }
+            && sorted.suffix(4096).allSatisfy { $0.id == latest.id }, "complete sort retains repeated records")
+        // Eight key batches, comparison polls, eight output batches, final check.
+        check(orderChecks > 17, "large mixed sort checks cancellation within comparisons")
+        for stop in [2, 9, orderChecks - 1, orderChecks] {
+            var calls = 0
+            let discarded = NotebookSearch.ordered(mixed, by: .oldestFirst) {
+                calls += 1
+                return calls < stop
+            }
+            check(discarded.isEmpty && calls == stop, "no partial order after cancellation")
+        }
+        for order in [NotebookSearch.Order.savedOrder, .oldestFirst] {
+            check(NotebookSearch.ordered(sorted, by: order) { false }.isEmpty, "ordered shortcuts respect cancellation")
+        }
+
         DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
             fputs("TEST FAILED: asynchronous search checks timed out\n", stderr)
             exit(1)

@@ -1,5 +1,10 @@
 import Foundation
 
+/// One clipboard item with all original byte representations.
+struct SelectionPasteboardItem: Equatable {
+    let representations: [String: Data]
+}
+
 /// Fake clipboard; no native clipboard is created or read by this suite.
 @MainActor final class FakePasteboard: SelectionPasteboard {
     private var version = 0
@@ -11,20 +16,39 @@ import Foundation
     }
     var items: [SelectionPasteboardItem]
     var backupFails = false
+    var onPrepare: (() -> Void)?
+    var afterInitialClear: (() -> Void)?
+    var afterRestoreClear: (() -> Void)?
+    var writeFails = false
+    var writes = 0
     var clearCalls = 0
     var onRead: (() -> Void)?
     init(_ items: [SelectionPasteboardItem]) { self.items = items }
     func snapshot() throws -> [SelectionPasteboardItem] {
         if backupFails { throw ClipboardSelectionError.backupUnavailable }
-        return items
+        let saved = items
+        onPrepare?()
+        return saved
     }
-    func clear() -> Int { clearCalls += 1; items = []; version += 1; return version }
+    func clear() -> Int {
+        clearCalls += 1
+        items = []
+        version += 1
+        let cleared = version
+        if clearCalls == 1 { afterInitialClear?() }
+        if clearCalls == 2 { afterRestoreClear?() }
+        return cleared
+    }
     func string() -> String? {
         let data = items.first?.representations["public.utf8-plain-text"]
         onRead?()
         return data.flatMap { String(data: $0, encoding: .utf8) }
     }
-    func restore(_ saved: [SelectionPasteboardItem]) throws { items = saved; version += 1 }
+    func writeBackup(_ saved: [SelectionPasteboardItem]) throws {
+        writes += 1
+        if writeFails { throw ClipboardSelectionError.restoreFailed }
+        if !saved.isEmpty { items = saved; version += 1 }
+    }
     func copy(_ text: String) {
         items = [SelectionPasteboardItem(representations: ["public.utf8-plain-text": Data(text.utf8)])]
         version += 1
@@ -55,6 +79,48 @@ import Foundation
             check(Array(result.utf8) == Array(payload.utf8) && fake.items == original,
                   "exact UTF-16 boundary returns unchanged text and restores the clipboard backup")
         }
+        let preparing = FakePasteboard(original)
+        preparing.onPrepare = { [weak preparing] in preparing?.copy("later") }
+        do {
+            _ = try await ClipboardSelectionTransaction.run(pasteboard: preparing, isCurrent: { true },
+                performCopy: { preconditionFailure("prepared stale backup sent copy") })
+            preconditionFailure("changed snapshot accepted")
+        } catch ClipboardSelectionError.changed {}
+        check(preparing.clearCalls == 0 && preparing.string() == "later", "new copy during preparation wins before mutation")
+
+        let beforeCopy = FakePasteboard(original)
+        beforeCopy.afterInitialClear = { [weak beforeCopy] in beforeCopy?.copy("later") }
+        do {
+            _ = try await ClipboardSelectionTransaction.run(pasteboard: beforeCopy, isCurrent: { true },
+                performCopy: { preconditionFailure("copy sent over a newer version") })
+            preconditionFailure("pre-command change accepted")
+        } catch ClipboardSelectionError.changed {}
+        check(beforeCopy.string() == "later" && beforeCopy.writes == 0, "new version after initial clear wins")
+
+        for payload in ["fresh", ""] {
+            let interrupted = FakePasteboard(original)
+            interrupted.afterRestoreClear = { [weak interrupted] in interrupted?.copy("later") }
+            do {
+                _ = try await ClipboardSelectionTransaction.run(pasteboard: interrupted, isCurrent: { true },
+                    performCopy: { interrupted.copy(payload) })
+                preconditionFailure("restore race accepted")
+            } catch ClipboardSelectionError.changed {}
+            check(interrupted.writes == 0 && interrupted.string() == "later", "later copy wins before backup write")
+
+            let failed = FakePasteboard(original)
+            failed.writeFails = true
+            do {
+                _ = try await ClipboardSelectionTransaction.run(pasteboard: failed, isCurrent: { true },
+                    performCopy: { failed.copy(payload) })
+                preconditionFailure("failed write accepted")
+            } catch ClipboardSelectionError.restoreFailed {}
+            check(failed.writes == 1 && failed.clearCalls == 2, "failed restore never retries")
+        }
+        let empty = FakePasteboard([])
+        let fresh = try await ClipboardSelectionTransaction.run(pasteboard: empty, isCurrent: { true },
+            performCopy: { empty.copy("fresh") })
+        check(fresh == "fresh" && empty.items.isEmpty, "originally empty clipboard stays empty")
+
         let validationFailure = FakePasteboard(original)
         var validations = 0
         var copyRequested = false

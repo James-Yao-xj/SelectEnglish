@@ -11,41 +11,46 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private let speech = SpeechPlayback()
     private enum SpeechTarget { case source, review }
     private var speechTarget = SpeechTarget.source
-    private let notebook = NotebookStore.applicationStore()
+    // Read the initial disk snapshot on first notebook use, then retain it across closes.
+    private lazy var notebook = NotebookStore.applicationStore()
     private var popup: ResultPopup!
     private var popupAnchor: CGPoint?
-    private var settingsWindow: NSWindow!
-    private var notebookWindow: NSWindow!
-    private var diagnosticsWindow: NSWindow!
-    private var onboardingWindow: NSWindow!
-    private let onboardingState = NSTextField(wrappingLabelWithString: "")
+    // Passive lifecycle and menu checks must never construct auxiliary windows.
+    private var settingsWindow: NSWindow?
+    private var notebookWindow: NSWindow?
+    private var diagnosticsWindow: NSWindow?
+    private var onboardingWindow: NSWindow?
+    private lazy var onboardingState = NSTextField(wrappingLabelWithString: "")
     private var sourceView: NSTextView { popup.sourceView }
     private var resultView: NSTextView { popup.resultView }
     private var stateLabel: NSTextField { popup.stateLabel }
     private var sourceLabel: NSTextField { popup.sourceLabel }
-    private let endpointField = NSTextField()
-    private let modelField = NSTextField()
-    private let keyField = NSSecureTextField()
-    private let settingsState = NSTextField(wrappingLabelWithString: "")
-    private let notebookPicker = NSPopUpButton(frame: .zero, pullsDown: false)
-    private let notebookSearch = NSSearchField()
-    private let notebookOrder = NSPopUpButton(frame: .zero, pullsDown: false)
+    private lazy var endpointField = NSTextField()
+    private lazy var modelField = NSTextField()
+    private lazy var keyField = NSSecureTextField()
+    private lazy var settingsState = NSTextField(wrappingLabelWithString: "")
+    private lazy var notebookPicker = NSPopUpButton(frame: .zero, pullsDown: false)
+    private lazy var notebookSearch = NSSearchField()
+    private lazy var notebookOrder = NSPopUpButton(frame: .zero, pullsDown: false)
     private let notebookSearcher = NotebookSearchCoordinator()
     private let notebookImporter = NotebookImportCoordinator()
-    private let notebookImportButton = NSButton(title: "导入 JSON…", target: nil, action: nil)
+    private lazy var notebookImportButton = NSButton(title: "导入 JSON…", target: nil, action: nil)
     private var notebookImportMessage: String?
     /// Actions use this published snapshot, never a newer query than the displayed list.
     private var visibleNotebookEntries: [SavedAnalysis] = []
+    // Includes minimized and application-hidden windows, until windowWillClose.
+    private var notebookIsOpen = false
     private var notebookSearchPending = false
+    private var visibleEntriesHaveCards = false
     private var preferredNotebookID: UUID?
-    private let notebookView = NSTextView()
-    private let notebookState = NSTextField(wrappingLabelWithString: "")
-    private let notebookDeleteButton = NSButton(title: "删除选中收藏", target: nil, action: nil)
-    private let notebookReviewButton = NSButton(title: "复习搜索结果", target: nil, action: nil)
-    private let notebookReviewMode = NSPopUpButton(frame: .zero, pullsDown: false)
-    private let notebookReviewDirection = NSPopUpButton(frame: .zero, pullsDown: false)
-    private let notebookReviewSize = NSPopUpButton(frame: .zero, pullsDown: false)
-    private let notebookExportButton = NSPopUpButton(frame: .zero, pullsDown: true)
+    private lazy var notebookView = NSTextView()
+    private lazy var notebookState = NSTextField(wrappingLabelWithString: "")
+    private lazy var notebookDeleteButton = NSButton(title: "删除选中收藏", target: nil, action: nil)
+    private lazy var notebookReviewButton = NSButton(title: "复习搜索结果", target: nil, action: nil)
+    private lazy var notebookReviewMode = NSPopUpButton(frame: .zero, pullsDown: false)
+    private lazy var notebookReviewDirection = NSPopUpButton(frame: .zero, pullsDown: false)
+    private lazy var notebookReviewSize = NSPopUpButton(frame: .zero, pullsDown: false)
+    private lazy var notebookExportButton = NSPopUpButton(frame: .zero, pullsDown: true)
     private let exportQueue = DispatchQueue(label: "com.selectenglish.notebook-export", qos: .utility)
     /// Main-thread state covers the save panel and its pending background write.
     private var exportInProgress = false
@@ -59,21 +64,21 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private var reviewWindow: NSWindow?
     /// A practice round keeps its starting snapshot until close or an explicit new round.
     private var reviewSession: NotebookReviewSession?
-    private let reviewState = NSTextField(wrappingLabelWithString: "")
-    private let reviewView = NSTextView()
-    private let reviewPreviousButton = NSButton(title: "上一条", target: nil, action: nil)
-    private let reviewRevealButton = NSButton(title: "揭晓答案", target: nil, action: nil)
-    private let reviewNextButton = NSButton(title: "下一条", target: nil, action: nil)
-    private let reviewUnrevealedButton = NSButton(title: "首张未揭晓", target: nil, action: nil)
-    private let reviewMarkButton = NSButton(title: "加入重练", target: nil, action: nil)
-    private let reviewMarkedButton = NSButton(title: "仅重练标记", target: nil, action: nil)
-    private let reviewRoundActions = NSPopUpButton(frame: .zero, pullsDown: true)
-    private let reviewSpeechButton = NSButton(title: "朗读英文", target: nil, action: nil)
-    private let reviewSlowSpeech = NSButton(checkboxWithTitle: "慢速", target: nil, action: nil)
-    private let reviewSpeechStatus = NSTextField(wrappingLabelWithString: "")
-    private let diagnosticsState = NSTextField(wrappingLabelWithString: "")
-    private let diagnosticTarget = NSPopUpButton(frame: .zero, pullsDown: false)
-    private var diagnosticTimer: Timer?
+    private lazy var reviewState = NSTextField(wrappingLabelWithString: "")
+    private lazy var reviewView = NSTextView()
+    private lazy var reviewPreviousButton = NSButton(title: "上一条", target: nil, action: nil)
+    private lazy var reviewRevealButton = NSButton(title: "揭晓答案", target: nil, action: nil)
+    private lazy var reviewNextButton = NSButton(title: "下一条", target: nil, action: nil)
+    private lazy var reviewUnrevealedButton = NSButton(title: "首张未揭晓", target: nil, action: nil)
+    private lazy var reviewMarkButton = NSButton(title: "加入重练", target: nil, action: nil)
+    private lazy var reviewMarkedButton = NSButton(title: "仅重练标记", target: nil, action: nil)
+    private lazy var reviewRoundActions = NSPopUpButton(frame: .zero, pullsDown: true)
+    private lazy var reviewSpeechButton = NSButton(title: "朗读英文", target: nil, action: nil)
+    private lazy var reviewSlowSpeech = NSButton(checkboxWithTitle: "慢速", target: nil, action: nil)
+    private lazy var reviewSpeechStatus = NSTextField(wrappingLabelWithString: "")
+    private lazy var diagnosticsState = NSTextField(wrappingLabelWithString: "")
+    private lazy var diagnosticTarget = NSPopUpButton(frame: .zero, pullsDown: false)
+    private let diagnosticPolling = DiagnosticPolling()
     private var lastCapture = "尚未读取选区"
     private var currentSource = "" {
         didSet { speech.stop(); refreshSpeech() }
@@ -90,26 +95,17 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private var menuSource: NSRunningApplication?
     private var menuSourceIdentity: SelectionCommandIdentity?
     private var hotKeyStatusItem: NSMenuItem?
-    private let browserCopyToggle = NSButton(checkboxWithTitle: "允许浏览器 PDF 复制取词（辅助功能读取失败时）", target: nil, action: nil)
+    private lazy var browserCopyToggle = NSButton(checkboxWithTitle: "允许浏览器 PDF 复制取词（辅助功能读取失败时）", target: nil, action: nil)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         makeMenu()
         makeResultWindow()
-        makeSettingsWindow()
-        makeNotebookWindow()
-        makeDiagnosticsWindow()
-        makeOnboardingWindow()
         monitor.onTrigger = { [weak self] app, point, timestamp in self?.capture(app: app, automaticallyAnalyze: true, anchor: point, triggerTimestamp: timestamp) }
         monitor.onStatusChange = { [weak self] in self?.refreshDiagnostics() }
         monitor.start()
         selectionHotKey.start { [weak self] in self?.translateForegroundSelection() }
         hotKeyStatusItem?.title = selectionHotKey.status
-        diagnosticTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            guard let self, self.diagnosticsWindow.isVisible || self.onboardingWindow.isVisible else { return }
-            self.refreshDiagnostics()
-        }
-        if let error = notebook.loadError { notebookState.stringValue = error }
         let defaults = UserDefaults.standard
         let showHelp = OnboardingPolicy.shouldShowAutomatically(
             hasSeenHelp: defaults.bool(forKey: OnboardingPolicy.seenKey),
@@ -359,6 +355,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private func makeDiagnosticsWindow() {
         let (window, stack) = window(title: "SelectEnglish · 触发与选区状态", width: 740, height: 440)
         diagnosticsWindow = window
+        window.delegate = self
         stack.addArrangedSubview(diagnosticsState)
         stack.addArrangedSubview(buttons([("授权辅助功能", #selector(authorize)), ("授权输入监听", #selector(authorizeInput)), ("重新启动监听", #selector(restartMonitor))]))
         stack.addArrangedSubview(NSTextField(wrappingLabelWithString: "输入监听仅用于观察鼠标和触控板手势，不监听键盘。辅助功能用于读取你选中的文字。手动检查不会自动发送 AI。"))
@@ -372,6 +369,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private func makeOnboardingWindow() {
         let (window, stack) = window(title: "SelectEnglish · 使用帮助与隐私", width: 760, height: 680)
         onboardingWindow = window
+        window.delegate = self
         window.minSize = NSSize(width: 700, height: 620)
         let title = NSTextField(labelWithString: "从选中的英文开始")
         title.font = .systemFont(ofSize: 22, weight: .semibold)
@@ -423,12 +421,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     }
 
     @objc private func showOnboarding() {
+        if onboardingWindow == nil { makeOnboardingWindow() }
+        guard let onboardingWindow else { return }
         UserDefaults.standard.set(true, forKey: OnboardingPolicy.seenKey)
-        refreshDiagnostics()
         show(onboardingWindow)
+        updateDiagnosticPolling()
     }
 
-    @objc private func closeOnboarding() { onboardingWindow.performClose(nil) }
+    @objc private func closeOnboarding() { onboardingWindow?.performClose(nil) }
 
     func menuWillOpen(_ menu: NSMenu) {
         menuSource = externalForegroundApplication()
@@ -482,6 +482,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     }
 
     @objc private func showSettings() {
+        if settingsWindow == nil { makeSettingsWindow() }
+        guard let settingsWindow else { return }
         // Repeated presentation must not replace an open settings draft.
         if !settingsWindow.isVisible && !settingsWindow.isMiniaturized {
             browserCopyToggle.state = UserDefaults.standard.bool(forKey: "selection.browserCopyFallback") ? .on : .off
@@ -516,8 +518,20 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         notebookSearch.selectText(nil)
     }
 
-    @objc private func showNotebook() { refreshNotebook(); show(notebookWindow) }
-    @objc private func showDiagnostics() { refreshTargets(); refreshDiagnostics(); show(diagnosticsWindow) }
+    @objc private func showNotebook() {
+        if notebookWindow == nil { makeNotebookWindow() }
+        guard let notebookWindow else { return }
+        notebookIsOpen = true
+        refreshNotebook()
+        show(notebookWindow)
+    }
+    @objc private func showDiagnostics() {
+        if diagnosticsWindow == nil { makeDiagnosticsWindow() }
+        guard let diagnosticsWindow else { return }
+        refreshTargets()
+        show(diagnosticsWindow)
+        updateDiagnosticPolling()
+    }
 
     private func show(_ window: NSWindow) {
         if window.isMiniaturized { window.deminiaturize(nil) }
@@ -688,7 +702,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         do { settings = try configuration() }
         catch { stateLabel.stringValue = "原文已读取；\(error.localizedDescription)"; return }
         if !bypassReuse, let previous = lastCompleted,
-           previous.source == currentSource, previous.endpoint == settings.endpoint, previous.model == settings.model {
+           settings.matchesPreviousRequest(source: currentSource, previousSource: previous.source,
+                                           previousEndpoint: previous.endpoint, previousModel: previous.model) {
             currentAnalysis = previous.result
             popup.display(previous.result)
             stateLabel.stringValue = "已复用上次结果，本次未请求 AI。"
@@ -745,17 +760,24 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
 
     @objc private func cancel() { invalidate(); stateLabel.stringValue = "已取消，可点击重试。"; popup.refresh() }
     func windowWillClose(_ notification: Notification) {
-        if notification.object as? NSWindow === settingsWindow { keyField.stringValue = "" }
-        if notification.object as? NSWindow === notebookWindow {
+        guard let window = notification.object as? NSWindow else { return }
+        if window === diagnosticsWindow || window === onboardingWindow {
+            // A closing window may still report isVisible while this delegate call runs.
+            updateDiagnosticPolling(excluding: window)
+        }
+        if window === settingsWindow { keyField.stringValue = "" }
+        if window === notebookWindow {
+            notebookIsOpen = false
             cancelNotebookExportPanel()
             let wasImporting = notebookImporter.isBusy
             notebookImporter.cancel()
             notebookImportMessage = nil
-            if wasImporting, let sheet = notebookWindow.attachedSheet { notebookWindow.endSheet(sheet, returnCode: .cancel) }
+            if wasImporting, let sheet = window.attachedSheet { window.endSheet(sheet, returnCode: .cancel) }
             notebookSearcher.cancel()
             notebookSearchPending = false
+            clearNotebookResults()
         }
-        if let reviewWindow, notification.object as? NSWindow === reviewWindow {
+        if window === reviewWindow {
             cancelReviewDraftEditor()
             reviewDraftMessage = nil
             cancelReviewExportPanel()
@@ -772,10 +794,17 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         guard let result = currentAnalysis else { stateLabel.stringValue = "分析完成后才能收藏。"; return }
         do {
             try notebook.save(source: currentSource, analysis: result)
-            refreshNotebook()
+            if notebookIsOpen { refreshNotebook() }
             stateLabel.stringValue = "已收藏到本机。"
         }
         catch { stateLabel.stringValue = error.localizedDescription }
+    }
+
+    private func clearNotebookResults() {
+        visibleNotebookEntries = []
+        visibleEntriesHaveCards = false
+        notebookPicker.removeAllItems()
+        notebookView.string = ""
     }
 
     private func refreshNotebook() {
@@ -788,8 +817,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             return
         }
         notebookSearchPending = true
-        visibleNotebookEntries = []
-        notebookPicker.removeAllItems()
+        clearNotebookResults()
         notebookView.string = notebookPendingMessage
         updateNotebookActions()
         updateNotebookSummary()
@@ -801,7 +829,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private func publishNotebook(_ entries: [SavedAnalysis]) {
         notebookSearchPending = false
         visibleNotebookEntries = entries
+        refreshCardAvailability()
         notebookPicker.removeAllItems()
+        var preferredItem: NSMenuItem?
         let formatter = DateFormatter()
         formatter.dateStyle = .short
         formatter.timeStyle = .short
@@ -809,9 +839,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             let title = NotebookMenuSelection.previewTitle(for: entry, dateLabel: formatter.string(from: entry.createdAt))
             let item = NotebookMenuSelection.item(for: entry, title: title)
             notebookPicker.menu!.addItem(item)
+            if entry.id == preferredNotebookID { preferredItem = item }
         }
-        if let preferredNotebookID, let item = notebookPicker.itemArray.first(where: { $0.representedObject as? UUID == preferredNotebookID }) {
-            notebookPicker.select(item)
+        if let preferredItem {
+            notebookPicker.select(preferredItem)
         } else if !entries.isEmpty { notebookPicker.selectItem(at: 0) }
         selectFavorite()
         updateNotebookSummary()
@@ -820,7 +851,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private func updateNotebookActions() {
         let ready = !notebookSearchPending && notebook.loadError == nil
         notebookPicker.isEnabled = !notebookSearchPending && !visibleNotebookEntries.isEmpty
-        let hasCards = ready && NotebookReviewSession.hasCards(in: visibleNotebookEntries, mode: selectedReviewMode, direction: selectedReviewDirection)
+        let hasCards = ready && visibleEntriesHaveCards
         notebookReviewButton.isEnabled = hasCards
         notebookExportButton.item(at: 3)?.isEnabled = hasCards && !exportInProgress && !notebookImporter.isBusy
         notebookExportButton.isEnabled = ready && !visibleNotebookEntries.isEmpty && !exportInProgress && !notebookImporter.isBusy
@@ -831,9 +862,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             ? "取消本次导入。已开始的读取可能在后台结束，但不会再显示预览或提交。"
             : "选择原生 JSON 备份，预览数量后只追加新记录。"
         notebookImportButton.isEnabled = canCancelImport || (ready && !exportInProgress && !notebookImporter.isBusy)
-        notebookDeleteButton.isEnabled = ready && NotebookMenuSelection.entry(for: notebookPicker.selectedItem, in: visibleNotebookEntries) != nil
-        reviewRoundActions.item(at: 3)?.isEnabled = canExportReviewRound
-        updateReviewDraftAction()
+        notebookDeleteButton.isEnabled = ready && selectedNotebookEntry != nil
+        if reviewWindow != nil {
+            reviewRoundActions.item(at: 3)?.isEnabled = canExportReviewRound
+            updateReviewDraftAction()
+        }
     }
 
     private func updateNotebookSummary() {
@@ -841,9 +874,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         let summary: String
         if notebookSearchPending { summary = notebookPendingMessage }
         else {
-            let hasReviewCards = NotebookReviewSession.hasCards(in: visibleNotebookEntries, mode: selectedReviewMode, direction: selectedReviewDirection)
             summary = "显示 \(visibleNotebookEntries.count) / 共 \(notebook.entries.count) 条，仅保存在本机。新回合：\(selectedReviewSize.title)。顺序：\(selectedNotebookOrder.title)。"
-                + (!hasReviewCards && !visibleNotebookEntries.isEmpty ? "当前模式和方向没有可用卡片，可切换模式或方向。" : "")
+                + (!visibleEntriesHaveCards && !visibleNotebookEntries.isEmpty ? "当前模式和方向没有可用卡片，可切换模式或方向。" : "")
         }
         let importStatus: String
         switch notebookImporter.phase {
@@ -872,9 +904,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         refreshNotebook()
     }
 
+    private var selectedNotebookEntry: SavedAnalysis? {
+        NotebookMenuSelection.entry(for: notebookPicker.selectedItem, in: visibleNotebookEntries,
+                                    indexHint: notebookPicker.indexOfSelectedItem)
+    }
+
     @objc private func selectFavorite() {
         guard !notebookSearchPending else { return }
-        let entry = NotebookMenuSelection.entry(for: notebookPicker.selectedItem, in: visibleNotebookEntries)
+        let entry = selectedNotebookEntry
         updateNotebookActions()
         guard let entry else {
             notebookView.string = notebook.loadError == nil
@@ -887,7 +924,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     }
 
     @objc private func deleteFavorite() {
-        guard !notebookSearchPending, let entry = NotebookMenuSelection.entry(for: notebookPicker.selectedItem, in: visibleNotebookEntries) else { return }
+        guard !notebookSearchPending, let entry = selectedNotebookEntry else { return }
         do { try notebook.delete(id: entry.id); refreshNotebook() }
         catch { notebookState.stringValue = error.localizedDescription }
     }
@@ -903,8 +940,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         stopReviewSpeech()
         reviewSession = session
         if reviewWindow == nil { makeReviewWindow() }
+        guard let reviewWindow else { return }
         refreshReview()
-        show(reviewWindow!)
+        show(reviewWindow)
     }
 
     private var selectedReviewMode: NotebookReviewSession.Mode {
@@ -919,7 +957,17 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         NotebookReviewSession.RoundSize(rawValue: notebookReviewSize.indexOfSelectedItem) ?? .all
     }
 
-    @objc private func changeReviewOptions() { updateNotebookActions(); updateNotebookSummary() }
+    // Eligibility depends only on the published snapshot, mode and direction.
+    private func refreshCardAvailability() {
+        visibleEntriesHaveCards = NotebookReviewSession.hasCards(in: visibleNotebookEntries,
+            mode: selectedReviewMode, direction: selectedReviewDirection)
+    }
+
+    @objc private func changeReviewOptions() {
+        refreshCardAvailability()
+        updateNotebookActions()
+        updateNotebookSummary()
+    }
 
     @objc private func exportFavorites() { exportNotebook(format: .studyText) }
     @objc private func backupFavorites() { exportNotebook(format: .jsonBackup) }
@@ -1013,7 +1061,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             updateNotebookSummary()
             return
         }
-        guard notebookWindow.isVisible, !notebookSearchPending, !exportInProgress, !notebookImporter.isBusy else { return }
+        guard let notebookWindow, notebookWindow.isVisible, !notebookSearchPending, !exportInProgress, !notebookImporter.isBusy else { return }
         if let error = notebook.loadError { notebookState.stringValue = error; return }
         let request = notebookImporter.begin()
         notebookImportMessage = nil
@@ -1034,7 +1082,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             self.notebookImporter.prepare(request, file: file, protectedDirectory: self.notebook.storageDirectory,
                                           existing: self.notebook.entries) { [weak self] result in
                 guard let self, self.notebookImporter.isCurrent(request) else { return }
-                guard self.notebookWindow.isVisible else { self.finishImport(request, message: "已取消导入。"); return }
+                guard self.notebookWindow?.isVisible == true else { self.finishImport(request, message: "已取消导入。"); return }
                 switch result {
                 case .failure(let error): self.finishImport(request, message: error.localizedDescription)
                 case .success(let plan): self.previewImport(plan, request: request)
@@ -1047,15 +1095,17 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
 
     private func previewImport(_ plan: NotebookImport.Plan, request: NotebookImportRequest) {
         guard notebookImporter.isCurrent(request) else { return }
+        guard let notebookWindow, notebookWindow.isVisible else { finishImport(request, message: "已取消导入。"); return }
         updateNotebookActions()
         do {
-            if let error = notebook.loadError { throw AppError.message(error) }
-            guard try plan.matchesExisting(notebook.entries) else { throw NotebookImport.Failure.stalePreview }
             if plan.additions.isEmpty {
+                // The store checks load errors and the frozen base even for a no-op.
                 _ = try notebook.applyImport(plan)
                 finishImport(request, message: "无需追加：备份共 \(plan.totalCount) 条，已存在 \(plan.duplicateCount) 条。")
                 return
             }
+            if let error = notebook.loadError { throw AppError.message(error) }
+            guard try plan.matchesExisting(notebook.entries) else { throw NotebookImport.Failure.stalePreview }
         } catch { finishImport(request, message: importFailureMessage(error)); return }
         updateNotebookSummary()
         let alert = NSAlert()
@@ -1065,7 +1115,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         alert.addButton(withTitle: "取消")
         alert.beginSheetModal(for: notebookWindow) { [weak self] response in
             guard let self, self.notebookImporter.isCurrent(request) else { return }
-            guard response == .alertFirstButtonReturn, self.notebookWindow.isVisible else {
+            guard response == .alertFirstButtonReturn, self.notebookWindow?.isVisible == true else {
                 self.finishImport(request, message: "已取消导入。")
                 return
             }
@@ -1160,15 +1210,19 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         reviewRevealButton.title = session.isAnswerVisible ? "隐藏答案，再回忆" : "揭晓答案"
         reviewRevealButton.setAccessibilityLabel(reviewRevealButton.title)
         reviewRevealButton.toolTip = "只统计本轮实际揭晓的不同卡片，不表示掌握程度；新回合清零。"
-        reviewMarkButton.isEnabled = session.isAnswerVisible
-        reviewMarkButton.title = session.isCurrentMarked ? "取消重练标记" : "加入重练"
-        reviewMarkedButton.isEnabled = session.markedCount > 0
-        reviewMarkedButton.title = "仅重练标记（\(session.markedCount)）"
+        updateReviewMarkButtons(session)
         reviewRoundActions.isEnabled = true
         reviewRoundActions.item(at: 2)?.isEnabled = session.count > 1
         reviewRoundActions.item(at: 3)?.isEnabled = canExportReviewRound
         updateReviewDraftAction()
         refreshReviewSpeech()
+    }
+
+    private func updateReviewMarkButtons(_ session: NotebookReviewSession) {
+        reviewMarkButton.isEnabled = session.isAnswerVisible
+        reviewMarkButton.title = session.isCurrentMarked ? "取消重练标记" : "加入重练"
+        reviewMarkedButton.isEnabled = session.markedCount > 0
+        reviewMarkedButton.title = "仅重练标记（\(session.markedCount)）"
     }
 
     private func updateReviewSummary() {
@@ -1276,14 +1330,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                 self.updateReviewSummary()
                 return
             }
-            guard var current = self.reviewSession,
-                  current.setRecallDraft(value, forRound: roundID, cardIndex: cardIndex) else {
+            guard self.reviewSession?.setRecallDraft(value, forRound: roundID, cardIndex: cardIndex) == true else {
                 self.reviewDraftMessage = "卡片或回合已改变，未将此前草稿存入新卡片。请重新编辑。"
                 self.updateNotebookActions()
                 self.updateReviewSummary()
                 return
             }
-            self.reviewSession = current
             self.reviewDraftMessage = value.isEmpty ? "已清除本张草稿。" : "已保留本张草稿，仅供本轮自行对照。"
             self.refreshReviewBody(resetScroll: false)
             self.updateNotebookActions()
@@ -1352,6 +1404,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     }
 
     private func refreshReviewSpeech() {
+        guard reviewWindow != nil else { return }
         reviewSlowSpeech.state = speech.rate == .slow ? .on : .off
         let playing = speechTarget == .review && speech.isSpeaking
         reviewSpeechButton.title = playing ? "停止朗读" : "朗读英文"
@@ -1383,8 +1436,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     }
 
     @objc private func revealReview() {
-        guard let session = reviewSession else { return }
-        if session.isAnswerVisible {
+        guard let isVisible = reviewSession?.isAnswerVisible else { return }
+        if isVisible {
             stopReviewSpeech()
             reviewSession?.hideAnswer()
         } else { reviewSession?.revealAnswer() }
@@ -1408,7 +1461,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         refreshReview()
     }
 
-    @objc private func toggleReviewMark() { reviewSession?.togglePracticeMark(); refreshReview() }
+    @objc private func toggleReviewMark() {
+        guard reviewSession?.isAnswerVisible == true else { return }
+        reviewSession?.togglePracticeMark()
+        // Marking leaves the card body and the reader's scroll position alone.
+        updateReviewSummary()
+        if let session = reviewSession { updateReviewMarkButtons(session) }
+    }
     @objc private func startMarkedReview() {
         guard let round = reviewSession?.markedRound() else { return }
         cancelReviewDraftEditor(); reviewDraftMessage = nil
@@ -1432,9 +1491,30 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     }
     @objc private func endReview() { reviewWindow?.close() }
 
+    private func updateDiagnosticPolling(excluding closing: NSWindow? = nil) {
+        func visible(_ window: NSWindow?) -> Bool {
+            guard let window, window !== closing else { return false }
+            return window.isVisible && !window.isMiniaturized && !NSApp.isHidden
+        }
+        diagnosticPolling.update(helpVisible: visible(onboardingWindow), diagnosticsVisible: visible(diagnosticsWindow)) { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshDiagnostics() }
+        }
+        refreshDiagnostics()
+    }
+
+    func windowDidMiniaturize(_ notification: Notification) { updateDiagnosticPolling() }
+    func windowDidDeminiaturize(_ notification: Notification) { updateDiagnosticPolling() }
+    func applicationDidHide(_ notification: Notification) { diagnosticPolling.stop() }
+    func applicationDidUnhide(_ notification: Notification) { updateDiagnosticPolling() }
+
     private func refreshDiagnostics() {
-        onboardingState.stringValue = "当前进程状态 · 辅助功能：\(AXIsProcessTrusted() ? "已授权" : "未授权")；输入监听访问：\(monitor.hasListenAccess ? "已允许" : "未允许")\n监听创建：\(monitor.isCreated ? "成功" : "未创建")；监听启用：\(monitor.isEnabled ? "是" : "否")。授权后可点击“重新启动监听”再核对。"
-        diagnosticsState.stringValue = "\(selectionHotKey.status)\n辅助功能：\(AXIsProcessTrusted() ? "已授权" : "未授权")\n当前进程输入监听访问：\(monitor.hasListenAccess ? "已允许" : "未允许")；监听创建：\(monitor.isCreated ? "成功" : "未创建")；启用：\(monitor.isEnabled ? "是" : "否")\n第 \(monitor.startCount) 次启动（计数已重置） · 原始手势：\(monitor.rawGestures)  压力：\(monitor.pressureEvents)  stage 2：\(monitor.stage2Events)  触发：\(monitor.triggers)\n停用次数：超时 \(monitor.timeoutDisables) / 系统或用户 \(monitor.userInputDisables)\n最近停用：\(monitor.lastDisabledReason)\n最近选区：\(lastCapture)"
+        guard diagnosticPolling.timer != nil else { return }
+        let accessibility = AXIsProcessTrusted() ? "已授权" : "未授权"
+        let input = monitor.hasListenAccess ? "已允许" : "未允许"
+        let creation = monitor.isCreated ? "成功" : "未创建"
+        let enabled = monitor.isEnabled ? "是" : "否"
+        onboardingState.stringValue = "当前进程状态 · 辅助功能：\(accessibility)；输入监听访问：\(input)\n监听创建：\(creation)；监听启用：\(enabled)。授权后可点击“重新启动监听”再核对。"
+        diagnosticsState.stringValue = "\(selectionHotKey.status)\n辅助功能：\(accessibility)\n当前进程输入监听访问：\(input)；监听创建：\(creation)；启用：\(enabled)\n第 \(monitor.startCount) 次启动（计数已重置） · 原始手势：\(monitor.rawGestures)  压力：\(monitor.pressureEvents)  stage 2：\(monitor.stage2Events)  触发：\(monitor.triggers)\n停用次数：超时 \(monitor.timeoutDisables) / 系统或用户 \(monitor.userInputDisables)\n最近停用：\(monitor.lastDisabledReason)\n最近选区：\(lastCapture)"
     }
     @objc private func authorize() {
         _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
@@ -1445,7 +1525,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         refreshDiagnostics()
     }
 
-    @objc private func restartMonitor() { monitor.start(); refreshDiagnostics() }
+    @objc private func restartMonitor() { monitor.start() }
     @objc private func refreshTargets() {
         let previous = diagnosticTarget.selectedItem?.representedObject as? SelectionCommandIdentity
         diagnosticTarget.removeAllItems()
@@ -1472,8 +1552,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         return false
     }
 
-    func applicationDidBecomeActive(_ notification: Notification) { refreshDiagnostics() }
-    func applicationWillTerminate(_ notification: Notification) { cancelReviewDraftEditor(); cancelNotebookExportPanel(); cancelReviewExportPanel(); notebookImporter.cancel(); invalidate(); diagnosticTimer?.invalidate(); monitor.stop() }
+    func applicationDidBecomeActive(_ notification: Notification) { updateDiagnosticPolling() }
+    func applicationWillTerminate(_ notification: Notification) { cancelReviewDraftEditor(); cancelNotebookExportPanel(); cancelReviewExportPanel(); notebookImporter.cancel(); invalidate(); diagnosticPolling.stop(); monitor.stop() }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }
 

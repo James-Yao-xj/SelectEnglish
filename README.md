@@ -70,8 +70,9 @@ API 密钥以**明文**保存在本机用户私有文件，通过本机文件权
 
 原生 Swift / AppKit 实现，需要 Xcode Command Line Tools。
 
+构建命令会先运行离线测试。只需测试时，可单独运行 `bash Probe/test.sh`。
+
 ```sh
-bash Probe/test.sh
 bash Probe/build.sh
 open .build/probe/SelectEnglish.app
 ```

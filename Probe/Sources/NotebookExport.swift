@@ -18,18 +18,30 @@ enum NotebookExport {
     ///
     /// Original text is inserted unchanged. Record headings are not an import protocol.
     static func text(for entries: [SavedAnalysis]) -> String {
+        String(decoding: studyData(for: entries), as: UTF8.self)
+    }
+
+    /// Keep only the output bytes and the current record's formatting in flight.
+    private static func studyData(for entries: [SavedAnalysis]) -> Data {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let records = entries.enumerated().map { index, entry in
-            "收藏 \(index + 1)\n标识：\(entry.id.uuidString)\n保存时间：\(formatter.string(from: entry.createdAt))\n\n原文\n\(entry.source)\n\n\(entry.analysis.displayText)"
+        var output = Data("SelectEnglish 收藏导出\n共 \(entries.count) 条\n\n".utf8)
+        for (index, entry) in entries.enumerated() {
+            if index > 0 { output.append(contentsOf: "\n\n--------------------\n\n".utf8) }
+            let heading = "收藏 \(index + 1)\n标识：\(entry.id.uuidString)\n保存时间：\(formatter.string(from: entry.createdAt))\n\n原文\n"
+            output.append(contentsOf: heading.utf8)
+            output.append(contentsOf: entry.source.utf8)
+            output.append(contentsOf: "\n\n".utf8)
+            output.append(contentsOf: entry.analysis.displayText.utf8)
         }
-        return "SelectEnglish 收藏导出\n共 \(entries.count) 条\n\n" + records.joined(separator: "\n\n--------------------\n\n") + "\n"
+        output.append(0x0A)
+        return output
     }
 
     /// Encode the selected records. JSON uses the existing notebook array/date schema.
     static func data(for entries: [SavedAnalysis], format: Format) throws -> Data {
         switch format {
-        case .studyText: return Data(text(for: entries).utf8)
+        case .studyText: return studyData(for: entries)
         case .jsonBackup:
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]

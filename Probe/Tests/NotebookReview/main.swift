@@ -37,7 +37,28 @@ func cardCounts(_ cards: [ReviewCardFingerprint]) -> [ReviewCardFingerprint: Int
 }
 
 @main struct NotebookReviewChecks {
+    static func checkEligibility() throws {
+        for text in ["", " \t\r\n", "\u{85}\u{A0}\u{2028}\u{3000}", "\u{200B}", " \u{301}", "\u{200D}",
+                     "\u{FEFF}", " \u{0} ", " e\u{301} ", " 🇨🇳 ", " \u{1D165} "] {
+            let entries = [SavedAnalysis(id: UUID(), createdAt: Date(timeIntervalSince1970: 0), source: text,
+                analysis: Analysis(translation: text,
+                    expressions: [.init(phrase: "phrase", meaning: "m", usage: "u", example: text)],
+                    vocabulary: [.init(word: "word", partOfSpeech: "n", meaning: text)]))]
+            for mode in NotebookReviewSession.Mode.allCases {
+                for direction in NotebookReviewSession.Direction.allCases {
+                    let expected = (mode == .sentences && direction == .englishToMeaning)
+                        || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    try check(NotebookReviewSession.hasCards(in: entries, mode: mode, direction: direction) == expected,
+                        "availability preserves Foundation whitespace classification")
+                    let round = NotebookReviewSession(entries: entries, mode: mode, direction: direction)
+                    try check((round != nil) == expected, "full deck agrees with historical trimming")
+                }
+            }
+        }
+    }
+
     static func main() throws {
+        try checkEligibility()
         let first = SavedAnalysis(id: UUID(), createdAt: Date(timeIntervalSince1970: 123),
             source: "A cafe\u{301}.\nSecond line.", analysis: Analysis(translation: "Saved translation", expressions: [],
                 vocabulary: [.init(word: "café", partOfSpeech: "noun", meaning: "Saved meaning")], sentenceExplanation: "Saved explanation"))
@@ -157,6 +178,21 @@ func cardCounts(_ cards: [ReviewCardFingerprint]) -> [ReviewCardFingerprint: Int
         try check(expressions.answer == nil && expressions.currentID == expressionRecord.id, "expression backward navigation resets reveal")
         let selectedExpressions = NotebookReviewSession(entries: expressionRecords, startingAt: historicalExpressions.id, mode: .expressions)!
         try check(selectedExpressions.index == 2 && selectedExpressions.answer == nil, "expression practice honors eligible selected record")
+
+        var markOnly = NotebookReviewSession(entries: [context], mode: .vocabulary, direction: .meaningToEnglish)!
+        markOnly.revealAnswer()
+        markOnly.setRecallDraft("draft e\u{301}\r\n", forRound: markOnly.roundID, cardIndex: markOnly.index)
+        let beforeMark = markOnly
+        for expected in [true, false] {
+            markOnly.togglePracticeMark()
+            try check(markOnly.isCurrentMarked == expected && markOnly.index == beforeMark.index
+                && markOnly.roundID == beforeMark.roundID && markOnly.revealedCount == beforeMark.revealedCount
+                && markOnly.firstUnrevealedIndex == beforeMark.firstUnrevealedIndex
+                && markOnly.prompt.utf8.elementsEqual(beforeMark.prompt.utf8)
+                && markOnly.answer == beforeMark.answer && markOnly.pronunciationText == beforeMark.pronunciationText
+                && markOnly.currentRecallDraft.utf8.elementsEqual(beforeMark.currentRecallDraft.utf8),
+                "mark-only refresh preserves card, draft, visibility, speech and coverage")
+        }
 
         var markedWords = NotebookReviewSession(entries: [context], mode: .vocabulary)!
         try check(markedWords.markedCount == 0 && markedWords.markedRound() == nil, "fresh round has no marks or empty re-practice round")
@@ -477,6 +513,50 @@ func cardCounts(_ cards: [ReviewCardFingerprint]) -> [ReviewCardFingerprint: Int
             }
         }
 
+        // Compare each gap to a full history scan, including long runs revealed before earlier gaps.
+        var gapRound = NotebookReviewSession(entries: largeDeck, mode: .vocabulary)!
+        var seen = Array(repeating: false, count: gapRound.count)
+        for position in seen.indices {
+            if !position.isMultiple(of: 13) {
+                gapRound.revealAnswer()
+                seen[position] = true
+            }
+            try check(gapRound.firstUnrevealedIndex == seen.firstIndex(of: false), "later reveals do not advance an earlier gap")
+            if gapRound.hasNext { gapRound.next() }
+        }
+        let prior = gapRound
+        for position in seen.indices where !seen[position] {
+            gapRound.goToFirstUnrevealed()
+            try check(gapRound.index == position && gapRound.answer == nil, "gap jump targets the earliest missing position")
+            gapRound.revealAnswer()
+            seen[position] = true
+            gapRound.hideAnswer()
+            gapRound.revealAnswer()
+            try check(gapRound.firstUnrevealedIndex == seen.firstIndex(of: false) && gapRound.revealedCount == seen.filter { $0 }.count,
+                "closing a gap skips previously revealed runs without double-counting")
+        }
+        try check(gapRound.firstUnrevealedIndex == nil && gapRound.hasRevealedAll && prior.firstUnrevealedIndex == 0
+            && !prior.hasRevealedAll, "copy advances independently through the final gap")
+
+        var lastHole = NotebookReviewSession(entries: largeDeck, mode: .vocabulary, direction: .meaningToEnglish)!
+        lastHole.next()
+        while true {
+            lastHole.revealAnswer()
+            lastHole.revealAnswer()
+            guard lastHole.hasNext else { break }
+            lastHole.next()
+        }
+        let suffixCopy = lastHole
+        lastHole.goToFirstUnrevealed()
+        try check(lastHole.firstUnrevealedIndex == 0 && lastHole.revealedCount == lastHole.count - 1
+            && lastHole.pronunciationText == nil, "one gap ahead of a complete suffix stays hidden")
+        lastHole.revealAnswer()
+        lastHole.next()
+        lastHole.revealAnswer()
+        try check(lastHole.hasRevealedAll && lastHole.revealedCount == lastHole.count
+            && suffixCopy.firstUnrevealedIndex == 0 && suffixCopy.revealedCount == suffixCopy.count - 1,
+            "final gap absorbs the suffix exactly once without changing a copy")
+
         // Ordered restart retains the current deck, including derived subsets and permutations.
         for mode in NotebookReviewSession.Mode.allCases {
             for direction in NotebookReviewSession.Direction.allCases {
@@ -510,7 +590,7 @@ func cardCounts(_ cards: [ReviewCardFingerprint]) -> [ReviewCardFingerprint: Int
             }
         }
 
-        // Short projection must match the unchanged full-deck path on sparse historical fields.
+        // Short projection must match the full selected suffix on sparse historical fields.
         let sparse = largeDeck.enumerated().map { index, entry in
             SavedAnalysis(id: entry.id, createdAt: entry.createdAt, source: index % 4 == 0 ? " \r\n" : entry.source,
                 analysis: Analysis(translation: index % 3 == 0 ? "" : entry.analysis.translation,

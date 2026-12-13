@@ -26,7 +26,7 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) {
         queue.async { started.signal(); check(release.wait(timeout: .now() + 3) == .success, "release queue gate") }
         check(started.wait(timeout: .now() + 3) == .success, "queue gate entered")
         let reads = OSAllocatedUnfairLock(initialState: [String]())
-        let flow = NotebookImportCoordinator(worker: queue) { file, directory in
+        let flow = NotebookImportCoordinator(worker: queue) { file, directory, _ in
             check(!Thread.isMainThread && directory == protected, "read runs off main with protected directory snapshot")
             reads.withLock { $0.append(file.lastPathComponent) }
             return [old, latest]
@@ -59,24 +59,38 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) {
     static func inFlight() {
         let queue = DispatchQueue(label: "test.import.inflight", qos: .utility)
         let started = DispatchSemaphore(value: 0), release = DispatchSemaphore(value: 0)
-        let flow = NotebookImportCoordinator(worker: queue) { _, _ in
+        let stopped = OSAllocatedUnfairLock(initialState: false)
+        let flow = NotebookImportCoordinator(worker: queue) { file, _, checkpoint in
+            try checkpoint()
+            if file.lastPathComponent == "replacement" {
+                check(stopped.withLock { $0 }, "old worker observed cancellation before replacement")
+                return [latest]
+            }
             started.signal()
             check(release.wait(timeout: .now() + 3) == .success, "release in-flight reader")
-            return [latest]
+            do { try checkpoint(); check(false, "cancelled reader did not stop") }
+            catch is CancellationError { stopped.withLock { $0 = true }; throw CancellationError() }
+            return []
         }
         let request = flow.begin()
         flow.prepare(request, file: URL(fileURLWithPath: "/synthetic-only/blocked"), protectedDirectory: protected, existing: []) { _ in check(false, "closed flow cannot preview or commit") }
         check(started.wait(timeout: .now() + 3) == .success, "in-flight reader starts")
         flow.cancel()
         check(!flow.isBusy && !request.isValid, "window-close cancellation invalidates in-flight read")
+        let next = flow.begin()
+        flow.prepare(next, file: URL(fileURLWithPath: "/synthetic-only/replacement"), protectedDirectory: protected, existing: []) { result in
+            guard case .success(let plan) = result else { check(false, "replacement failed"); return }
+            check(flow.isCurrent(next) && plan.additions.map(\.id) == [latest.id], "replacement alone publishes")
+            flow.finish(next)
+            lateMain()
+        }
         release.signal()
-        queue.async { DispatchQueue.main.async { flow.cancel(); lateMain() } }
     }
 
     static func lateMain() {
         let queue = DispatchQueue(label: "test.import.late-main", qos: .utility)
         let finished = DispatchSemaphore(value: 0)
-        let flow = NotebookImportCoordinator(worker: queue) { _, _ in [latest] }
+        let flow = NotebookImportCoordinator(worker: queue) { _, _, _ in [latest] }
         let request = flow.begin()
         flow.prepare(request, file: URL(fileURLWithPath: "/synthetic-only/late"), protectedDirectory: protected, existing: []) { _ in check(false, "main-queued result cannot revive closed flow") }
         queue.async { finished.signal() }
@@ -86,13 +100,13 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) {
     }
 
     static func errors() {
-        let flow = NotebookImportCoordinator { _, _ in throw NSError(domain: "private-source-and-path", code: 1) }
+        let flow = NotebookImportCoordinator { _, _, _ in throw NSError(domain: "private-source-and-path", code: 1) }
         let request = flow.begin()
         flow.prepare(request, file: URL(fileURLWithPath: "/synthetic-only/error"), protectedDirectory: protected, existing: []) { result in
             guard case .failure(let failure) = result else { check(false, "reader failure must remain failure"); return }
             check(failure == .invalidFormat && !failure.localizedDescription.contains("private-source"), "unknown errors map to fixed guidance")
             flow.finish(request)
-            let known = NotebookImportCoordinator { _, _ in throw NotebookImport.Failure.protectedLocation }
+            let known = NotebookImportCoordinator { _, _, _ in throw NotebookImport.Failure.protectedLocation }
             let next = known.begin()
             known.prepare(next, file: URL(fileURLWithPath: "/synthetic-only/known"), protectedDirectory: protected, existing: []) { result in
                 guard case .failure(.protectedLocation) = result else { check(false, "typed failure preserved"); return }

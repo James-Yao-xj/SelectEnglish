@@ -65,61 +65,53 @@ struct NotebookReviewSession {
     private(set) var isAnswerVisible = false
     /// Positions identify cards within this immutable snapshot, including cards from one record.
     private var markedIndices: Set<Int> = []
-    /// Explicit reveal events, not a score or a measure of learning.
-    private var revealedIndices: Set<Int> = []
+    /// Only explicit reveals beyond the first gap need individual storage.
+    private var revealsBeyondGap: Set<Int> = []
+    /// Positions before this cursor have all been revealed in this immutable round.
+    private var revealedPrefixCount = 0
     private var recallDrafts: [Int: String] = [:]
 
     /// Start at the requested record's first card, or the first available card.
     /// A list with no cards for this mode cannot start. Historical records are not revalidated.
     init?(entries: [SavedAnalysis], startingAt id: UUID? = nil, mode: Mode = .sentences, direction: Direction = .englishToMeaning, size: RoundSize = .all) {
-        if let maximum = size.maximumCards {
-            self.init(cards: Self.boundedCards(in: entries, startingAt: id, mode: mode, direction: direction, maximum: maximum),
-                      mode: mode, direction: direction)
-            return
-        }
-        let cards = entries.flatMap { entry -> [Card] in
-            switch mode {
-            case .sentences:
-                return Self.isUsableSentence(entry, direction: direction) ? [Card(entry: entry, content: .sentence)] : []
-            case .vocabulary:
-                return (entry.analysis.vocabulary ?? []).filter(Self.isUsableWord).map { Card(entry: entry, content: .vocabulary($0)) }
-            case .expressions:
-                return entry.analysis.expressions.filter(Self.isUsableExpression).map { Card(entry: entry, content: .expression($0)) }
-            }
-        }
-        let start = cards.firstIndex { $0.entry.id == id } ?? 0
-        self.init(cards: cards, mode: mode, direction: direction)
-        index = start
-    }
-
-    /// Match the full deck's selected suffix, but stop constructing after the short-round quota.
-    private static func boundedCards(in entries: [SavedAnalysis], startingAt id: UUID?, mode: Mode,
-                                     direction: Direction, maximum: Int) -> [Card] {
-        let start = entries.firstIndex { entry in
-            entry.id == id && hasCards(in: [entry], mode: mode, direction: direction)
-        } ?? 0
+        let maximum = size.maximumCards
+        // Short rounds take a suffix. Full rounds retain earlier cards for Previous.
+        var start = 0
         var result: [Card] = []
-        result.reserveCapacity(maximum)
+        if let maximum {
+            result.reserveCapacity(maximum)
+            if let id {
+                start = entries.firstIndex {
+                    $0.id == id && Self.hasCards(in: [$0], mode: mode, direction: direction)
+                } ?? 0
+            }
+        } else if mode == .sentences && direction == .englishToMeaning {
+            result.reserveCapacity(entries.count)
+        }
+        let limit = maximum ?? Int.max
         entryLoop: for entry in entries.dropFirst(start) {
             switch mode {
             case .sentences:
-                if isUsableSentence(entry, direction: direction) {
+                if Self.isUsableSentence(entry, direction: direction) {
                     result.append(Card(entry: entry, content: .sentence))
-                    if result.count == maximum { break entryLoop }
+                    if result.count == limit { break entryLoop }
                 }
             case .vocabulary:
-                for word in entry.analysis.vocabulary ?? [] where isUsableWord(word) {
+                for word in entry.analysis.vocabulary ?? [] where Self.isUsableWord(word) {
                     result.append(Card(entry: entry, content: .vocabulary(word)))
-                    if result.count == maximum { break entryLoop }
+                    if result.count == limit { break entryLoop }
                 }
             case .expressions:
-                for expression in entry.analysis.expressions where isUsableExpression(expression) {
+                for expression in entry.analysis.expressions where Self.isUsableExpression(expression) {
                     result.append(Card(entry: entry, content: .expression(expression)))
-                    if result.count == maximum { break entryLoop }
+                    if result.count == limit { break entryLoop }
                 }
             }
         }
-        return result
+        self.init(cards: result, mode: mode, direction: direction)
+        if maximum == nil, let id {
+            index = result.firstIndex { $0.entry.id == id } ?? 0
+        }
     }
 
     private init?(cards: [Card], mode: Mode, direction: Direction) {
@@ -144,15 +136,17 @@ struct NotebookReviewSession {
     }
 
     private static func isUsableWord(_ word: Analysis.Vocabulary) -> Bool {
-        [word.word, word.partOfSpeech, word.meaning].allSatisfy(hasText)
+        hasText(word.word) && hasText(word.partOfSpeech) && hasText(word.meaning)
     }
 
     private static func isUsableExpression(_ expression: Analysis.Expression) -> Bool {
-        [expression.phrase, expression.meaning, expression.usage, expression.example].allSatisfy(hasText)
+        hasText(expression.phrase) && hasText(expression.meaning) && hasText(expression.usage) && hasText(expression.example)
     }
 
+    private static let nonBlank = CharacterSet.whitespacesAndNewlines.inverted
+
     private static func hasText(_ value: String) -> Bool {
-        !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        value.rangeOfCharacter(from: nonBlank) != nil
     }
 
     /// The user's private self-comparison text; never part of saved prompt/answer/speech data.
@@ -215,16 +209,34 @@ struct NotebookReviewSession {
     }
     var hasPrevious: Bool { index > 0 }
     var hasNext: Bool { index + 1 < cards.count }
-    var revealedCount: Int { revealedIndices.count }
-    var hasRevealedAll: Bool { revealedIndices.count == cards.count }
+    var revealedCount: Int { revealedPrefixCount + revealsBeyondGap.count }
+    var hasRevealedAll: Bool { revealedPrefixCount == cards.count }
     var firstUnrevealedIndex: Int? {
-        guard !hasRevealedAll else { return nil }
-        return cards.indices.first { !revealedIndices.contains($0) }
+        revealedPrefixCount < count ? revealedPrefixCount : nil
     }
     var markedCount: Int { markedIndices.count }
     var isCurrentMarked: Bool { markedIndices.contains(index) }
 
-    mutating func revealAnswer() { isAnswerVisible = true; revealedIndices.insert(index) }
+    mutating func revealAnswer() {
+        isAnswerVisible = true
+        guard index >= revealedPrefixCount else { return }
+        if index > revealedPrefixCount {
+            revealsBeyondGap.insert(index)
+            return
+        }
+        // Fold consecutive out-of-order reveals into the prefix without double counting.
+        revealedPrefixCount += 1
+        guard !revealsBeyondGap.isEmpty else { return }
+        if revealsBeyondGap.count == count - revealedPrefixCount {
+            // The last gap closed. Drop the entire suffix, even if a copy shares its set.
+            revealedPrefixCount = count
+            revealsBeyondGap = []
+            return
+        }
+        while revealsBeyondGap.remove(revealedPrefixCount) != nil {
+            revealedPrefixCount += 1
+        }
+    }
 
     /// Re-test the same card without erasing prior reveal events or private round work.
     mutating func hideAnswer() { isAnswerVisible = false }

@@ -14,14 +14,38 @@ enum NotebookSearch {
     }
 
     /// Change display order only. Equal dates keep their original input positions.
-    static func ordered(_ entries: [SavedAnalysis], by order: Order) -> [SavedAnalysis] {
-        guard order != .savedOrder else { return entries }
-        return entries.enumerated().sorted { left, right in
-            if left.element.createdAt == right.element.createdAt { return left.offset < right.offset }
-            return order == .newestFirst
-                ? left.element.createdAt > right.element.createdAt
-                : left.element.createdAt < right.element.createdAt
-        }.map(\.element)
+    static func ordered(_ entries: [SavedAnalysis], by order: Order,
+                        shouldContinue: () -> Bool = { true }) -> [SavedAnalysis] {
+        guard order != .savedOrder else { return shouldContinue() ? entries : [] }
+        // A filter preserves order. A chronological result can already be in the requested order.
+        // Poll every 1024 positions or 4096 comparisons without locking for each item.
+        let newest = order == .newestFirst
+        var i = 1
+        while i < entries.count {
+            if i & 1023 == 0 && !shouldContinue() { return [] }
+            let previous = entries[i - 1].createdAt, current = entries[i].createdAt
+            if newest ? previous < current : previous > current { break }
+            i += 1
+        }
+        guard i < entries.count else { return shouldContinue() ? entries : [] }
+        do {
+            var keys = try entries.indices.map { index in
+                if index & 1023 == 0 && !shouldContinue() { throw CancellationError() }
+                return (index: index, date: entries[index].createdAt)
+            }
+            var comparisons = 0
+            try keys.sort { left, right in
+                comparisons &+= 1
+                if comparisons & 4095 == 0 && !shouldContinue() { throw CancellationError() }
+                if left.date == right.date { return left.index < right.index }
+                return newest ? left.date > right.date : left.date < right.date
+            }
+            let result = try keys.indices.map { offset in
+                if offset & 1023 == 0 && !shouldContinue() { throw CancellationError() }
+                return entries[keys[offset].index]
+            }
+            return shouldContinue() ? result : []
+        } catch { return [] }
     }
 
     /// Return records that contain the trimmed query in one original learning field.
@@ -32,28 +56,44 @@ enum NotebookSearch {
         results(in: entries, query: query, shouldContinue: { true })
     }
 
-    /// Stop between records and return no partial results when cancelled.
+    /// Stop between records and within large historical lists without returning partial results.
     /// A Foundation match already in progress cannot be interrupted.
     static func results(in entries: [SavedAnalysis], query: String, shouldContinue: () -> Bool) -> [SavedAnalysis] {
         guard shouldContinue() else { return [] }
         let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
             .precomposedStringWithCanonicalMapping
         guard !term.isEmpty else { return shouldContinue() ? entries : [] }
+        func matches(_ field: String) -> Bool {
+            field.precomposedStringWithCanonicalMapping.range(of: term, options: [.caseInsensitive, .literal]) != nil
+        }
+
+        // A single imported record can have many thousands of words or expressions.
         var results: [SavedAnalysis] = []
-        for entry in entries {
+        entryLoop: for entry in entries {
             guard shouldContinue() else { return [] }
             let analysis = entry.analysis
-            var fields = [entry.source, analysis.translation]
-            if let explanation = analysis.sentenceExplanation { fields.append(explanation) }
-            for word in analysis.vocabulary ?? [] {
-                fields.append(contentsOf: [word.word, word.partOfSpeech, word.meaning])
+            if matches(entry.source) || matches(analysis.translation) || analysis.sentenceExplanation.map(matches) == true {
+                results.append(entry)
+                continue
             }
-            for expression in analysis.expressions {
-                fields.append(contentsOf: [expression.phrase, expression.meaning, expression.usage, expression.example])
+            let words = analysis.vocabulary ?? []
+            for index in words.indices {
+                if index > 0 && index.isMultiple(of: 64) && !shouldContinue() { return [] }
+                let word = words[index]
+                if matches(word.word) || matches(word.partOfSpeech) || matches(word.meaning) {
+                    results.append(entry)
+                    continue entryLoop
+                }
             }
-            if fields.contains(where: {
-                $0.precomposedStringWithCanonicalMapping.range(of: term, options: [.caseInsensitive, .literal]) != nil
-            }) { results.append(entry) }
+            for index in analysis.expressions.indices {
+                if index > 0 && index.isMultiple(of: 64) && !shouldContinue() { return [] }
+                let expression = analysis.expressions[index]
+                if matches(expression.phrase) || matches(expression.meaning)
+                    || matches(expression.usage) || matches(expression.example) {
+                    results.append(entry)
+                    continue entryLoop
+                }
+            }
         }
         return shouldContinue() ? results : []
     }

@@ -1,4 +1,23 @@
 import Foundation
+import os
+
+extension String {
+    /// Display and comparison copies only. Preserve original non-whitespace characters.
+    func collapsingWhitespace() -> String {
+        // Avoid allocating a substring array for whitespace-rich provider fields.
+        var result = ""
+        var pendingSpace = false
+        for character in self {
+            if character.isWhitespace {
+                pendingSpace = !result.isEmpty
+                continue
+            }
+            if pendingSpace { result.append(" "); pendingSpace = false }
+            result.append(character)
+        }
+        return result
+    }
+}
 
 /// The structured learning result returned by the configured AI service.
 struct Analysis: Codable, Equatable {
@@ -9,7 +28,19 @@ struct Analysis: Codable, Equatable {
         let example: String
 
         var displayText: String {
-            "\(phrase)\n释义：\(meaning)\n用法：\(usage)\n例句：\(example)"
+            var result = ""
+            appendDisplayText(to: &result)
+            return result
+        }
+
+        fileprivate func appendDisplayText(to result: inout String) {
+            result += phrase
+            result += "\n释义："
+            result += meaning
+            result += "\n用法："
+            result += usage
+            result += "\n例句："
+            result += example
         }
     }
     struct Vocabulary: Codable, Equatable {
@@ -78,7 +109,7 @@ struct Analysis: Codable, Equatable {
 
     /// Normalize whitespace and canonical Unicode for source comparisons only.
     private static func comparisonForm(_ text: String) -> String {
-        text.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ").precomposedStringWithCanonicalMapping
+        text.collapsingWhitespace().precomposedStringWithCanonicalMapping
     }
 
     /// Match original word forms without treating parts of compounds or technical names as words.
@@ -130,23 +161,44 @@ struct Analysis: Codable, Equatable {
         hasHistoricalSections ? "历史表达（旧记录未区分固定搭配）" : "固定表达"
     }
 
+    // Historical entries can contain many more items than live responses.
+    private func paragraphs<Item>(_ items: [Item], append: (inout String, Item) -> Void) -> String {
+        var result = ""
+        for index in items.indices {
+            if index != items.startIndex { result += "\n\n" }
+            append(&result, items[index])
+        }
+        return result
+    }
+
     /// Share the same content order between the attributed popup and stored-result view.
     var displaySections: [(heading: String, text: String)] {
         let words: String
         if let vocabulary {
-            words = vocabulary.isEmpty ? "没有选出需要单独积累的生词。" : vocabulary.map {
-                "\($0.word)  [\($0.partOfSpeech)]\n\($0.meaning)"
-            }.joined(separator: "\n\n")
+            words = vocabulary.isEmpty ? "没有选出需要单独积累的生词。" : paragraphs(vocabulary) { text, item in
+                text += item.word
+                text += "  ["
+                text += item.partOfSpeech
+                text += "]\n"
+                text += item.meaning
+            }
         } else { words = "此历史收藏未包含生词分析。" }
         let sentence = translation + "\n\n解析：" + (sentenceExplanation ?? "此历史收藏未包含句意解析。")
         let expressionText = expressions.isEmpty
             ? (hasHistoricalSections ? "此历史收藏没有表达记录。" : "原文没有明显的固定表达。")
-            : expressions.map(\.displayText).joined(separator: "\n\n")
+            : paragraphs(expressions) { text, item in item.appendDisplayText(to: &text) }
         return [("生词", words), ("整句解释", sentence), (expressionHeading, expressionText)]
     }
 
     var displayText: String {
-        displaySections.map { $0.heading + "\n" + $0.text }.joined(separator: "\n\n")
+        var result = ""
+        for section in displaySections {
+            if !result.isEmpty { result += "\n\n" }
+            result += section.heading
+            result += "\n"
+            result += section.text
+        }
+        return result
     }
 
 }
@@ -169,7 +221,7 @@ enum AppError: LocalizedError {
             case .secureConnectionFailed, .serverCertificateHasBadDate, .serverCertificateUntrusted,
                  .serverCertificateHasUnknownRoot, .serverCertificateNotYetValid:
                 return "无法建立安全 HTTPS 连接，请检查接口地址和系统时间，或联系服务商。"
-            default: break
+            default: return "网络请求失败，请检查网络或 AI 服务设置后重试。"
             }
         }
         return "分析失败：" + error.localizedDescription
@@ -180,6 +232,13 @@ enum AppError: LocalizedError {
 struct AIConfiguration {
     let endpoint: String
     let model: String
+
+    /// Reuse requires the same request bytes. Swift String equality folds canonical variants.
+    func matchesPreviousRequest(source: String, previousSource: String, previousEndpoint: String, previousModel: String) -> Bool {
+        source.utf8.elementsEqual(previousSource.utf8)
+            && endpoint.utf8.elementsEqual(previousEndpoint.utf8)
+            && model.utf8.elementsEqual(previousModel.utf8)
+    }
 
     var origin: String? {
         guard let url = URL(string: endpoint), let host = url.host else { return nil }
@@ -257,9 +316,137 @@ final class AnalysisClient {
         }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         try Task.checkCancellation()
-        let (data, response) = try await session.data(for: request)
+        let data = try await AnalysisResponse.receive(request, in: session)
         try Task.checkCancellation()
-        guard let http = response as? HTTPURLResponse else { throw AppError.message("服务未返回有效 HTTP 响应。") }
+        struct Envelope: Decodable {
+            struct Choice: Decodable {
+                struct Message: Decodable { let content: String }
+                let message: Message
+            }
+            let firstContent: String?
+            enum CodingKeys: CodingKey { case choices }
+
+            init(from decoder: Decoder) throws {
+                let envelope = try decoder.container(keyedBy: CodingKeys.self)
+                var choices = try envelope.nestedUnkeyedContainer(forKey: .choices)
+                firstContent = choices.isAtEnd ? nil : try choices.decode(Choice.self).message.content
+                // Validate every alternative as before, without retaining unused content.
+                while !choices.isAtEnd {
+                    if choices.currentIndex.isMultiple(of: 128) { try Task.checkCancellation() }
+                    _ = try choices.decode(Choice.self)
+                }
+            }
+        }
+        do {
+            let envelope = try JSONDecoder().decode(Envelope.self, from: data)
+            try Task.checkCancellation()
+            guard let content = envelope.firstContent?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !content.isEmpty else {
+                throw AppError.message("AI 返回了空结果，请重试。")
+            }
+            let payload = try Self.jsonPayload(content)
+            try Task.checkCancellation()
+            let analysis = try JSONDecoder().decode(Analysis.self, from: payload)
+            try Task.checkCancellation()
+            return try analysis.validated(source: text)
+        } catch let error as CancellationError { throw error }
+        catch let error as AppError { throw error }
+        catch { throw AppError.message("AI 返回格式不符合翻译与表达约定，请重试。") }
+    }
+
+    private static let nonLFNewlines = CharacterSet.newlines.subtracting(CharacterSet(charactersIn: "\n"))
+
+    /// Unwrap a trimmed provider message without allocating an array of all its lines.
+    static func jsonPayload(_ content: String) throws -> Data {
+        guard content.hasPrefix("```") else { return Data(content.utf8) }
+        let scalars = content.unicodeScalars
+        let breaks = CharacterSet.newlines
+        guard let first = scalars.firstIndex(where: breaks.contains),
+              let last = scalars.lastIndex(where: breaks.contains), first < last,
+              scalars[scalars.index(after: last)...].elementsEqual("```".unicodeScalars) else {
+            throw AppError.message("AI 返回的 JSON 代码块不完整。")
+        }
+        let body = String(scalars[scalars.index(after: first)..<last])
+        // Preserve components(separatedBy: .newlines).joined(separator: "\n") semantics,
+        // including raw Unicode separators inside JSON strings, which must stay invalid.
+        guard body.rangeOfCharacter(from: nonLFNewlines) != nil else {
+            return Data(body.utf8)
+        }
+        var normalized = String.UnicodeScalarView()
+        for scalar in body.unicodeScalars {
+            normalized.append(breaks.contains(scalar) ? "\n" : scalar)
+        }
+        return Data(String(normalized).utf8)
+    }
+}
+
+/// One task, one completion. Only successful HTTP bodies enter the bounded decoder input.
+private final class AnalysisResponse: NSObject, URLSessionDataDelegate {
+    private static let maximumBytes = 8 * 1024 * 1024
+    private struct Buffer {
+        var accepted = false
+        var data = Data()
+        var failure: AppError?
+    }
+    private let buffer = OSAllocatedUnfairLock(initialState: Buffer())
+    private let completion: CheckedContinuation<Data, Error>
+
+    private init(_ completion: CheckedContinuation<Data, Error>) {
+        self.completion = completion
+    }
+
+    static func receive(_ request: URLRequest, in session: URLSession) async throws -> Data {
+        let active = OSAllocatedUnfairLock<URLSessionDataTask?>(initialState: nil)
+        return try await withTaskCancellationHandler {
+            try Task.checkCancellation()
+            return try await withCheckedThrowingContinuation { continuation in
+                let task = session.dataTask(with: request)
+                // The task retains its receiver. Redirect decisions stay with the session delegate.
+                task.delegate = AnalysisResponse(continuation)
+                active.withLock { $0 = task }
+                // Cancellation may have occurred before the task was published.
+                if Task.isCancelled { task.cancel() } else { task.resume() }
+            }
+        } onCancel: {
+            active.withLock { $0 }?.cancel()
+        }
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                    completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        if let error = Self.failure(for: response) {
+            buffer.withLock { $0.failure = error }
+            completionHandler(.cancel)
+        } else {
+            buffer.withLock { $0.accepted = true }
+            completionHandler(.allow)
+        }
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        let overflow = buffer.withLock { state in
+            guard state.accepted, state.failure == nil else { return false }
+            guard data.count <= Self.maximumBytes - state.data.count else {
+                state.failure = .message("AI 响应超过 8 MiB 上限，请缩短选文或检查服务设置。")
+                return true
+            }
+            state.data.append(data)
+            return false
+        }
+        if overflow { dataTask.cancel() }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        let result = buffer.withLock { $0 }
+        // Our own cancellation must not hide the more useful status or size error.
+        if let failure = result.failure { completion.resume(throwing: failure) }
+        else if let error { completion.resume(throwing: error) }
+        else if result.accepted { completion.resume(returning: result.data) }
+        else { completion.resume(throwing: AppError.message("服务未返回有效 HTTP 响应。")) }
+    }
+
+    private static func failure(for response: URLResponse) -> AppError? {
+        guard let http = response as? HTTPURLResponse else { return .message("服务未返回有效 HTTP 响应。") }
         guard (200..<300).contains(http.statusCode) else {
             // Do not echo provider response bodies; they can contain secrets or source text.
             let guidance: String
@@ -272,31 +459,9 @@ final class AnalysisClient {
             case 500..<600: guidance = "AI 服务暂时出现错误，请稍后重试或检查服务状态。"
             default: guidance = "请检查地址、密钥、模型或额度后重试。"
             }
-            throw AppError.message("AI 接口返回 HTTP \(http.statusCode)。" + guidance)
+            return .message("AI 接口返回 HTTP \(http.statusCode)。" + guidance)
         }
-        struct Envelope: Decodable {
-            struct Choice: Decodable {
-                struct Message: Decodable { let content: String }
-                let message: Message
-            }
-            let choices: [Choice]
-        }
-        do {
-            let envelope = try JSONDecoder().decode(Envelope.self, from: data)
-            guard var content = envelope.choices.first?.message.content.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !content.isEmpty else {
-                throw AppError.message("AI 返回了空结果，请重试。")
-            }
-            if content.hasPrefix("```") {
-                var lines = content.components(separatedBy: .newlines)
-                guard lines.count >= 3, lines.last == "```" else { throw AppError.message("AI 返回的 JSON 代码块不完整。") }
-                lines.removeFirst()
-                lines.removeLast()
-                content = lines.joined(separator: "\n")
-            }
-            return try JSONDecoder().decode(Analysis.self, from: Data(content.utf8)).validated(source: text)
-        } catch let error as AppError { throw error }
-        catch { throw AppError.message("AI 返回格式不符合翻译与表达约定，请重试。") }
+        return nil
     }
 }
 

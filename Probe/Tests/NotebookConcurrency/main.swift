@@ -25,8 +25,52 @@ func expectBusy(_ operation: () throws -> Void) throws {
             try saveFromSnapshot(in: URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true), label: CommandLine.arguments[3])
             return
         }
+        try verifyReloadSnapshots()
         try verifyStore()
         try verifySimultaneousWriters()
+    }
+
+    static func verifyReloadSnapshots() throws {
+        let manager = FileManager.default
+        let root = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try manager.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? manager.removeItem(at: root) }
+        let file = root.appendingPathComponent("reload.json")
+        let store = NotebookStore(file: file)
+        store.reload()
+        try check(store.entries.isEmpty && store.loadError == nil, "repeated missing snapshot succeeds")
+        let id = UUID(), date = Date(timeIntervalSince1970: 123.125)
+        let analysis = Analysis(translation: "合成", expressions: [])
+        func bytes(_ text: String) throws -> Data {
+            try JSONEncoder().encode([SavedAnalysis(id: id, createdAt: date, source: text, analysis: analysis)])
+        }
+        let first = try bytes("A"), second = try bytes("B")
+        try check(first.count == second.count, "equal byte-count fixture")
+        let stamp = Date(timeIntervalSince1970: 1_600_000_000)
+        for data in [first, first, second] {
+            try data.write(to: file, options: .atomic)
+            try manager.setAttributes([.modificationDate: stamp], ofItemAtPath: file.path)
+            store.reload()
+        }
+        try check(store.loadError == nil && store.entries.first?.source == "B", "size, date and UUID cannot mask changed content")
+        try Data(repeating: 0, count: second.count).write(to: file)
+        store.reload()
+        try check(store.loadError != nil && store.entries.first?.source == "B", "same-size corruption retains the last readable snapshot")
+        try second.write(to: file)
+        store.reload()
+        try check(store.loadError == nil && store.entries.first?.source == "B"
+                  && !manager.fileExists(atPath: file.appendingPathExtension("lock").path), "exact restoration clears failure without sidecar")
+        try (second + Data([32])).write(to: file)
+        store.reload()
+        try store.save(source: "after whitespace-only external edit", analysis: analysis)
+        store.reload()
+        store.reload()
+        try check(store.loadError == nil && store.entries.map(\.id).last == id && store.entries.count == 2,
+                  "byte-only change updates write baseline and local commit remains reloadable")
+        try manager.removeItem(at: file)
+        store.reload()
+        try check(store.entries.isEmpty && store.loadError == nil, "removal invalidates a previously validated snapshot")
+        print("PASS: byte-exact notebook reload, same-size change, repair and post-write validation")
     }
 
     /// Start this CLI test worker without opening a native application.

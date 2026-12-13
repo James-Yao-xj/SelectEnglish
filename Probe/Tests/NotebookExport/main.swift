@@ -26,7 +26,16 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
         try check(text.range(of: current.id.uuidString)!.lowerBound < text.range(of: legacy.id.uuidString)!.lowerBound, "record order is unchanged")
         try check(text.contains("此历史收藏未包含句意解析。"), "legacy fields are not invented")
         try check(NotebookExport.text(for: [legacy]).contains("共 1 条") && !NotebookExport.text(for: [legacy]).contains(current.id.uuidString), "subset export contains only selected records")
-        try check(NotebookExport.text(for: []).contains("共 0 条"), "empty serializer output is honest")
+        // Both public accessors share a formatter. Pin its envelope independently.
+        let emptyStudy = try NotebookExport.data(for: [], format: .studyText)
+        try check(emptyStudy == Data("SelectEnglish 收藏导出\n共 0 条\n\n\n".utf8), "empty TXT includes its terminal newline")
+        let expected = "SelectEnglish 收藏导出\n共 2 条\n\n"
+            + "收藏 1\n标识：\(current.id.uuidString)\n保存时间：1970-01-01T00:00:00.000Z\n\n原文\n"
+            + literal + "\n\n" + current.analysis.displayText
+            + "\n\n--------------------\n\n"
+            + "收藏 2\n标识：\(legacy.id.uuidString)\n保存时间：1970-01-01T00:02:03.000Z\n\n原文\n"
+            + legacy.source + "\n\n" + legacy.analysis.displayText + "\n"
+        try check(data == Data(expected.utf8), "exact TXT envelope, raw payloads, separator and final newline")
 
         // Exercise the production writer using only temporary files, never the user notebook.
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

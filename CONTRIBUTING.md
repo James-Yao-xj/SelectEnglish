@@ -8,8 +8,9 @@
 
 需要 macOS 与 Xcode Command Line Tools。双架构目标为 arm64、x86_64，最低部署版本为 macOS 13.0；编译成功不代表在最低版本或 Intel 触控板上完成实际验证。
 
+构建命令会先运行离线测试。只需测试时，可单独运行 `bash Probe/test.sh`。
+
 ```sh
-bash Probe/test.sh
 bash Probe/build.sh
 open .build/probe/SelectEnglish.app
 ```

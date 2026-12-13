@@ -29,6 +29,23 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
         try check(NotebookSearch.results(in: entries, query: "旧收藏").map(\.id) == [legacy.id], "legacy optional fields stay searchable")
         try check(NotebookSearch.results(in: entries, query: "original").map(\.id) == [legacy.id], "source search works without live validation")
         try check(NotebookSearch.results(in: [], query: "word").isEmpty, "empty collection has no matches")
+        // Make each later field searchable even when its term is absent from the source.
+        let nested = SavedAnalysis(id: UUID(), createdAt: modern.createdAt, source: "A different original.",
+            analysis: Analysis(translation: "旧收藏译文", expressions: [
+                .init(phrase: "first", meaning: "甲", usage: "乙", example: "丙"),
+                .init(phrase: "turn up", meaning: "出现了", usage: "非正式", example: "They arrived late.")
+            ], vocabulary: [
+                .init(word: "first", partOfSpeech: "adjective", meaning: "最初"),
+                .init(word: "reappear", partOfSpeech: "verb", meaning: "再次出现")
+            ]))
+        let history = [legacy, nested, modern]
+        for query in ["REAPPEAR", "verb", "再次出现", "TURN UP", "出现了", "非正式", "arrived late", "出现"] {
+            try check(NotebookSearch.results(in: history, query: query).map(\.id) == [nested.id],
+                "later saved fields match independently and repeated matches include the record once")
+        }
+        try check(NotebookSearch.results(in: history, query: "最初reappear").isEmpty
+            && NotebookSearch.results(in: history, query: "丙turn up").isEmpty,
+            "matches cannot span adjacent words or expressions")
         let afterRecords = try encoder.encode(entries)
         try check(afterRecords == bytes, "search preserves raw records")
         let returned = NotebookSearch.results(in: entries, query: "CAFÉ")[0]
@@ -51,6 +68,18 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
             try check(originalBytes == reorderedBytes, "sorting preserves exact UUID/date/raw Unicode/history fields")
         }
         let mixedAfter = try encoder.encode(mixed)
+        // Repeated identifiers cannot stand in for input positions when dates tie.
+        let tied = (0..<200).map { index in
+            SavedAnalysis(id: legacy.id, createdAt: Date(timeIntervalSince1970: Double(index % 2)),
+                source: "cafe\u{301} \(index)", analysis: legacy.analysis)
+        }
+        for direction in [NotebookSearch.Order.oldestFirst, .newestFirst] {
+            let expected = (direction == .oldestFirst ? [0, 1] : [1, 0]).flatMap { parity in
+                stride(from: parity, to: tied.count, by: 2).map { Data(tied[$0].source.utf8) }
+            }
+            let actual = NotebookSearch.ordered(tied, by: direction).map { Data($0.source.utf8) }
+            try check(actual == expected, "chronology preserves every original position across long tied runs")
+        }
         try check(mixedAfter == saved && NotebookSearch.ordered([], by: .newestFirst).isEmpty,
             "ordering neither mutates input nor fabricates empty records")
         let filteredOrder = NotebookSearch.ordered(NotebookSearch.results(in: mixed, query: "CAFÉ"), by: .oldestFirst)
@@ -76,6 +105,12 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
         let clusterSource = "a" + String(repeating: "\u{301}", count: 4_096)
         let clusterEntry = SavedAnalysis(id: UUID(), createdAt: modern.createdAt, source: clusterSource, analysis: legacy.analysis)
         let clusterTitle = NotebookMenuSelection.previewTitle(for: clusterEntry, dateLabel: "DATE")
+        let clipped = "DATE · a" + String(repeating: "\u{301}", count: NotebookMenuSelection.maximumPreviewScalars - 1)
+        try check(clusterTitle.utf8.elementsEqual(clipped.utf8), "preview clips even inside a cluster at the exact scalar bound")
+        let padded = SavedAnalysis(id: UUID(), createdAt: modern.createdAt,
+            source: "A" + String(repeating: " ", count: 54) + "hidden", analysis: legacy.analysis)
+        try check(NotebookMenuSelection.previewTitle(for: padded, dateLabel: "D") == "D · A",
+            "compact whitespace only after counting 55 characters and discard pending trailing space")
         try check(clusterSource.count == 1 && clusterTitle.unicodeScalars.count <= "DATE · ".unicodeScalars.count + NotebookMenuSelection.maximumPreviewScalars
             && Data(clusterEntry.source.utf8) == Data(clusterSource.utf8), "one huge grapheme cannot create an unbounded menu caption; raw history remains unchanged")
         let a = SavedAnalysis(id: UUID(), createdAt: modern.createdAt, source: "same\r\ntext", analysis: legacy.analysis)
@@ -83,6 +118,13 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
         let aTitle = NotebookMenuSelection.previewTitle(for: a, dateLabel: "DATE")
         let bTitle = NotebookMenuSelection.previewTitle(for: b, dateLabel: "DATE")
         let aItem = NotebookMenuSelection.item(for: a, title: aTitle), bItem = NotebookMenuSelection.item(for: b, title: bTitle)
+        for hint in [-1, 0, 1, 2, Int.max] {
+            try check(NotebookMenuSelection.entry(for: aItem, in: [b, a], indexHint: hint)?.id == a.id
+                && NotebookMenuSelection.entry(for: aItem, in: [b], indexHint: hint) == nil,
+                "only a matching UUID can satisfy a valid, stale or out-of-range hint")
+        }
+        try check(NotebookMenuSelection.entry(for: nil, in: [a], indexHint: 0) == nil,
+            "a picker index alone never grants selection")
         try check(aTitle == bTitle && NotebookMenuSelection.entry(for: aItem, in: [b, a])?.id == a.id
             && NotebookMenuSelection.entry(for: bItem, in: [a, b])?.id == b.id, "colliding normalized preview labels still resolve distinct original UUIDs")
 

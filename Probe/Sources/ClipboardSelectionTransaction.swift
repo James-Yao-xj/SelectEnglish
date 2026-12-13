@@ -1,17 +1,13 @@
 import AppKit
 
-/// One clipboard item with all original byte representations.
-struct SelectionPasteboardItem: Equatable {
-    let representations: [String: Data]
-}
-
 /// Main-actor clipboard operations. Offline tests use an in-memory implementation.
 @MainActor protocol SelectionPasteboard: AnyObject {
+    associatedtype Backup
     var changeCount: Int { get }
-    func snapshot() throws -> [SelectionPasteboardItem]
+    func snapshot() throws -> Backup
     func clear() -> Int
     func string() -> String?
-    func restore(_ items: [SelectionPasteboardItem]) throws
+    func writeBackup(_ items: Backup) throws
 }
 
 enum ClipboardSelectionError: Error, LocalizedError {
@@ -33,7 +29,6 @@ enum ClipboardSelectionError: Error, LocalizedError {
     ///
     /// Args:
     ///   isCurrent: Checks the original source and controller generation.
-    ///   validateSource: Runs slow source validation away from the main actor.
     ///   validateSource: Awaits worker-side window validation; lightweight guards run again after it.
     ///   performCopy: Sends Copy to the source. Check source identity before its side effect.
     /// Returns:
@@ -47,7 +42,7 @@ enum ClipboardSelectionError: Error, LocalizedError {
     }
 
     /// Inject clipboard and waiting operations to test without user data or real delays.
-    static func run(pasteboard: any SelectionPasteboard, attempts: Int = 30,
+    static func run<Board: SelectionPasteboard>(pasteboard: Board, attempts: Int = 30,
                     wait: () async throws -> Void = { try await Task.sleep(nanoseconds: 20_000_000) },
                     isCurrent: @escaping () -> Bool,
                     validateSource: @escaping () async throws -> Void = {},
@@ -68,8 +63,16 @@ enum ClipboardSelectionError: Error, LocalizedError {
         // Empty the clipboard so a failed Copy cannot return stale text.
         let emptyCount = pasteboard.clear()
         var ownedCount = emptyCount
-        do {
+        func restore() throws {
+            // No slow reconstruction between the ownership check and the clear.
+            guard pasteboard.changeCount == ownedCount else { throw ClipboardSelectionError.changed }
+            let cleared = pasteboard.clear()
+            guard pasteboard.changeCount == cleared else { throw ClipboardSelectionError.changed }
+            try pasteboard.writeBackup(backup)
+        }
+        func copyAndRead() async throws -> String {
             try checkCurrent()
+            guard pasteboard.changeCount == emptyCount else { throw ClipboardSelectionError.changed }
             try await performCopy()
             // Record a synchronous Copy result before a cancellation check needs cleanup.
             let commandCount = pasteboard.changeCount
@@ -92,18 +95,23 @@ enum ClipboardSelectionError: Error, LocalizedError {
                     guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ClipboardSelectionError.noText }
                     guard text.utf16.count <= SelectedTextLimit.maximumUTF16Units else { throw ClipboardSelectionError.oversized }
                     try checkCurrent()
-                    guard pasteboard.changeCount == ownedCount else { throw ClipboardSelectionError.changed }
-                    try pasteboard.restore(backup)
                     return text
                 }
                 try await wait()
             }
             throw ClipboardSelectionError.noText
+        }
+        let copiedText: String
+        do {
+            copiedText = try await copyAndRead()
+            try checkCurrent()
         } catch {
             // Cancellation still cleans up our empty clipboard; a subsequent copy wins.
-            if pasteboard.changeCount == ownedCount { try pasteboard.restore(backup) }
+            if pasteboard.changeCount == ownedCount { try restore() }
             throw error
         }
+        try restore()
+        return copiedText
     }
 }
 
@@ -114,7 +122,7 @@ enum ClipboardSelectionError: Error, LocalizedError {
     var changeCount: Int { board.changeCount }
 
     /// Materialize all data before mutation, within 32 items, 64 types/item and 8 MiB total.
-    func snapshot() throws -> [SelectionPasteboardItem] {
+    func snapshot() throws -> [NSPasteboardItem] {
         let items = board.pasteboardItems ?? []
         guard items.count <= 32, !items.isEmpty || (board.types ?? []).isEmpty else {
             throw ClipboardSelectionError.backupUnavailable
@@ -122,30 +130,20 @@ enum ClipboardSelectionError: Error, LocalizedError {
         var total = 0
         return try items.map { item in
             guard item.types.count <= 64 else { throw ClipboardSelectionError.backupUnavailable }
-            var representations: [String: Data] = [:]
+            let saved = NSPasteboardItem()
             for type in item.types {
                 guard let data = item.data(forType: type), data.count <= 8 * 1_024 * 1_024 - total else {
                     throw ClipboardSelectionError.backupUnavailable
                 }
                 total += data.count
-                representations[type.rawValue] = data
+                guard saved.setData(data, forType: type) else { throw ClipboardSelectionError.backupUnavailable }
             }
-            return SelectionPasteboardItem(representations: representations)
+            return saved
         }
     }
     func clear() -> Int { board.clearContents() }
     func string() -> String? { board.string(forType: .string) }
-    func restore(_ items: [SelectionPasteboardItem]) throws {
-        let restored = try items.map { saved in
-            let item = NSPasteboardItem()
-            for (type, data) in saved.representations {
-                guard item.setData(data, forType: NSPasteboard.PasteboardType(type)) else {
-                    throw ClipboardSelectionError.restoreFailed
-                }
-            }
-            return item
-        }
-        board.clearContents()
-        if !restored.isEmpty && !board.writeObjects(restored) { throw ClipboardSelectionError.restoreFailed }
+    func writeBackup(_ items: [NSPasteboardItem]) throws {
+        if !items.isEmpty && !board.writeObjects(items) { throw ClipboardSelectionError.restoreFailed }
     }
 }

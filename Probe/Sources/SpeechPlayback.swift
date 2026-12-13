@@ -48,11 +48,20 @@ final class SpeechPlayback {
         }
     }
 
-    static func canPlay(_ text: String) -> Bool { inputProblem(text) == nil }
+    // Button refresh can reject oversized history before scanning all its whitespace.
+    static func canPlay(_ text: String) -> Bool {
+        !exceedsLimit(text) && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private static func exceedsLimit(_ text: String) -> Bool {
+        let units = text.utf16
+        return units.index(units.startIndex, offsetBy: SelectedTextLimit.maximumUTF16Units + 1,
+                           limitedBy: units.endIndex) != nil
+    }
 
     private static func inputProblem(_ text: String) -> Problem? {
         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .empty }
-        if text.utf16.count > SelectedTextLimit.maximumUTF16Units { return .tooLong }
+        if exceedsLimit(text) { return .tooLong }
         return nil
     }
 

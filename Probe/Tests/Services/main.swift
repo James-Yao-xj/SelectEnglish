@@ -1,17 +1,68 @@
 import Foundation
 import AppKit
+import os
+
+/// Observe delivery to the session while delegating the decision to production.
+final class RedirectProbe: NSObject, URLSessionTaskDelegate {
+    let destination = URL(string: "https://second.invalid/chat/completions")!
+    let attempts = OSAllocatedUnfairLock(initialState: 0)
+    let refusals = OSAllocatedUnfairLock(initialState: 0)
+
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        NoRedirects().urlSession(session, task: task, willPerformHTTPRedirection: response, newRequest: request) { decision in
+            if decision == nil && response.statusCode == 307 && request.url == self.destination {
+                self.refusals.withLock { $0 += 1 }
+            }
+            completionHandler(decision)
+        }
+    }
+}
 
 /// Intercept every test request so no network connection is made.
 // The lock protects callback cancellation; the test runner changes handlers serially.
 final class MockProtocol: URLProtocol, @unchecked Sendable {
     static var handler: ((URLRequest) throws -> (Int, Data))!
-    static var delay = 0.0
+    struct HeldRequest {
+        let started = DispatchSemaphore(value: 0)
+        let stopped = DispatchSemaphore(value: 0)
+        var status: Int?
+        var chunks: [Data] = []
+        var finishWithoutResponse = false
+    }
+    static var heldRequest: HeldRequest?
+    static var redirectProbe: RedirectProbe?
     private let lock = NSLock()
     private var stopped = false
+    private var stopSignal: DispatchSemaphore?
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
-        DispatchQueue.global().asyncAfter(deadline: .now() + Self.delay) { [self] in
+        if let probe = Self.redirectProbe {
+            let first = probe.attempts.withLock { $0 += 1; return $0 == 1 }
+            guard first else { client?.urlProtocol(self, didFailWithError: URLError(.badURL)); return }
+            let redirect = HTTPURLResponse(url: request.url!, statusCode: 307, httpVersion: nil,
+                                           headerFields: ["Location": probe.destination.absoluteString])!
+            client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: probe.destination), redirectResponse: redirect)
+            client?.urlProtocolDidFinishLoading(self)
+            return
+        }
+        if let held = Self.heldRequest {
+            lock.lock()
+            stopSignal = held.stopped
+            lock.unlock()
+            if let status = held.status {
+                let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil,
+                                               headerFields: ["Content-Type": "application/json"])!
+                client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+                for chunk in held.chunks { client?.urlProtocol(self, didLoad: chunk) }
+            }
+            if held.finishWithoutResponse { client?.urlProtocolDidFinishLoading(self) }
+            held.started.signal()
+            return // Deliberately leave this request in flight until URLSession cancels it.
+        }
+        DispatchQueue.global().async { [self] in
             lock.lock()
             defer { lock.unlock() }
             guard !stopped else { return }
@@ -23,7 +74,23 @@ final class MockProtocol: URLProtocol, @unchecked Sendable {
             } catch { client?.urlProtocol(self, didFailWithError: error) }
         }
     }
-    override func stopLoading() { lock.lock(); stopped = true; lock.unlock() }
+    override func stopLoading() {
+        lock.lock()
+        stopped = true
+        let signal = stopSignal
+        lock.unlock()
+        signal?.signal()
+    }
+}
+
+/// Bound protocol observations without blocking the executor that starts the analysis.
+func waitForSignal(_ signal: DispatchSemaphore, _ message: String) async throws {
+    let arrived = await withCheckedContinuation { continuation in
+        DispatchQueue.global().async {
+            continuation.resume(returning: signal.wait(timeout: .now() + 5) == .success)
+        }
+    }
+    try check(arrived, message)
 }
 
 func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
@@ -31,6 +98,27 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
 }
 
 @main struct ServiceChecks {
+    static func verifyRedirectTransport() async throws {
+        let probe = RedirectProbe()
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [MockProtocol.self]
+        let session = URLSession(configuration: config, delegate: probe, delegateQueue: nil)
+        MockProtocol.redirectProbe = probe
+        defer { session.invalidateAndCancel(); MockProtocol.redirectProbe = nil }
+        let completed = DispatchSemaphore(value: 0)
+        let task = Task {
+            defer { completed.signal() }
+            let config = AIConfiguration(endpoint: "https://first.invalid/chat/completions", model: "test")
+            return try await AnalysisClient(session: session).analyze(text: "sample", configuration: config, key: "synthetic")
+        }
+        defer { task.cancel() }
+        try await waitForSignal(completed, "intercepted redirect finishes")
+        if case .success = await task.result { throw AppError.message("unexpected redirect success") }
+        try check(probe.refusals.withLock { $0 } == 1 && probe.attempts.withLock { $0 } == 1,
+                  "per-task receiver forwards redirect decision and never starts the second request")
+        print("PASS: intercepted redirect reaches session policy exactly once without following")
+    }
+
     static func main() async throws {
         let readThread = try await KeyStore.readAsync(using: { Thread.isMainThread ? "main" : "background" })
         try check(readThread == "background", "credential read does not block the main thread")
@@ -132,7 +220,7 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
 
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [MockProtocol.self]
-        let session = URLSession(configuration: config)
+        let session = URLSession(configuration: config, delegate: NoRedirects(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
         let client = AnalysisClient(session: session)
 
@@ -161,7 +249,23 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
             try check(decisions[0] == nil, "redirect policy never forwards headers or selected text")
         }
         print("PASS: actual redirect delegate rejects same-origin, cross-origin and downgrade decisions (unresumed task)")
+        try await verifyRedirectTransport()
         let settings = AIConfiguration(endpoint: "https://api.invalid/v1/chat/completions", model: "test-model")
+        let composed = "caf\u{e9}"
+        let decomposed = "cafe\u{301}"
+        let priorEndpoint = "https://api.invalid/\(composed)/chat/completions"
+        let priorModel = "model-\(composed)"
+        func reuses(source: String, endpoint: String, model: String) -> Bool {
+            AIConfiguration(endpoint: endpoint, model: model).matchesPreviousRequest(
+                source: source, previousSource: composed, previousEndpoint: priorEndpoint, previousModel: priorModel)
+        }
+        try check(composed == decomposed && !composed.utf8.elementsEqual(decomposed.utf8), "distinct canonical fixture bytes")
+        try check(reuses(source: composed, endpoint: priorEndpoint, model: priorModel), "exact request matches")
+        try check(!reuses(source: decomposed, endpoint: priorEndpoint, model: priorModel), "source bytes must match")
+        try check(!reuses(source: composed, endpoint: "https://api.invalid/\(decomposed)/chat/completions", model: priorModel),
+                  "endpoint bytes must match")
+        try check(!reuses(source: composed, endpoint: priorEndpoint, model: "model-\(decomposed)"), "model bytes must match")
+        print("PASS: exact reuse requires identical UTF-8 for source, endpoint and model")
         let analysis = Analysis(translation: "持续提问。", expressions: [.init(phrase: "keep asking", meaning: "持续提问", usage: "keep + 动词 ing", example: "Keep asking questions.")], vocabulary: [.init(word: "asking", partOfSpeech: "动词（动名词形式）", meaning: "提问")], sentenceExplanation: "这是一个短语，强调持续提出问题。")
         let encoded = String(decoding: try JSONEncoder().encode(analysis), as: UTF8.self)
         let envelope = try JSONSerialization.data(withJSONObject: ["choices": [["message": ["content": "```json\n\(encoded)\n```"]]]])
@@ -232,6 +336,23 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
         }
         print("PASS: plain/fenced JSON line endings and redacted incomplete/extra-content rejection")
 
+        // Fences split on newline scalars, including both halves of CRLF. Plain JSON is untouched.
+        let rawJSON = "{\"translation\":\"cafe\u{301} 😀\u{2028}原文\"}"
+        let rawPayload = try AnalysisClient.jsonPayload(rawJSON)
+        try check(rawPayload == Data(rawJSON.utf8), "plain content retains every raw scalar")
+        let mixed = "```json\r\nA\u{b}B\u{c}C\u{85}D\u{2028}E\u{2029}F\r\nG\r\n```"
+        let mixedPayload = try AnalysisClient.jsonPayload(mixed)
+        try check(mixedPayload == Data("\nA\nB\nC\nD\nE\nF\n\nG\n".utf8), "normalize each fenced newline independently")
+        let fencedRaw = try AnalysisClient.jsonPayload("```json\n" + rawJSON + "\n```")
+        try check((try? JSONDecoder().decode([String: String].self, from: fencedRaw)) == nil,
+                  "raw line separators inside a fenced JSON string still fail decoding")
+        let rich = "```json\u{85}" + String(repeating: "\n", count: 65_536) + encoded + "\u{2029}```"
+        let richEnvelope = try JSONSerialization.data(withJSONObject: ["choices": [["message": ["content": rich]]]])
+        MockProtocol.handler = { _ in (200, richEnvelope) }
+        let richResult = try await client.analyze(text: "keep asking", configuration: settings, key: "test-key")
+        try check(richResult == analysis, "many empty lines and Unicode fence boundaries keep the complete result")
+        print("PASS: fenced newline scalars, literal plain JSON, and newline-rich envelope")
+
         let providerCases: [(String, String, Bool)] = [
             ("https://api.deepseek.com/chat/completions", "deepseek-flash", true),
             ("https://api.deepseek.com/v1/chat/completions", "deepseek-v4-pro", true),
@@ -274,6 +395,18 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
         print("PASS: serialized official DeepSeek host/model boundaries")
 
 
+        do {
+            let literal = "e\u{301}\r\n😀"
+            let word = Analysis.Vocabulary(word: literal, partOfSpeech: "n", meaning: "义")
+            let expression = Analysis.Expression(phrase: literal, meaning: "释", usage: "用", example: "例")
+            let record = Analysis(translation: "译", expressions: [expression, expression], vocabulary: [word, word])
+            let wordText = literal + "  [n]\n义"
+            let phraseText = literal + "\n释义：释\n用法：用\n例句：例"
+            let expected = "生词\n\(wordText)\n\n\(wordText)\n\n整句解释\n译\n\n解析：此历史收藏未包含句意解析。"
+                + "\n\n历史表达（旧记录未区分固定搭配）\n\(phraseText)\n\n\(phraseText)"
+            try check(record.displayText.utf8.elementsEqual(expected.utf8), "raw historical paragraphs and separators")
+            try check(expression.displayText.utf8.elementsEqual(phraseText.utf8), "standalone expression matches section bytes")
+        }
         let headings = analysis.displaySections.map(\.heading)
         try check(headings == ["生词", "整句解释", "固定表达"], "shared popup and notebook order")
         try check(analysis.displayText.contains("[动词（动名词形式）]") && analysis.displayText.contains("这是一个短语"), "contextual POS and sentence explanation visible")
@@ -354,6 +487,18 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
             try check(error.localizedDescription != "accepted unrelated HTTP vocabulary"
                 && !error.localizedDescription.contains("scientist") && !error.localizedDescription.contains("banana"),
                 "production HTTP validation rejects unrelated vocabulary without echoing selected text")
+        }
+        let spacedWord = " \rcafe\u{301}\t\u{A0}au\r\nlait \u{3000}"
+        let spaced = try vocabularyResult(spacedWord).validated(source: "They ordered café\u{2028}au lait.")
+        try check(spaced.vocabulary![0].word.utf8.elementsEqual(spacedWord.utf8),
+                  "temporary whitespace and NFC comparison leaves provider bytes unchanged")
+        let denseWords = String(repeating: "a ", count: 16_384)
+        do {
+            _ = try vocabularyResult(denseWords).validated(source: "a short selection")
+            throw AppError.message("accepted unrelated whitespace-rich field")
+        } catch {
+            try check(error.localizedDescription.contains("生词与原文词形不符"),
+                      "dense provider fields still require literal source provenance")
         }
         let longAtom = String(repeating: "a", count: 10_000)
         let longSource = String(repeating: "a", count: 19_990) + " ends."
@@ -461,6 +606,26 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
         print("PASS: HTTP status guidance, secret redaction and no automatic retries")
 
 
+        do {
+            func choicesResponse(_ contents: [Any]) throws -> Data {
+                try JSONSerialization.data(withJSONObject: ["choices": contents.map { ["message": ["content": $0]] }])
+            }
+            let many = try choicesResponse([encoded] + Array(repeating: "unused alternate", count: 256))
+            MockProtocol.handler = { _ in (200, many) }
+            let first = try await client.analyze(text: requestSource, configuration: settings, key: "test-key")
+            try check(first.translation == analysis.translation, "only the first choice supplies analysis")
+            let cases: [([Any], String)] = [([" ", encoded], "空结果"), ([encoded, 123], "格式"), ([" ", NSNull()], "格式")]
+            for (contents, hint) in cases {
+                let data = try choicesResponse(contents)
+                MockProtocol.handler = { _ in (200, data) }
+                do {
+                    _ = try await client.analyze(text: requestSource, configuration: settings, key: "test-key")
+                    throw AppError.message("unexpected choice acceptance")
+                } catch { try check(error.localizedDescription.contains(hint), "validate all choices before classifying empty content") }
+            }
+        }
+        print("PASS: first choice only, full envelope validation and empty-result precedence")
+
         for data in [Data("not-json".utf8), try JSONSerialization.data(withJSONObject: ["choices": []])] {
             MockProtocol.handler = { _ in (200, data) }
             do { _ = try await client.analyze(text: "hello", configuration: settings, key: "test-key"); throw AppError.message("unexpected success") }
@@ -479,15 +644,69 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
         MockProtocol.handler = { _ in throw URLError(.timedOut) }
         do { _ = try await client.analyze(text: "hello", configuration: settings, key: "test-key"); throw AppError.message("missing timeout") }
         catch { try check((error as? URLError)?.code == .timedOut, "timeout propagates") }
-        MockProtocol.delay = 0.5
-        MockProtocol.handler = { _ in (200, envelope) }
-        let task = Task { try await client.analyze(text: "hello", configuration: settings, key: "test-key") }
-        try await Task.sleep(nanoseconds: 30_000_000)
-        task.cancel()
-        do { _ = try await task.value; throw AppError.message("missing cancellation") }
-        catch { try check(error is CancellationError || (error as? URLError)?.code == .cancelled, "cancel propagates") }
-        MockProtocol.delay = 0
-        print("PASS: timeout and cancellation")
+        do {
+            let held = MockProtocol.HeldRequest()
+            let finished = DispatchSemaphore(value: 0)
+            MockProtocol.heldRequest = held
+            defer { MockProtocol.heldRequest = nil }
+            let task = Task {
+                defer { finished.signal() }
+                return try await client.analyze(text: "hello", configuration: settings, key: "test-key")
+            }
+            defer { task.cancel() }
+            try await waitForSignal(held.started, "mock transport started before cancellation")
+            task.cancel()
+            try await waitForSignal(held.stopped, "in-flight cancellation reached the same mock transport")
+            try await waitForSignal(finished, "cancelled analysis finished")
+            do { _ = try await task.value; throw AppError.message("missing cancellation") }
+            catch { try check(error is CancellationError || (error as? URLError)?.code == .cancelled, "cancel propagates") }
+        }
+        print("PASS: timeout and in-flight URLProtocol cancellation")
+
+        do {
+            MockProtocol.heldRequest = MockProtocol.HeldRequest(finishWithoutResponse: true)
+            defer { MockProtocol.heldRequest = nil }
+            do {
+                _ = try await client.analyze(text: requestSource, configuration: settings, key: "test-key")
+                throw AppError.message("missing response accepted")
+            } catch { try check(error.localizedDescription.contains("有效 HTTP"), "require an accepted HTTP response before decoding") }
+        }
+        // Unadvertised response size includes the envelope and legal trailing JSON whitespace.
+        do {
+            let limit = 8 * 1024 * 1024
+            let padded = envelope + Data(repeating: 0x20, count: limit - envelope.count)
+            MockProtocol.handler = { _ in (200, padded) }
+            let exact = try await client.analyze(text: requestSource, configuration: settings, key: "test-key")
+            try check(exact == analysis, "an envelope exactly at the 8 MiB limit decodes")
+            MockProtocol.handler = { _ in (200, padded + Data([0x20])) }
+            do {
+                _ = try await client.analyze(text: requestSource, configuration: settings, key: "test-key")
+                throw AppError.message("oversized response accepted")
+            } catch { try check(error.localizedDescription.contains("8 MiB"), "reject one byte beyond limit") }
+        }
+        // The protocol never sends an end marker. Both rejection paths must stop it themselves.
+        let block = Data(repeating: 0x20, count: 1024 * 1024)
+        for (held, hint) in [
+            (MockProtocol.HeldRequest(status: 502), "HTTP 502"),
+            (MockProtocol.HeldRequest(status: 200, chunks: Array(repeating: block, count: 9)), "8 MiB")
+        ] {
+            MockProtocol.heldRequest = held
+            defer { MockProtocol.heldRequest = nil }
+            let finished = DispatchSemaphore(value: 0)
+            let task = Task {
+                defer { finished.signal() }
+                return try await client.analyze(text: "private-source", configuration: settings, key: "private-key")
+            }
+            defer { task.cancel() }
+            try await waitForSignal(held.stopped, "reject an incomplete response without waiting for EOF")
+            try await waitForSignal(finished, "finish rejected request with its original error")
+            do { _ = try await task.value; throw AppError.message("incomplete response accepted") }
+            catch {
+                let message = error.localizedDescription
+                try check(message.contains(hint) && !message.contains("private-"), "preserve safe guidance after cancellation")
+            }
+        }
+        print("PASS: bounded response, inclusive size, stalled HTTP failure and chunked overflow cancellation")
 
         // Cancel from inside the task so request entry does not depend on scheduler timing.
         var preCancelledRequests = 0
@@ -505,7 +724,8 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
                              (.cannotFindHost, "接口域名"), (.cannotConnectToHost, "代理设置"),
                              (.networkConnectionLost, "连接已中断"), (.secureConnectionFailed, "HTTPS"),
                              (.serverCertificateHasBadDate, "系统时间"), (.serverCertificateUntrusted, "服务商"),
-                             (.serverCertificateHasUnknownRoot, "HTTPS"), (.serverCertificateNotYetValid, "系统时间")] {
+                             (.serverCertificateHasUnknownRoot, "HTTPS"), (.serverCertificateNotYetValid, "系统时间"),
+                             (.badServerResponse, "网络请求失败"), (.unknown, "网络请求失败")] {
             let failure = URLError(code, userInfo: [NSLocalizedDescriptionKey: "synthetic-private-detail"])
             let message = AppError.analysisStatus(for: failure)
             try check(message.contains(hint) && !message.contains("synthetic-private-detail"), "network status is actionable and fixed")

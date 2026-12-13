@@ -4,11 +4,15 @@
 
 ## 本地构建与测试包
 
-```sh
-bash Probe/test.sh
-bash Probe/build.sh
-bash Probe/release.sh --beta
-```
+按目标选择一条命令即可。测试包流程会自动完成构建和测试。
+
+| 目标 | 命令 |
+| --- | --- |
+| 仅运行离线测试 | `bash Probe/test.sh` |
+| 测试并生成本地开发构建 | `bash Probe/build.sh` |
+| 测试、构建并打包测试版 | `bash Probe/release.sh --beta` |
+
+构建要求 `Probe/Info.plist`、`LICENSE` 和 `PRIVACY.md` 均为非空的普通文件，不接受符号链接。
 
 `build.sh` 默认运行离线测试，输出 `.build/probe/SelectEnglish.app`，包含 arm64 和 x86_64 两种架构，部署目标 macOS 13.0。`--unsigned` 只编译供发行脚本签名，`--skip-tests` 仅用于已经完成验证的本地迭代，发布验收不应跳过测试。
 

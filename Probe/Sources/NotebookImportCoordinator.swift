@@ -4,6 +4,9 @@ import os
 /// Shared cancellation only; native flow ownership and phases stay on main.
 final class NotebookImportRequest: Sendable {
     private let cancelled = OSAllocatedUnfairLock(initialState: false)
+    func checkCancellation() throws {
+        if !isValid { throw CancellationError() }
+    }
     func cancel() { cancelled.withLock { $0 = true } }
     var isValid: Bool { cancelled.withLock { !$0 } }
 }
@@ -11,7 +14,7 @@ final class NotebookImportRequest: Sendable {
 /// Main-thread file-choice/prepare/preview lifetime. This owner never commits or presents UI.
 final class NotebookImportCoordinator {
     enum Phase { case choosing, preparing, ready }
-    typealias Reader = (URL, URL) throws -> [SavedAnalysis]
+    typealias Reader = (URL, URL, () throws -> Void) throws -> [SavedAnalysis]
     private let worker: DispatchQueue
     private let read: Reader
     private var current: NotebookImportRequest?
@@ -19,7 +22,7 @@ final class NotebookImportCoordinator {
     var isBusy: Bool { current != nil }
 
     init(worker: DispatchQueue = DispatchQueue(label: "com.selectenglish.notebook-import", qos: .utility),
-         read: @escaping Reader = { try NotebookImport.read(from: $0, protectedDirectory: $1) }) {
+         read: @escaping Reader = { try NotebookImport.read(from: $0, protectedDirectory: $1, checkCancellation: $2) }) {
         self.worker = worker
         self.read = read
     }
@@ -45,9 +48,10 @@ final class NotebookImportCoordinator {
             guard request.isValid else { return }
             let result: Result<NotebookImport.Plan, NotebookImport.Failure>
             do {
-                let incoming = try read(file, protectedDirectory)
+                let incoming = try read(file, protectedDirectory, request.checkCancellation)
                 guard request.isValid else { return }
-                result = .success(try NotebookImport.plan(incoming: incoming, existing: existing))
+                result = .success(try NotebookImport.plan(incoming: incoming, existing: existing,
+                                                          checkCancellation: request.checkCancellation))
             } catch { result = .failure((error as? NotebookImport.Failure) ?? .invalidFormat) }
             guard request.isValid else { return }
             DispatchQueue.main.async { [weak self] in

@@ -2,8 +2,9 @@
 
 此目录保留历史名称 Probe，目前是完整菜单栏应用，会在配置服务后自动调用外部 AI，并非离线探针。项目使用和数据说明见[根目录 README](../README.md)及[隐私说明](../PRIVACY.md)。
 
+构建时会自动运行离线测试。只需测试时，单独执行 `bash Probe/test.sh`。每轮测试使用独立的临时目录，退出时清理测试程序，保留编译缓存。
+
 ```sh
-bash Probe/test.sh
 bash Probe/build.sh
 open .build/probe/SelectEnglish.app
 ```

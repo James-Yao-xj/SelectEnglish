@@ -28,23 +28,34 @@ enum NotebookImport {
         let additions: [SavedAnalysis]
         let duplicateCount: Int
         var totalCount: Int { additions.count + duplicateCount }
+        private let existing: [SavedAnalysis]
         private let existingFingerprint: Data
 
-        fileprivate init(additions: [SavedAnalysis], duplicateCount: Int, existingFingerprint: Data) {
+        fileprivate init(additions: [SavedAnalysis], duplicateCount: Int, existing: [SavedAnalysis]) throws {
             self.additions = additions
             self.duplicateCount = duplicateCount
-            self.existingFingerprint = existingFingerprint
+            self.existing = existing
+            self.existingFingerprint = try NotebookImport.fingerprint(existing)
         }
 
         /// Fail closed if a preview no longer describes the current in-memory collection.
         func matchesExisting(_ entries: [SavedAnalysis]) throws -> Bool {
-            try NotebookImport.fingerprint(entries) == existingFingerprint
+            guard existing.count == entries.count else { return false }
+            if existing.isEmpty { return true }
+            // The plan owns the immutable values. Compare storage only while both buffers
+            // are alive; an edit detaches the array and requires the exact byte check.
+            let shared = existing.withUnsafeBufferPointer { frozen in
+                entries.withUnsafeBufferPointer { $0.baseAddress == frozen.baseAddress }
+            }
+            if shared { return true }
+            return try NotebookImport.fingerprint(entries) == existingFingerprint
         }
     }
 
     /// Read an explicitly selected regular file off the UI thread, without unbounded allocation.
     /// The path guard prevents accidental runtime-data access, not concurrent filesystem attacks.
-    static func read(from file: URL, protectedDirectory: URL) throws -> [SavedAnalysis] {
+    static func read(from file: URL, protectedDirectory: URL,
+                     checkCancellation: () throws -> Void = {}) throws -> [SavedAnalysis] {
         guard file.isFileURL && protectedDirectory.isFileURL else { throw Failure.unreadableFile }
         let source = file.standardizedFileURL.resolvingSymlinksInPath()
         let protected = protectedDirectory.standardizedFileURL.resolvingSymlinksInPath()
@@ -62,6 +73,7 @@ enum NotebookImport {
         guard metadata.st_size <= maximumBytes else { throw Failure.tooLarge }
         var data = Data()
         while data.count <= maximumBytes {
+            try checkCancellation()
             let chunk: Data
             do { chunk = try handle.read(upToCount: min(65_536, maximumBytes + 1 - data.count)) ?? Data() }
             catch { throw Failure.unreadableFile }
@@ -69,39 +81,51 @@ enum NotebookImport {
             data.append(chunk)
         }
         // Recheck the accumulated bound even if the file grew after fstat.
-        return try decode(data)
+        return try decode(data, checkCancellation: checkCancellation)
     }
 
     /// Decode the existing array/date schema, including old optional learning fields.
     /// Do not revalidate history with live-model rules or normalize its text.
-    static func decode(_ data: Data) throws -> [SavedAnalysis] {
+    static func decode(_ data: Data, checkCancellation: () throws -> Void = {}) throws -> [SavedAnalysis] {
         guard data.count <= maximumBytes else { throw Failure.tooLarge }
+        try checkCancellation()
         let entries: [SavedAnalysis]
         do { entries = try JSONDecoder().decode([SavedAnalysis].self, from: data) }
         catch { throw Failure.invalidFormat }
-        try requireUniqueIDs(entries)
+        try requireUniqueIDs(entries, checkCancellation: checkCancellation)
         return entries
     }
 
     /// Preserve input order and multiplicity across different UUIDs; never overwrite or regenerate IDs.
-    static func plan(incoming: [SavedAnalysis], existing: [SavedAnalysis]) throws -> Plan {
-        try requireUniqueIDs(incoming)
-        try requireUniqueIDs(existing)
-        let byID = Dictionary(uniqueKeysWithValues: existing.map { ($0.id, $0) })
+    static func plan(incoming: [SavedAnalysis], existing: [SavedAnalysis],
+                     checkCancellation: () throws -> Void = {}) throws -> Plan {
+        try requireUniqueIDs(incoming, checkCancellation: checkCancellation)
+        var byID = [UUID: Int](minimumCapacity: existing.count)
+        for index in existing.indices {
+            if index.isMultiple(of: 128) { try checkCancellation() }
+            guard byID.updateValue(index, forKey: existing[index].id) == nil else { throw Failure.duplicateIdentifiers }
+        }
         var additions: [SavedAnalysis] = []
         var duplicates = 0
         for entry in incoming {
-            if let prior = byID[entry.id] {
+            try checkCancellation()
+            if let index = byID[entry.id] {
                 // String equality folds canonical Unicode; compare encoded bytes instead.
-                guard try fingerprint(entry) == fingerprint(prior) else { throw Failure.conflictingIdentifiers }
+                guard try fingerprint(entry) == fingerprint(existing[index]) else { throw Failure.conflictingIdentifiers }
                 duplicates += 1
             } else { additions.append(entry) }
         }
-        return try Plan(additions: additions, duplicateCount: duplicates, existingFingerprint: fingerprint(existing))
+        try checkCancellation()
+        return try Plan(additions: additions, duplicateCount: duplicates, existing: existing)
     }
 
-    private static func requireUniqueIDs(_ entries: [SavedAnalysis]) throws {
-        guard Set(entries.map(\.id)).count == entries.count else { throw Failure.duplicateIdentifiers }
+    private static func requireUniqueIDs(_ entries: [SavedAnalysis], checkCancellation: () throws -> Void) throws {
+        try checkCancellation()
+        var seen = Set<UUID>(minimumCapacity: entries.count)
+        for index in entries.indices {
+            if index > 0 && index.isMultiple(of: 128) { try checkCancellation() }
+            guard seen.insert(entries[index].id).inserted else { throw Failure.duplicateIdentifiers }
+        }
     }
 
     /// Sorted keys make recognized-field comparison stable while retaining raw string bytes.

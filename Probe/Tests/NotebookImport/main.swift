@@ -53,6 +53,22 @@ func fails(_ expected: NotebookImport.Failure, _ action: () throws -> Void) thro
         try fails(.duplicateIdentifiers) { _ = try NotebookImport.plan(incoming: [], existing: [historical, historical]) }
         let nfc = SavedAnalysis(id: historical.id, createdAt: historical.createdAt,
             source: historical.source.precomposedStringWithCanonicalMapping, analysis: historical.analysis)
+        try fails(.duplicateIdentifiers) { _ = try NotebookImport.plan(incoming: [nfc], existing: [historical, historical]) }
+        try fails(.duplicateIdentifiers) { _ = try NotebookImport.plan(incoming: [nfc, nfc], existing: [historical]) }
+        let prefix = (0..<16).map { _ in SavedAnalysis(id: UUID(), createdAt: historical.createdAt,
+            source: historical.source, analysis: historical.analysis) }
+        var comparisons = 0
+        do {
+            _ = try NotebookImport.plan(incoming: prefix + [nfc], existing: prefix + [historical]) {
+                comparisons += 1
+                if comparisons == 8 { throw CancellationError() }
+            }
+            throw AppError.message("TEST FAILED: cancellation must preempt the trailing conflict")
+        } catch is CancellationError {}
+        do {
+            _ = try NotebookImport.decode(Data("invalid".utf8)) { throw CancellationError() }
+            throw AppError.message("TEST FAILED: cancellation must preempt decoding")
+        } catch is CancellationError {}
         try check(nfc.source == historical.source && Data(nfc.source.utf8) != Data(historical.source.utf8), "fixture distinguishes canonical equality from byte equality")
         let changedDate = SavedAnalysis(id: historical.id, createdAt: Date(timeIntervalSince1970: 999),
             source: historical.source, analysis: historical.analysis)
@@ -65,6 +81,16 @@ func fails(_ expected: NotebookImport.Failure, _ action: () throws -> Void) thro
             let stillMatches = try plan.matchesExisting([conflict])
             try check(!stillMatches, "preview becomes stale after any recognized field or raw Unicode bytes change")
         }
+        var current = [long, historical]
+        let frozen = try NotebookImport.plan(incoming: [sameContentNewID], existing: current)
+        let unchanged = try frozen.matchesExisting(current)
+        current[1] = nfc
+        let edited = try frozen.matchesExisting(current)
+        current[1] = historical
+        let restored = try frozen.matchesExisting(current)
+        let redecoded = try frozen.matchesExisting(NotebookImport.decode(JSONEncoder().encode(current)))
+        try check(unchanged && !edited && restored && redecoded,
+            "frozen snapshot survives same-size raw edits, restoration and independent decoding")
         let ordered = try NotebookImport.plan(incoming: [], existing: [historical, long])
         let reordered = try ordered.matchesExisting([long, historical])
         try check(!reordered, "preview detects existing record order changes")
@@ -93,6 +119,14 @@ func fails(_ expected: NotebookImport.Failure, _ action: () throws -> Void) thro
             && selectedAfter == encoded, "regular selected backup reads literal native history without rewriting source")
         let exactFile = directory.appendingPathComponent("exact-limit.json")
         try exactLimit.write(to: exactFile)
+        var checkpoints = 0
+        do {
+            _ = try NotebookImport.read(from: exactFile, protectedDirectory: protected) {
+                checkpoints += 1
+                if checkpoints == 5 { throw CancellationError() }
+            }
+            throw AppError.message("TEST FAILED: cancellation must interrupt multi-chunk reading")
+        } catch is CancellationError {}
         let readExact = try NotebookImport.read(from: exactFile, protectedDirectory: protected)
         try check(readExact.isEmpty, "reader accepts exact50MiB valid file across many chunks")
         let sparseFile = directory.appendingPathComponent("oversized.json")

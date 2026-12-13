@@ -5,9 +5,9 @@ Batch17 provides pure decode/preview; batch18 adds guarded store apply. Batch19 
 
 ## 2. Signatures
 - `NotebookImport.maximumBytes = 50 * 1024 * 1024` (inclusive50MiB).
-- `decode(_ data: Data) throws -> [SavedAnalysis]`.
-- `read(from:protectedDirectory:) throws -> [SavedAnalysis]`: explicit local regular-file read; call on utility queue in the native app.
-- `plan(incoming:existing:) throws -> Plan`.
+- `decode(_ data: Data, checkCancellation: () throws -> Void = {}) throws -> [SavedAnalysis]`.
+- `read(from:protectedDirectory:checkCancellation:) throws -> [SavedAnalysis]`: explicit local regular-file read; call on utility queue in the native app.
+- `plan(incoming:existing:checkCancellation:) throws -> Plan`.
 - `NotebookStore.applyImport(_ plan: NotebookImport.Plan) throws -> Int`: main-thread store ownership, additive one-commit mutation.
 - Plan: readonly additions/duplicateCount/totalCount, `matchesExisting(_:) throws -> Bool`, private base fingerprint/initializer.
 - Failure: tooLarge/invalidFormat/duplicateIdentifiers/conflictingIdentifiers/stalePreview/unreadableFile/notRegularFile/protectedLocation; fixed LocalizedError descriptions.
@@ -54,3 +54,11 @@ Native panel/alert/cancel/focus/layout/VoiceOver remains separate unexecuted acc
 During phase.preparing, the import button becomes Cancel Import and stays enabled even if search is pending or loadError appears. Action checks this cancellation branch before normal ready/loadError/overlap guards, calls coordinator.cancel, updates fixed outcome and leaves window/search/review/analysis intact. It does not interrupt a native read already in progress; queued/late callbacks remain rejected by existing token guards. Choosing/ready use sheet's own cancel, import button disabled. Refresh actions after prepare and before ready preview so phase-to-button availability cannot lag. Existing fake coordinator cancellation tests cover state/effects; no mirrored title test or native UI claim.
 
 Batch34 outbound alignment: successful native JSON backups also enforce maximumBytes after final formatting, so pretty-print overhead cannot produce a declared backup above this input bound. Oversize export preserves destination and asks for filtered batches; decoder bound/schema remain unchanged.
+
+For an empty addition set, call guarded applyImport directly and report the no-op only after it succeeds. The store validates load status and the frozen base even in this case. Additional preview validation is necessary for nonempty additions, where the confirmation sheet separates preview and commit.
+
+### Cooperative cancellation during preparation
+The coordinator supplies its request's throwing check to the reader and planner. Direct callers default to a no-op. Check before 64 KiB reads, before decoding, on entering decoded-ID validation, periodically while indexing IDs, before each incoming comparison, and before encoding the frozen base. Throw outside IO and JSON error translation so cancellation unwinds through descriptor cleanup. The coordinator still rejects invalid results on the worker and rechecks identity on main. Cancellation cannot interrupt an in-progress synchronous read, decode or fingerprint. Duplicate IDs in either list still take precedence over conflicting content. The existing-ID lookup stores indices into the immutable existing array.
+
+### Frozen array reuse
+The plan retains the original immutable SavedAnalysis array by value and computes its complete sorted-key encoding in the same initializer on the worker. Different counts fail, empty collections match. With equal nonzero counts, only identical storage during two overlapping withUnsafeBufferPointer scopes can skip re-encoding. Never retain addresses or compare raw struct bytes. This relies on immutable value fields and Array copy-on-write. Revisit if adding mutable reference state. For separate storage compare the complete encoding, including after reload or restoring a detached copy. Test canonical-equivalent byte edits with unchanged IDs and count, independent decoding, restoration and stale previews. The model check never replaces loadError, sidecar or exact disk validation.

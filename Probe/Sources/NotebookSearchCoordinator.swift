@@ -40,7 +40,7 @@ final class NotebookSearchCoordinator {
             guard request.isValid else { return }
             let results = evaluate(entries, query, request)
             guard request.isValid else { return }
-            let ordered = NotebookSearch.ordered(results, by: order)
+            let ordered = NotebookSearch.ordered(results, by: order) { request.isValid }
             guard request.isValid else { return }
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.current === request, request.isValid else { return }
