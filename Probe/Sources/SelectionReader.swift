@@ -39,7 +39,7 @@ enum SelectionReader {
             return Result(role: access.text(focused, attribute: "AXRole") ?? "未知", text: "", message: "没有读取到有效选区；目标应用可能未通过辅助功能暴露选中文字。" + access.failureDescription)
         }
         let message = result.requiresConfirmation
-            ? "已读取 PDF 候选文字，可能只包含部分选区；核对完整内容后才能分析。"
+            ? "已读取辅助选区候选文字，可能只包含部分选区；核对完整内容后才能分析。"
             : "已读取 \(result.text.count) 个字符，请核对是否为完整选区。"
         return Result(role: result.role, text: result.text, message: message,
                       requiresConfirmation: result.requiresConfirmation)
@@ -128,7 +128,18 @@ private final class NativeSelectionAccess: SelectionAccess {
     }
 
     func selectedRange(_ node: Node) -> NSRange? {
-        guard let value = attribute(node, "AXSelectedTextRange"), CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
+        guard let value = attribute(node, "AXSelectedTextRange") else { return nil }
+        return decodedRange(value)
+    }
+
+    func selectedRanges(_ node: Node) -> [NSRange]? {
+        guard let values = attribute(node, "AXSelectedTextRanges") as? NSArray, values.count == 1,
+              let range = decodedRange(values[0] as CFTypeRef) else { return nil }
+        return [range]
+    }
+
+    private func decodedRange(_ value: CFTypeRef) -> NSRange? {
+        guard CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
         let axValue = unsafeBitCast(value, to: AXValue.self)
         guard AXValueGetType(axValue) == .cfRange else { return nil }
         var range = CFRange()
@@ -140,6 +151,16 @@ private final class NativeSelectionAccess: SelectionAccess {
         var cfRange = CFRange(location: range.location, length: range.length)
         guard let value = AXValueCreate(.cfRange, &cfRange) else { return nil }
         return parameter(node, "AXStringForRange", value) as? String
+    }
+
+    func attributedText(_ node: Node, range: NSRange) -> String? {
+        var cfRange = CFRange(location: range.location, length: range.length)
+        guard let value = AXValueCreate(.cfRange, &cfRange) else { return nil }
+        return (parameter(node, "AXAttributedStringForRange", value) as? NSAttributedString)?.string
+    }
+
+    func attributedText(_ node: Node, marker: CFTypeRef) -> String? {
+        (parameter(node, "AXAttributedStringForTextMarkerRange", marker) as? NSAttributedString)?.string
     }
 
     func selectedMarker(_ node: Node) -> CFTypeRef? {

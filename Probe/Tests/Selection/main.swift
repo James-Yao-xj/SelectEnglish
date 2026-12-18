@@ -20,6 +20,12 @@ final class FakeAccess: SelectionAccess {
     }
     func parent(_ node: Int) -> Int? { calls.append("\(node):parent"); return parents[node] }
     func children(_ node: Int, limit: Int) -> [Int] { calls.append("\(node):children"); return Array((descendants[node] ?? []).prefix(limit)) }
+    var lists: [Int: [NSRange]] = [:]
+    var richRanges: [Int: String] = [:]
+    var richMarkers: [Int: String] = [:]
+    func selectedRanges(_ node: Int) -> [NSRange]? { calls.append("\(node):ranges"); return lists[node] }
+    func attributedText(_ node: Int, range: NSRange) -> String? { calls.append("\(node):richRange"); return richRanges[node] }
+    func attributedText(_ node: Int, marker: Int) -> String? { calls.append("\(node):richMarker"); return richMarkers[node] }
     func selectedRange(_ node: Int) -> NSRange? { calls.append("\(node):range"); return ranges[node] }
     func string(_ node: Int, range: NSRange) -> String? { calls.append("\(node):rangeString"); return rangeStrings[node] }
     func selectedMarker(_ node: Int) -> Int? { calls.append("\(node):marker"); return markers[node] }
@@ -85,6 +91,57 @@ unicodeLimit.texts[1] = ["AXSelectedText": allowedUnicode]
 check(read(unicodeLimit)?.text == allowedUnicode, "exact 20,000 UTF-16 unit selection remains intact")
 unicodeLimit.texts[1] = ["AXSelectedText": allowedUnicode + "a"]
 check(read(unicodeLimit) == nil, "over-limit Unicode selection is rejected without truncation")
+let rich = FakeAccess()
+let single = NSRange(location: 7, length: 5)
+rich.texts[1] = ["AXSelectedText": " \n"]
+rich.lists[1] = [single]
+rich.richRanges[1] = " 😀e\u{301}"
+check(read(rich)?.text.utf8.elementsEqual(" 😀e\u{301}".utf8) == true, "preserve exact attributed selection")
+check(read(rich)?.requiresConfirmation == false, "focused single range remains authoritative")
+rich.richRanges[1] = "entire paragraph"
+check(read(rich) == nil, "reject attributed document instead of selection")
+rich.lists[1] = [single, single]
+rich.calls = []
+check(read(rich) == nil && !rich.calls.contains("1:richRange"), "never choose a fragment of disjoint ranges")
+rich.lists[1] = [single]
+rich.ranges[1] = NSRange(location: 1, length: 0)
+rich.calls = []
+check(read(rich) == nil && !rich.calls.contains("1:ranges"), "caret does not consult a stale range list")
+rich.ranges[1] = single
+rich.rangeStrings[1] = "plain"
+rich.calls = []
+check(read(rich)?.text == "plain" && !rich.calls.contains("1:richRange"), "plain same-node result wins")
+let richMarker = FakeAccess()
+richMarker.markers[1] = 7
+richMarker.lengths[7] = 2
+richMarker.richMarkers[1] = "😀"
+check(read(richMarker)?.text == "😀", "attributed text marker fallback")
+richMarker.lengths[7] = 1
+check(read(richMarker) == nil, "marker mismatch rejected")
+let page = FakeAccess()
+page.parents = [1: 2, 2: 3, 3: 4]
+page.texts[1] = ["AXRole": "AXStaticText"]
+page.texts[2] = ["AXRole": "AXGroup"]
+page.texts[3] = ["AXRole": "AXWebArea", "AXSelectedText": "chosen phrase"]
+page.texts[4] = ["AXRole": "AXWebArea", "AXSelectedText": "other frame"]
+let candidate = read(page)
+check(candidate?.text == "chosen phrase" && candidate?.requiresConfirmation == true, "ancestor needs preview")
+page.texts[3]?["AXSelectedText"] = nil
+check(read(page) == nil && !page.calls.contains("4:AXSelectedText"), "stay inside the nearest frame")
+for blocked in ["AXToolbar", "AXTextField", "AXSecureTextField", "AXButton", "AXWindow", "AXApplication"] {
+    page.texts[2] = ["AXRole": blocked]
+    page.texts[3]?["AXSelectedText"] = "stale"
+    page.calls = []
+    check(read(page) == nil && !page.calls.contains("3:AXSelectedText"), "do not cross controls or windows")
+}
+page.texts[2] = ["AXRole": "AXTextArea"]
+page.lists[2] = [single]
+page.richRanges[2] = "words"
+check(read(page)?.text == "words" && read(page)?.requiresConfirmation == true, "editor container range is preview only")
+var valid = true
+page.onTextRead = { if $0 == "AXSelectedText" && page.calls.last == "2:AXSelectedText" { valid = false } }
+let interrupted = SelectionExtraction(access: page, now: { 0 }, canContinue: { valid })
+check(interrupted.read(focused: 1) == nil && page.calls.last == "2:AXSelectedText", "cancel before ancestor range")
 let pdf = FakeAccess()
 pdf.texts[1] = ["AXURL": "chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/index.html"]
 pdf.descendants = [1: [2], 2: [3], 3: [1]]

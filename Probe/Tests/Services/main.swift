@@ -844,19 +844,16 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
         let identityStore = NotebookStore(file: identityFile)
         try identityStore.save(source: "A", analysis: analysis)
         let originalA = identityStore.entries[0]
-        let selectedAItem = NotebookMenuSelection.item(for: originalA, title: "Identical display title")
-        try check(selectedAItem.representedObject as? UUID == originalA.id, "production menu item binds saved record UUID")
+        let selectedAID = originalA.id
         try identityStore.save(source: "C", analysis: analysis)
         let insertedC = identityStore.entries[0]
-        let insertedCItem = NotebookMenuSelection.item(for: insertedC, title: "Identical display title")
-        try check(insertedCItem.representedObject as? UUID != selectedAItem.representedObject as? UUID, "identical titles retain distinct identities")
-        let resolvedA = NotebookMenuSelection.entry(for: selectedAItem, in: identityStore.entries)
-        try check(resolvedA?.source == "A" && resolvedA?.id == originalA.id, "old selected menu item resolves A after C is prepended")
+        let resolvedA = NotebookMenuSelection.entry(for: selectedAID, in: identityStore.entries)
+        try check(resolvedA?.source == "A" && resolvedA?.id == originalA.id, "selected UUID resolves A after C is prepended")
         try identityStore.delete(id: resolvedA!.id)
         let identityReopened = NotebookStore(file: identityFile)
         try check(identityReopened.entries.count == 1 && identityReopened.entries[0].id == insertedC.id && identityReopened.entries[0].source == "C", "delete selected A preserves new C after reopen")
-        try check(NotebookMenuSelection.entry(for: selectedAItem, in: identityReopened.entries) == nil, "removed menu identity cannot resolve to another record")
-        print("PASS: production notebook menu identity prevents stale-selection wrong deletion")
+        try check(NotebookMenuSelection.entry(for: selectedAID, in: identityReopened.entries) == nil, "removed identity cannot resolve to another record")
+        print("PASS: production notebook list identity prevents stale-selection wrong deletion")
         // A stale store must not replace a newer disk snapshot.
         let sharedFile = directory.appendingPathComponent("shared-notebook.json")
         let firstWriter = NotebookStore(file: sharedFile)

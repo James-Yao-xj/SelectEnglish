@@ -22,6 +22,9 @@ final class BlockingAccess: SelectionAccess, @unchecked Sendable {
     }
     func parent(_ node: Int) -> Int? { calls += 1; return nil }
     func children(_ node: Int, limit: Int) -> [Int] { calls += 1; return [] }
+    func selectedRanges(_ node: Int) -> [NSRange]? { calls += 1; return nil }
+    func attributedText(_ node: Int, range: NSRange) -> String? { calls += 1; return nil }
+    func attributedText(_ node: Int, marker: Int) -> String? { calls += 1; return nil }
     func selectedRange(_ node: Int) -> NSRange? { calls += 1; return nil }
     func string(_ node: Int, range: NSRange) -> String? { calls += 1; return nil }
     func selectedMarker(_ node: Int) -> Int? { calls += 1; return nil }

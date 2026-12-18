@@ -88,43 +88,43 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
         for separator in ["\n", "\r\n", "\r", "\t", "\u{2028}", "\u{2029}", "\u{85}", "\u{B}", "\u{C}"] {
             let entry = SavedAnalysis(id: UUID(), createdAt: modern.createdAt, source: "  cafe\u{301}" + separator + "😀  text  ", analysis: legacy.analysis)
             let raw = try encoder.encode(entry)
-            let title = NotebookMenuSelection.previewTitle(for: entry, dateLabel: "DATE")
-            try check(Data(title.utf8) == Data("DATE · cafe\u{301} 😀 text".utf8)
+            let title = NotebookMenuSelection.preview(entry.source)
+            try check(Data(title.utf8) == Data("cafe\u{301} 😀 text".utf8)
                 && !title.contains(where: { $0.isNewline || $0 == "\t" }), "preview collapses all line/control whitespace and preserves nonwhitespace raw Unicode")
             let afterTitle = try encoder.encode(entry)
             try check(afterTitle == raw, "preview never changes stored record bytes")
         }
         let emptyTitle = SavedAnalysis(id: UUID(), createdAt: modern.createdAt, source: " \r\n\t", analysis: legacy.analysis)
-        try check(NotebookMenuSelection.previewTitle(for: emptyTitle, dateLabel: "DATE") == "DATE", "blank preview keeps date without a misleading empty separator")
+        try check(NotebookMenuSelection.preview(emptyTitle.source) == "", "blank preview remains empty")
         let family = "👩‍💻"
         let longTitle = SavedAnalysis(id: UUID(), createdAt: modern.createdAt,
             source: "e\u{301}" + String(repeating: family, count: 60), analysis: legacy.analysis)
-        let compact = NotebookMenuSelection.previewTitle(for: longTitle, dateLabel: "DATE")
-        let expectedPrefix = "DATE · e\u{301}" + String(repeating: family, count: 54)
+        let compact = NotebookMenuSelection.preview(longTitle.source)
+        let expectedPrefix = "e\u{301}" + String(repeating: family, count: 54)
         try check(Data(compact.utf8) == Data(expectedPrefix.utf8), "55-grapheme display prefix keeps NFD/emoji sequences whole without becoming a protocol length check")
         let clusterSource = "a" + String(repeating: "\u{301}", count: 4_096)
         let clusterEntry = SavedAnalysis(id: UUID(), createdAt: modern.createdAt, source: clusterSource, analysis: legacy.analysis)
-        let clusterTitle = NotebookMenuSelection.previewTitle(for: clusterEntry, dateLabel: "DATE")
-        let clipped = "DATE · a" + String(repeating: "\u{301}", count: NotebookMenuSelection.maximumPreviewScalars - 1)
+        let clusterTitle = NotebookMenuSelection.preview(clusterEntry.source)
+        let clipped = "a" + String(repeating: "\u{301}", count: NotebookMenuSelection.maximumPreviewScalars - 1)
         try check(clusterTitle.utf8.elementsEqual(clipped.utf8), "preview clips even inside a cluster at the exact scalar bound")
         let padded = SavedAnalysis(id: UUID(), createdAt: modern.createdAt,
             source: "A" + String(repeating: " ", count: 54) + "hidden", analysis: legacy.analysis)
-        try check(NotebookMenuSelection.previewTitle(for: padded, dateLabel: "D") == "D · A",
+        try check(NotebookMenuSelection.preview(padded.source) == "A",
             "compact whitespace only after counting 55 characters and discard pending trailing space")
-        try check(clusterSource.count == 1 && clusterTitle.unicodeScalars.count <= "DATE · ".unicodeScalars.count + NotebookMenuSelection.maximumPreviewScalars
-            && Data(clusterEntry.source.utf8) == Data(clusterSource.utf8), "one huge grapheme cannot create an unbounded menu caption; raw history remains unchanged")
+        try check(clusterSource.count == 1 && clusterTitle.unicodeScalars.count <= NotebookMenuSelection.maximumPreviewScalars
+            && Data(clusterEntry.source.utf8) == Data(clusterSource.utf8), "one huge grapheme cannot create an unbounded row caption; raw history remains unchanged")
         let a = SavedAnalysis(id: UUID(), createdAt: modern.createdAt, source: "same\r\ntext", analysis: legacy.analysis)
         let b = SavedAnalysis(id: UUID(), createdAt: modern.createdAt, source: "same text", analysis: legacy.analysis)
-        let aTitle = NotebookMenuSelection.previewTitle(for: a, dateLabel: "DATE")
-        let bTitle = NotebookMenuSelection.previewTitle(for: b, dateLabel: "DATE")
-        let aItem = NotebookMenuSelection.item(for: a, title: aTitle), bItem = NotebookMenuSelection.item(for: b, title: bTitle)
+        let aTitle = NotebookMenuSelection.preview(a.source)
+        let bTitle = NotebookMenuSelection.preview(b.source)
+        let aItem = a.id, bItem = b.id
         for hint in [-1, 0, 1, 2, Int.max] {
             try check(NotebookMenuSelection.entry(for: aItem, in: [b, a], indexHint: hint)?.id == a.id
                 && NotebookMenuSelection.entry(for: aItem, in: [b], indexHint: hint) == nil,
                 "only a matching UUID can satisfy a valid, stale or out-of-range hint")
         }
         try check(NotebookMenuSelection.entry(for: nil, in: [a], indexHint: 0) == nil,
-            "a picker index alone never grants selection")
+            "a row index alone never grants selection")
         try check(aTitle == bTitle && NotebookMenuSelection.entry(for: aItem, in: [b, a])?.id == a.id
             && NotebookMenuSelection.entry(for: bItem, in: [a, b])?.id == b.id, "colliding normalized preview labels still resolve distinct original UUIDs")
 
@@ -137,7 +137,7 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
         let store = NotebookStore(file: file)
         _ = NotebookSearch.ordered(store.entries, by: .oldestFirst)
         let filtered = NotebookSearch.results(in: store.entries, query: "café")
-        let item = NotebookMenuSelection.item(for: filtered[0], title: "same display title")
+        let item = filtered[0].id
         try check(NotebookMenuSelection.entry(for: item, in: store.entries)?.id == modern.id, "filtered row resolves by UUID in full store")
         let afterSearch = try Data(contentsOf: file)
         try check(afterSearch == bytes && !FileManager.default.fileExists(atPath: file.appendingPathExtension("lock").path), "search neither writes notebook nor creates sidecar")

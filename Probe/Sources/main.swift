@@ -29,7 +29,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private lazy var modelField = NSTextField()
     private lazy var keyField = NSSecureTextField()
     private lazy var settingsState = NSTextField(wrappingLabelWithString: "")
-    private lazy var notebookPicker = NSPopUpButton(frame: .zero, pullsDown: false)
+    private lazy var notebookBrowser = NotebookBrowser()
     private lazy var notebookSearch = NSSearchField()
     private lazy var notebookOrder = NSPopUpButton(frame: .zero, pullsDown: false)
     private let notebookSearcher = NotebookSearchCoordinator()
@@ -95,7 +95,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private var menuSource: NSRunningApplication?
     private var menuSourceIdentity: SelectionCommandIdentity?
     private var hotKeyStatusItem: NSMenuItem?
-    private lazy var browserCopyToggle = NSButton(checkboxWithTitle: "允许浏览器 PDF 复制取词（辅助功能读取失败时）", target: nil, action: nil)
+    private lazy var browserCopyToggle = NSButton(checkboxWithTitle: "允许浏览器复制取词（网页和 PDF，辅助功能读取失败时）", target: nil, action: nil)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -254,7 +254,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         let (window, stack) = window(title: "SelectEnglish · AI 设置", width: 720, height: 540)
         settingsWindow = window
         window.delegate = self
-        stack.addArrangedSubview(NSTextField(wrappingLabelWithString: "保存配置后，重按或显式翻译命令直接读到的焦点选文会发送到指定的 AI 接口；复制结果和 PDF 子树候选须先确认预览。未配置时只显示原文。密钥以明文保存在本机用户私有文件中，仅当前用户可读写。旧版升级后需重新输入一次；同一服务留空可保留本地密钥，更换服务域名需输入新密钥。"))
+        stack.addArrangedSubview(NSTextField(wrappingLabelWithString: "保存配置后，重按或显式翻译命令直接读到的焦点选文会发送到指定的 AI 接口；复制结果和 网页、文稿等容器的候选文字须先确认预览。未配置时只显示原文。密钥以明文保存在本机用户私有文件中，仅当前用户可读写。旧版升级后需重新输入一次；同一服务留空可保留本地密钥，更换服务域名需输入新密钥。"))
         stack.addArrangedSubview(NSTextField(labelWithString: "完整 HTTPS 接口地址（包含 /chat/completions）"))
         endpointField.setAccessibilityLabel("完整 HTTPS 接口地址")
         endpointField.placeholderString = "https://你的服务地址/v1/chat/completions"
@@ -276,7 +276,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     }
 
     private func makeNotebookWindow() {
-        let (window, stack) = window(title: "SelectEnglish · 我的收藏", width: 760, height: 730)
+        let (window, stack) = window(title: "SelectEnglish · 我的收藏", width: 1020, height: 700)
+        window.contentMinSize = NSSize(width: 800, height: 540)
         notebookWindow = window
         window.delegate = self
         notebookSearch.placeholderString = "搜索原文、释义或表达"
@@ -289,6 +290,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         searchRow.orientation = .horizontal
         searchRow.spacing = 10
         notebookSearch.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        let title = NSTextField(labelWithString: "我的收藏")
+        title.font = .systemFont(ofSize: 20, weight: .bold)
+        searchRow.addArrangedSubview(title)
         searchRow.addArrangedSubview(notebookSearch)
         notebookOrder.addItems(withTitles: NotebookSearch.Order.allCases.map(\.title))
         notebookOrder.setAccessibilityLabel("收藏显示顺序")
@@ -297,13 +301,24 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         notebookOrder.action = #selector(searchFavorites)
         searchRow.addArrangedSubview(notebookOrder)
         stack.addArrangedSubview(searchRow)
-        notebookPicker.setAccessibilityLabel("选择收藏记录")
-        notebookPicker.target = self
-        notebookPicker.action = #selector(selectFavorite)
-        stack.addArrangedSubview(notebookPicker)
-        stack.addArrangedSubview(notebookState)
+        notebookBrowser.onSelection = { [weak self] in self?.selectFavorite() }
+        let list = notebookBrowser.makeList()
+        let detail = scroll(notebookView, height: 260)
+        detail.borderType = .bezelBorder
+        notebookView.textContainerInset = NSSize(width: 18, height: 18)
         notebookView.setAccessibilityLabel("选中收藏的原文与解析")
-        stack.addArrangedSubview(scroll(notebookView, height: 360))
+        let panes = NSStackView(views: [list, detail])
+        panes.orientation = .horizontal
+        panes.alignment = .top
+        panes.spacing = 14
+        stack.addArrangedSubview(panes)
+        NSLayoutConstraint.activate([
+            list.widthAnchor.constraint(equalTo: panes.widthAnchor, multiplier: 0.34),
+            list.heightAnchor.constraint(equalTo: panes.heightAnchor),
+            detail.heightAnchor.constraint(equalTo: panes.heightAnchor)
+        ])
+        notebookState.font = .systemFont(ofSize: 12)
+        stack.addArrangedSubview(notebookState)
         notebookDeleteButton.target = self
         notebookDeleteButton.action = #selector(deleteFavorite)
         notebookDeleteButton.isEnabled = false
@@ -329,6 +344,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         notebookReviewButton.target = self
         notebookReviewButton.action = #selector(startReview)
         notebookReviewButton.isEnabled = false
+        studyActions.addArrangedSubview(NSView())
+        notebookReviewButton.bezelColor = .controlAccentColor
         studyActions.addArrangedSubview(notebookReviewButton)
         stack.addArrangedSubview(studyActions)
         notebookExportButton.addItems(withTitles: ["导出搜索结果", "学习文本（TXT）…", "原生备份（JSON）…", "问答卡（CSV）…"])
@@ -347,6 +364,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         notebookImportButton.action = #selector(importFavorites)
         notebookImportButton.isEnabled = false
         actions.addArrangedSubview(notebookImportButton)
+        actions.addArrangedSubview(NSView())
+        notebookDeleteButton.contentTintColor = .systemRed
         actions.addArrangedSubview(notebookDeleteButton)
         stack.addArrangedSubview(actions)
         finishLayout(stack)
@@ -378,7 +397,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         let helpScroll = scroll(help, height: 340)
         help.string = """
         1. 先了解会发送什么
-        配置 AI 后，在其他应用选中英文并重按或使用翻译选区命令，直接从焦点元素读取的选文会发送到你填写的 HTTPS AI 接口；“重试”也会发送。浏览器复制结果和可能不完整的 PDF 子树候选必须先核对预览，再点击“分析选文”才会发送。未配置时只显示原文。请勿选择密码、个人隐私或不宜交给该服务的内容。
+        配置 AI 后，在其他应用选中英文并重按或使用翻译选区命令，直接从焦点元素读取的选文会发送到你填写的 HTTPS AI 接口；“重试”也会发送。浏览器复制结果和可能不完整的 网页、文稿等容器的候选文字必须先核对预览，再点击“分析选文”才会发送。未配置时只显示原文。请勿选择密码、个人隐私或不宜交给该服务的内容。
 
         2. 配置你自己的 AI 服务
         在“AI 设置”填写完整接口地址、模型和密钥。服务可能收费；数据保留和使用方式由该服务的政策决定。应用不会替你创建服务账户。
@@ -671,12 +690,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         lastCapture = "\(name) · \(result.role) · \(result.message)（AX读取 \(String(format: "%.2f", readSeconds)) 秒）" + (copyFailure ?? "")
         if result.text.isEmpty {
             stateLabel.stringValue = copyFailure ?? (AXIsProcessTrusted()
-                ? "没有读到选文。请确认选区非空并缩短后重试（文本长度上限 20,000）；PDF 推荐按 ⌃⌥⌘T，或在设置中启用复制取词。"
+                ? "未读到选文。请重新选中较短的文字（上限 20,000 个 UTF-16 单元）。浏览器可在“AI 设置”开启复制取词后按 ⌃⌥⌘T。"
                 : "请从菜单栏“译”打开触发状态，授权辅助功能后重试。")
         } else {
             switch effectiveOrigin {
             case .accessibility: stateLabel.stringValue = "已读取选区。"
-            case .scopedAccessibility: stateLabel.stringValue = "PDF 辅助读取预览：可能不完整，请核对文字后点击“分析选文”。"
+            case .scopedAccessibility: stateLabel.stringValue = "辅助选区预览：可能不完整，请核对文字后点击“分析选文”。"
             case .clipboard: stateLabel.stringValue = "复制预览：请核对文字，点击“分析选文”后才会发送给 AI。"
             }
         }
@@ -803,12 +822,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private func clearNotebookResults() {
         visibleNotebookEntries = []
         visibleEntriesHaveCards = false
-        notebookPicker.removeAllItems()
+        notebookBrowser.publish([], preferred: nil)
         notebookView.string = ""
     }
 
     private func refreshNotebook() {
-        if let id = notebookPicker.selectedItem?.representedObject as? UUID { preferredNotebookID = id }
         let entries = notebook.entries
         let query = notebookSearch.stringValue
         if entries.isEmpty || (query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && selectedNotebookOrder == .savedOrder) {
@@ -830,27 +848,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         notebookSearchPending = false
         visibleNotebookEntries = entries
         refreshCardAvailability()
-        notebookPicker.removeAllItems()
-        var preferredItem: NSMenuItem?
-        let formatter = DateFormatter()
-        formatter.dateStyle = .short
-        formatter.timeStyle = .short
-        for entry in entries {
-            let title = NotebookMenuSelection.previewTitle(for: entry, dateLabel: formatter.string(from: entry.createdAt))
-            let item = NotebookMenuSelection.item(for: entry, title: title)
-            notebookPicker.menu!.addItem(item)
-            if entry.id == preferredNotebookID { preferredItem = item }
-        }
-        if let preferredItem {
-            notebookPicker.select(preferredItem)
-        } else if !entries.isEmpty { notebookPicker.selectItem(at: 0) }
+        notebookBrowser.publish(entries, preferred: preferredNotebookID)
         selectFavorite()
         updateNotebookSummary()
     }
 
     private func updateNotebookActions() {
         let ready = !notebookSearchPending && notebook.loadError == nil
-        notebookPicker.isEnabled = !notebookSearchPending && !visibleNotebookEntries.isEmpty
         let hasCards = ready && visibleEntriesHaveCards
         notebookReviewButton.isEnabled = hasCards
         notebookExportButton.item(at: 3)?.isEnabled = hasCards && !exportInProgress && !notebookImporter.isBusy
@@ -905,8 +909,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     }
 
     private var selectedNotebookEntry: SavedAnalysis? {
-        NotebookMenuSelection.entry(for: notebookPicker.selectedItem, in: visibleNotebookEntries,
-                                    indexHint: notebookPicker.indexOfSelectedItem)
+        notebookBrowser.selected
     }
 
     @objc private func selectFavorite() {
@@ -920,12 +923,18 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             return
         }
         preferredNotebookID = entry.id
-        notebookView.string = "原文\n\(entry.source)\n\n\(entry.analysis.displayText)"
+        notebookView.textStorage?.setAttributedString(NotebookBrowser.detail(entry))
+        notebookView.scrollToBeginningOfDocument(nil)
     }
 
     @objc private func deleteFavorite() {
         guard !notebookSearchPending, let entry = selectedNotebookEntry else { return }
-        do { try notebook.delete(id: entry.id); refreshNotebook() }
+        let neighbor = notebookBrowser.neighborID
+        do {
+            try notebook.delete(id: entry.id)
+            preferredNotebookID = neighbor
+            refreshNotebook()
+        }
         catch { notebookState.stringValue = error.localizedDescription }
     }
 
@@ -933,7 +942,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         guard !notebookSearchPending else { return }
         if let error = notebook.loadError { notebookState.stringValue = error; return }
         guard let session = NotebookReviewSession(entries: visibleNotebookEntries,
-            startingAt: notebookPicker.selectedItem?.representedObject as? UUID, mode: selectedReviewMode,
+            startingAt: selectedNotebookEntry?.id, mode: selectedReviewMode,
             direction: selectedReviewDirection, size: selectedReviewSize) else { return }
         cancelReviewDraftEditor()
         reviewDraftMessage = nil

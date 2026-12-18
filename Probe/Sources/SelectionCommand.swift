@@ -6,7 +6,7 @@ import Carbon
 enum SelectionTextOrigin {
     case accessibility, scopedAccessibility, clipboard
     var requiresConfirmation: Bool { self != .accessibility }
-    /// Route automatic analysis. Unverified PDF and clipboard previews never enter it.
+    /// Route automatic analysis. Unverified container and clipboard previews never enter it.
     func analyzeAutomaticallyIfAllowed(requested: Bool, analyze: () -> Void) {
         if requested && self == .accessibility { analyze() }
     }

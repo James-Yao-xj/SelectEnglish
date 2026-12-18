@@ -8,6 +8,9 @@ protocol SelectionAccess {
     func parent(_ node: Node) -> Node?
     func children(_ node: Node, limit: Int) -> [Node]
     func selectedRange(_ node: Node) -> NSRange?
+    func selectedRanges(_ node: Node) -> [NSRange]?
+    func attributedText(_ node: Node, range: NSRange) -> String?
+    func attributedText(_ node: Node, marker: Marker) -> String?
     func string(_ node: Node, range: NSRange) -> String?
     func selectedMarker(_ node: Node) -> Marker?
     func length(_ node: Node, marker: Marker) -> Int?
@@ -27,7 +30,7 @@ struct SelectionExtraction<Access: SelectionAccess> {
     struct Result {
         let text: String
         let role: String
-        /// A scoped node can expose only part of a PDF selection. Confirm it before analysis.
+        /// A container may expose only part of a selection. Confirm it before analysis.
         let requiresConfirmation: Bool
     }
 
@@ -40,19 +43,32 @@ struct SelectionExtraction<Access: SelectionAccess> {
             let value = operation()
             return canContinue() && now() < deadline ? value : nil
         }
-        func selected(_ node: Access.Node) -> String? {
+        func usable(_ text: String?, length: Int) -> String? {
+            guard let text, text.utf16.count == length,
+                  text.rangeOfCharacter(from: .whitespacesAndNewlines.inverted) != nil else { return nil }
+            return text
+        }
+        func selected(_ node: Access.Node, allowRangeList: Bool = true) -> String? {
             if let text = call({ access.text(node, attribute: "AXSelectedText") }), !text.isEmpty {
-                return text.utf16.count <= SelectedTextLimit.maximumUTF16Units ? text : nil
+                let length = text.utf16.count
+                guard length <= SelectedTextLimit.maximumUTF16Units else { return nil }
+                if text.rangeOfCharacter(from: .whitespacesAndNewlines.inverted) != nil { return text }
             }
-            if let range = call({ access.selectedRange(node) }), range.location != NSNotFound, range.location >= 0,
-               range.length > 0, range.length <= SelectedTextLimit.maximumUTF16Units, range.location <= Int.max - range.length,
-               let text = call({ access.string(node, range: range) }), !text.isEmpty, text.utf16.count == range.length {
-                return text
+            var selection = call { access.selectedRange(node) }
+            if allowRangeList, selection == nil, let ranges = call({ access.selectedRanges(node) }), ranges.count == 1 {
+                selection = ranges[0]
+            }
+            if let range = selection, range.location != NSNotFound, range.location >= 0,
+               range.length > 0, range.length <= SelectedTextLimit.maximumUTF16Units, range.location <= Int.max - range.length {
+                if let text = usable(call { access.string(node, range: range) }, length: range.length)
+                    ?? usable(call { access.attributedText(node, range: range) }, length: range.length) {
+                    return text
+                }
             }
             if let marker = call({ access.selectedMarker(node) }),
-               let length = call({ access.length(node, marker: marker) }), length > 0, length <= SelectedTextLimit.maximumUTF16Units,
-               let text = call({ access.string(node, marker: marker) }), !text.isEmpty, text.utf16.count == length {
-                return text
+               let length = call({ access.length(node, marker: marker) }), length > 0, length <= SelectedTextLimit.maximumUTF16Units {
+                return usable(call { access.string(node, marker: marker) }, length: length)
+                    ?? usable(call { access.attributedText(node, marker: marker) }, length: length)
             }
             return nil
         }
@@ -68,6 +84,8 @@ struct SelectionExtraction<Access: SelectionAccess> {
         var ancestor: Access.Node? = focused
         var ancestors = Set<Access.Node>()
         var pdfRoot: Access.Node?
+        // Only follow content nodes to their nearest selection owner. Never cross a form control or frame.
+        var seekOwner = true
         for _ in 0..<7 {
             guard let node = ancestor, ancestors.insert(node).inserted else { break }
             let role = call({ access.text(node, attribute: "AXRole") })
@@ -78,6 +96,14 @@ struct SelectionExtraction<Access: SelectionAccess> {
             if subrole == "AXPDFDocument" || url?.pathExtension.lowercased() == "pdf" || chromePDF {
                 pdfRoot = node
                 break
+            }
+            if seekOwner {
+                if node != focused, ["AXWebArea", "AXTextArea", "AXDocument"].contains(role ?? "") {
+                    if let text = selected(node) {
+                        return result(text, node: node, requiresConfirmation: true)
+                    }
+                }
+                seekOwner = ["AXStaticText", "AXLink", "AXGroup", "AXHeading", "AXParagraph", "AXImage"].contains(role ?? "")
             }
             ancestor = call({ access.parent(node) })
         }
@@ -92,7 +118,8 @@ struct SelectionExtraction<Access: SelectionAccess> {
             let role = call({ access.text(node, attribute: "AXRole") })
             if ["AXWindow", "AXApplication", "AXToolbar", "AXTextField", "AXTextArea", "AXComboBox",
                 "AXSecureTextField", "AXButton", "AXPopUpButton", "AXSlider"].contains(role ?? "") { continue }
-            if node != focused, let text = selected(node) {
+            // Preserve the PDF walk budget on nodes without a primary range.
+            if node != focused, let text = selected(node, allowRangeList: false) {
                 // Bounded discovery cannot prove that a descendant contains the full selection.
                 return result(text, node: node, requiresConfirmation: true)
             }
