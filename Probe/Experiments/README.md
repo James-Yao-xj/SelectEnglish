@@ -1,6 +1,6 @@
 # Passive CGEvent Force Click experiment
 
-This standalone helper does not modify or rebuild the working v0.3 app. It reads only numeric mouse/gesture metadata into memory and prints aggregate counters. It does not read selected text, key events, or clipboard contents and uses no network or private API.
+This historical experiment dates back to v0.3. Run the commands from the repository root. The helper builds separately from the menu bar app. It reads only numeric mouse/gesture metadata into memory and prints aggregate counters. It does not read selected text, key events, or clipboard contents and uses no network or private API.
 
 ```sh
 mkdir -p .build/experiments

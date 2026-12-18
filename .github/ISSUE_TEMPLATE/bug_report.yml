@@ -11,7 +11,7 @@ body:
     id: app_version
     attributes:
       label: 应用版本与 build
-      description: 填写你实际使用的版本，不是预期下载的版本；也可填写“不知道”。
+      description: 请注明实际版本、build 和来源（发布页 ZIP 文件名或源码提交号）。同一版本号可能对应不同功能。不确定可填“不知道”。
       placeholder: 版本 / build（不知道也可以）
     validations:
       required: true
