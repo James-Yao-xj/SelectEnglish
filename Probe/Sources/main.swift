@@ -1,3 +1,4 @@
+import SwiftUI
 import AppKit
 import ApplicationServices
 import UniformTypeIdentifiers
@@ -16,6 +17,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private var popup: ResultPopup!
     private var popupAnchor: CGPoint?
     // Passive lifecycle and menu checks must never construct auxiliary windows.
+    private var homeWindow: NSWindow?
     private var settingsWindow: NSWindow?
     private var notebookWindow: NSWindow?
     private var diagnosticsWindow: NSWindow?
@@ -135,6 +137,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         let translate = NSMenuItem(title: "翻译当前选区（PDF 推荐）", action: #selector(translateMenuSelection), keyEquivalent: "")
         translate.target = self
         appMenu.insertItem(translate, at: 0)
+        appMenu.insertItem(withTitle: "主页", action: #selector(showHome), keyEquivalent: "1", at: 0).target = self
         appMenu.delegate = self
         root.submenu = appMenu
         let fileRoot = NSMenuItem()
@@ -162,7 +165,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         statusItem.button?.toolTip = "SelectEnglish"
         let menu = NSMenu()
         menu.delegate = self
-        for (title, action) in [("翻译当前选区（PDF 推荐）", #selector(translateMenuSelection)), ("显示翻译", #selector(showResult)), ("AI 设置…", #selector(showSettings)),
+        for (title, action) in [("主页", #selector(showHome)), ("翻译当前选区（PDF 推荐）", #selector(translateMenuSelection)), ("显示翻译", #selector(showResult)), ("AI 设置…", #selector(showSettings)),
                                 ("我的收藏…", #selector(showNotebook)), ("触发与选区状态…", #selector(showDiagnostics)),
                                 ("使用帮助与隐私…", #selector(showOnboarding))] {
             let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
@@ -515,7 +518,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private var closeCommandWindow: NSWindow? {
         guard let current = NSApp.keyWindow,
               current.attachedSheet == nil, current.sheetParent == nil else { return nil }
-        let managed: [NSWindow?] = [settingsWindow, notebookWindow, diagnosticsWindow, onboardingWindow, reviewWindow]
+        let managed: [NSWindow?] = [homeWindow, settingsWindow, notebookWindow, diagnosticsWindow, onboardingWindow, reviewWindow]
         return managed.compactMap { $0 }.first { $0 === current }
     }
 
@@ -534,6 +537,27 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         guard let notebookWindow, NSApp.keyWindow === notebookWindow,
               notebookWindow.makeFirstResponder(notebookSearch) else { return }
         notebookSearch.selectText(nil)
+    }
+
+    @objc private func showHome() {
+        if homeWindow == nil {
+            let home = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 540),
+                                styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+            home.title = "SelectEnglish · 主页"
+            home.isReleasedWhenClosed = false
+            home.contentView = NSHostingView(rootView: HomeView { [weak self] destination in
+                switch destination {
+                case .notebook: self?.showNotebook()
+                case .result: self?.showResult()
+                case .settings: self?.showSettings()
+                case .diagnostics: self?.showDiagnostics()
+                case .help: self?.showOnboarding()
+                }
+            })
+            home.center()
+            homeWindow = home
+        }
+        if let homeWindow { show(homeWindow) }
     }
 
     @objc private func showNotebook() {
@@ -1553,7 +1577,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !flag { showResult() }
+        if !flag { showHome() }
         return false
     }
 
