@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The example is bundled copy. Switching sections never starts a capture or request.
 struct HomeView: View {
-    enum Destination { case notebook, result, settings, diagnostics, help }
+    enum Destination { case notebook, result, settings, diagnostics, help, refresh }
     final class Status: ObservableObject {
         @Published var access = false
         @Published var pressure = false
@@ -45,7 +45,7 @@ struct HomeView: View {
                 indicator("重按监听", status.pressure)
                 indicator("⌃⌥⌘T", status.shortcut)
                 Spacer()
-                Text("选中英文后重按或使用快捷键").font(.caption).foregroundStyle(.secondary)
+                Button("刷新状态") { open(.refresh) }.buttonStyle(.link)
             }
         }
         .padding(30)

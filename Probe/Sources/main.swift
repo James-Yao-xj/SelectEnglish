@@ -422,7 +422,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
 
         6. 按需朗读英文
         翻译弹窗的“朗读原文”和练习中的“朗读英文”只把当前选文或当前卡片英文交给系统语音组件，不调用配置的 AI 接口。反向练习须先揭晓当前答案。需要已安装的 Alex；应用不自动下载或改用其他语音。可选正常或慢速，切换会停止当前朗读，需要再次点击播放，不自动重播。系统组件的数据处理以系统设置和政策为准。
-        设置、收藏、诊断、帮助或练习窗口获得键盘焦点时，可按 Command + W（⌘W）关闭；有文件选择或确认面板时使用面板自己的取消按钮。翻译浮窗获得键盘焦点时可按 Esc，也可点击关闭按钮。
+        从菜单栏“译 → 主页”可以查看本地例句和取词状态。主页、设置、收藏、诊断、帮助或练习窗口获得键盘焦点时，可按 Command + W（⌘W）关闭；有文件选择或确认面板时使用面板自己的取消按钮。翻译浮窗获得键盘焦点时可按 Esc，也可点击关闭按钮。
 
         本机保存与隐私
         密钥以明文保存在 ~/Library/Application Support/SelectEnglish/Private/api-key，仅当前用户可读写；这不是加密保险箱。可在“AI 设置”删除密钥。点击“收藏”或在“我的收藏”确认 JSON 导入时，才会把相应原文和分析保存到本机收藏夹；可在“我的收藏”删除。应用不会把收藏自动上传到自己的服务器。
@@ -439,7 +439,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         stack.addArrangedSubview(buttons([("授权辅助功能", #selector(authorize)), ("授权输入监听", #selector(authorizeInput)),
                                          ("重新启动监听", #selector(restartMonitor))]))
         stack.addArrangedSubview(buttons([("AI 设置…", #selector(showSettings)), ("触发与选区状态…", #selector(showDiagnostics)),
-                                         ("开始使用", #selector(closeOnboarding))]))
+                                         ("进入主页", #selector(enterHome))]))
         finishLayout(stack)
     }
 
@@ -451,7 +451,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         updateDiagnosticPolling()
     }
 
-    @objc private func closeOnboarding() { onboardingWindow?.performClose(nil) }
+    @objc private func enterHome() {
+        onboardingWindow?.performClose(nil)
+        showHome()
+    }
 
     func menuWillOpen(_ menu: NSMenu) {
         menuSource = externalForegroundApplication()
@@ -565,6 +568,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                 case .settings: self?.showSettings()
                 case .diagnostics: self?.showDiagnostics()
                 case .help: self?.showOnboarding()
+                case .refresh: self?.refreshHomeStatus()
                 }
             })
             home.center()
