@@ -32,6 +32,7 @@ run_test speech-tests -parse-as-library Probe/Sources/SelectedTextLimit.swift Pr
 run_test geometry-tests Probe/Sources/PopupGeometry.swift Probe/Tests/Geometry/main.swift
 run_test dismissal-tests Probe/Sources/PopupDismissalState.swift Probe/Tests/Dismissal/main.swift
 run_test mouse-event-tests Probe/Sources/PopupMouseEvent.swift Probe/Sources/PopupDismissalState.swift Probe/Tests/MouseEvent/main.swift -framework AppKit
+run_test home-tests Probe/Sources/HomeReading.swift Probe/Tests/Home/main.swift
 run_test onboarding-tests Probe/Sources/OnboardingPolicy.swift Probe/Sources/DiagnosticPolling.swift Probe/Tests/Onboarding/main.swift
 run_test selection-tests Probe/Sources/SelectedTextLimit.swift Probe/Sources/SelectionExtraction.swift Probe/Tests/Selection/main.swift
 run_test browser-copy-tests Probe/Sources/SelectedTextLimit.swift Probe/Sources/Analysis.swift Probe/Sources/BrowserCopyFallback.swift Probe/Sources/SelectionCapturePermit.swift Probe/Sources/SelectionCommand.swift Probe/Tests/BrowserCopy/main.swift -framework AppKit -framework ApplicationServices

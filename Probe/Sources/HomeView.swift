@@ -10,17 +10,7 @@ struct HomeView: View {
     }
     @ObservedObject var status: Status
     let open: (Destination) -> Void
-    private enum Section: String, CaseIterable {
-        case word = "生词", sentence = "整句解释", phrase = "固定表达"
-        var explanation: String {
-            switch self {
-            case .word: return "curiosity   /   名词    好奇心，求知欲"
-            case .sentence: return "一点好奇心，就能为你打开新的大门。"
-            case .phrase: return "open doors   /   打开机会之门，带来新的可能"
-            }
-        }
-    }
-    @State private var section: Section = .word
+    @State private var reading = HomeReading()
     @State private var hover: Destination?
     @Environment(\.colorScheme) private var scheme
     private var ink: Color {
@@ -74,29 +64,46 @@ struct HomeView: View {
         }.foregroundStyle(ink.opacity(0.76))
     }
 
+    private func pageButton(forward: Bool) -> some View {
+        Button { reading.turn(forward: forward) } label: {
+            Image(systemName: forward ? "arrow.right" : "arrow.left")
+                .frame(width: 30, height: 24).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(forward ? "下一句" : "上一句")
+        .keyboardShortcut(forward ? .rightArrow : .leftArrow, modifiers: .command)
+        .help(forward ? "下一句  ⌘→" : "上一句  ⌘←")
+    }
+
     private var example: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        let sample = reading.example
+        return VStack(alignment: .leading, spacing: 18) {
             HStack {
                 Text("READING NOTES").tracking(2).font(.system(size: 11, weight: .bold)).foregroundStyle(accent)
                 Spacer()
-                Text("本地示例").font(.caption).foregroundStyle(ink.opacity(0.8))
+                Text("本地例句").font(.caption)
+                pageButton(forward: false)
+                Text("\(reading.index + 1) / \(HomeReading.examples.count)").monospacedDigit()
+                    .accessibilityLabel("第 \(reading.index + 1) 句，共 \(HomeReading.examples.count) 句")
+                pageButton(forward: true)
             }
-            (Text("A little ").foregroundColor(ink) + Text("curiosity").foregroundColor(section == .phrase ? ink : accent)
-                + Text(" can ").foregroundColor(ink) + Text("open doors").foregroundColor(section == .word ? ink : accent)
-                + Text(".").foregroundColor(ink))
+            (Text(sample.start).foregroundColor(ink) + Text(sample.word).foregroundColor(reading.section == .phrase ? ink : accent)
+                + Text(sample.middle).foregroundColor(ink) + Text(sample.phrase).foregroundColor(reading.section == .word ? ink : accent)
+                + Text(sample.end).foregroundColor(ink))
                 .font(.system(size: 36, weight: .medium, design: .serif))
+                .accessibilityLabel(sample.sentence)
             HStack(spacing: 20) {
-                ForEach(Section.allCases, id: \.self) { index in
-                    Button { section = index } label: {
+                ForEach(HomeReading.Section.allCases, id: \.self) { index in
+                    Button { reading.section = index } label: {
                         Text(index.rawValue)
                             .font(.body.weight(.semibold))
-                            .foregroundStyle(section == index ? accent : ink)
+                            .foregroundStyle(reading.section == index ? accent : ink)
                             .padding(.vertical, 6)
-                            .overlay(alignment: .bottom) { if section == index { Rectangle().fill(accent).frame(height: 2) } }
-                    }.buttonStyle(.plain).accessibilityAddTraits(section == index ? .isSelected : [])
+                            .overlay(alignment: .bottom) { if reading.section == index { Rectangle().fill(accent).frame(height: 2) } }
+                    }.buttonStyle(.plain).accessibilityAddTraits(reading.section == index ? .isSelected : [])
                 }
             }
-            Text(section.explanation)
+            Text(reading.explanation)
                 .font(.system(size: 17)).foregroundStyle(ink).textSelection(.enabled)
         }
         .padding(.vertical, 26)
