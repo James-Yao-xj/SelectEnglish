@@ -10,7 +10,18 @@ struct HomeView: View {
     }
     @ObservedObject var status: Status
     let open: (Destination) -> Void
-    @State private var section = 0
+    private enum Section: String, CaseIterable {
+        case word = "生词", sentence = "整句解释", phrase = "固定表达"
+        var explanation: String {
+            switch self {
+            case .word: return "curiosity   /   名词    好奇心，求知欲"
+            case .sentence: return "一点好奇心，就能为你打开新的大门。"
+            case .phrase: return "open doors   /   打开机会之门，带来新的可能"
+            }
+        }
+    }
+    @State private var section: Section = .word
+    @State private var hover: Destination?
     private let ink = Color(red: 0.07, green: 0.24, blue: 0.23)
     private let gold = Color(red: 1, green: 0.82, blue: 0.46)
 
@@ -58,14 +69,14 @@ struct HomeView: View {
                 Spacer()
                 Text("本地示例").font(.caption).foregroundStyle(.white.opacity(0.8))
             }
-            (Text("A little ").foregroundColor(.white) + Text("curiosity").foregroundColor(gold)
-                + Text(" can ").foregroundColor(.white) + Text("open doors").foregroundColor(gold)
+            (Text("A little ").foregroundColor(.white) + Text("curiosity").foregroundColor(section == .phrase ? .white : gold)
+                + Text(" can ").foregroundColor(.white) + Text("open doors").foregroundColor(section == .word ? .white : gold)
                 + Text(".").foregroundColor(.white))
                 .font(.system(size: 32, weight: .medium, design: .serif))
             HStack(spacing: 20) {
-                ForEach(["生词", "整句解释", "固定表达"].indices, id: \.self) { index in
+                ForEach(Section.allCases, id: \.self) { index in
                     Button { section = index } label: {
-                        Text(["生词", "整句解释", "固定表达"][index])
+                        Text(index.rawValue)
                             .font(.body.weight(.semibold))
                             .foregroundStyle(section == index ? gold : Color.white)
                             .padding(.vertical, 6)
@@ -73,10 +84,15 @@ struct HomeView: View {
                     }.buttonStyle(.plain).accessibilityAddTraits(section == index ? .isSelected : [])
                 }
             }
-            Text(["curiosity   /   名词    好奇心，求知欲", "一点好奇心，就能为你打开新的大门。", "open doors   /   打开机会之门，带来新的可能"][section])
+            Text(section.explanation)
                 .font(.system(size: 17)).foregroundStyle(.white).textSelection(.enabled)
         }
         .padding(30)
+        .background(alignment: .bottomTrailing) {
+            BookIllustration().stroke(gold.opacity(0.7), style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
+                .frame(width: 149, height: 114).padding(20)
+                .accessibilityHidden(true)
+        }
         .background(LinearGradient(colors: [ink, Color(red: 0.11, green: 0.35, blue: 0.33)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing),
                     in: RoundedRectangle(cornerRadius: 20))
@@ -94,8 +110,42 @@ struct HomeView: View {
                 Text(title).font(.headline)
                 Text(subtitle).foregroundStyle(.secondary)
             }
-            .padding(16).background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 14))
+            .padding(16)
+            .background(tint.opacity(hover == destination ? 0.17 : 0.07), in: RoundedRectangle(cornerRadius: 14))
+            .overlay { RoundedRectangle(cornerRadius: 14).stroke(tint.opacity(hover == destination ? 0.75 : 0.26)) }
             .contentShape(Rectangle())
         }.buttonStyle(.plain)
+        .onHover { inside in
+            if inside { hover = destination }
+            else if hover == destination { hover = nil }
+        }
+    }
+}
+
+/// A line drawing behind the sample, mirrored around the spine.
+private struct BookIllustration: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        for side: CGFloat in [-1, 1] {
+            func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+                CGPoint(x: rect.midX + x * side, y: y)
+            }
+            for inset: CGFloat in [0, 6, 12] {
+                path.move(to: point(0, 102))
+                path.addQuadCurve(to: point(72 - inset, 94 - inset), control: point(24, 86 - inset))
+                path.addLine(to: point(72 - inset, 40 - inset))
+            }
+            path.addQuadCurve(to: point(0, 49), control: point(27, 25))
+            for row: CGFloat in [0, 9, 18] {
+                path.move(to: point(13, 54 + row))
+                path.addQuadCurve(to: point(48, 44 + row), control: point(30, 44 + row))
+            }
+            path.move(to: point(0, 5))
+            path.addQuadCurve(to: point(12, 19), control: point(1, 18))
+            path.addQuadCurve(to: point(0, 33), control: point(1, 20))
+        }
+        path.move(to: CGPoint(x: rect.midX, y: 49))
+        path.addLine(to: CGPoint(x: rect.midX, y: 102))
+        return path
     }
 }
