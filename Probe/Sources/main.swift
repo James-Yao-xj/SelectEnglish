@@ -17,6 +17,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private var popup: ResultPopup!
     private var popupAnchor: CGPoint?
     // Passive lifecycle and menu checks must never construct auxiliary windows.
+    private lazy var homeStatus = HomeView.Status()
     private var homeWindow: NSWindow?
     private var settingsWindow: NSWindow?
     private var notebookWindow: NSWindow?
@@ -104,7 +105,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         makeMenu()
         makeResultWindow()
         monitor.onTrigger = { [weak self] app, point, timestamp in self?.capture(app: app, automaticallyAnalyze: true, anchor: point, triggerTimestamp: timestamp) }
-        monitor.onStatusChange = { [weak self] in self?.refreshDiagnostics() }
+        monitor.onStatusChange = { [weak self] in self?.refreshDiagnostics(); self?.refreshHomeStatus() }
         monitor.start()
         selectionHotKey.start { [weak self] in self?.translateForegroundSelection() }
         hotKeyStatusItem?.title = selectionHotKey.status
@@ -539,13 +540,25 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         notebookSearch.selectText(nil)
     }
 
+    private func refreshHomeStatus() {
+        guard let homeWindow, homeWindow.isVisible, !homeWindow.isMiniaturized else { return }
+        homeStatus.access = AXIsProcessTrusted()
+        homeStatus.pressure = monitor.isEnabled
+        homeStatus.shortcut = selectionHotKey.isRegistered
+    }
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        if let homeWindow, notification.object as? NSWindow === homeWindow { refreshHomeStatus() }
+    }
+
     @objc private func showHome() {
         if homeWindow == nil {
             let home = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 540),
                                 styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
             home.title = "SelectEnglish · 主页"
             home.isReleasedWhenClosed = false
-            home.contentView = NSHostingView(rootView: HomeView { [weak self] destination in
+            home.delegate = self
+            home.contentView = NSHostingView(rootView: HomeView(status: homeStatus) { [weak self] destination in
                 switch destination {
                 case .notebook: self?.showNotebook()
                 case .result: self?.showResult()
@@ -557,7 +570,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             home.center()
             homeWindow = home
         }
-        if let homeWindow { show(homeWindow) }
+        if let homeWindow { show(homeWindow); refreshHomeStatus() }
     }
 
     @objc private func showNotebook() {

@@ -76,6 +76,7 @@ final class SelectionHotKey {
     private var handler: EventHandlerRef?
     private var action: (() -> Void)?
     private static let signature: OSType = 0x53454C54
+    var isRegistered: Bool { hotKey != nil }
     private(set) var status = "快捷键尚未注册"
 
     /// Call once on the main thread; Carbon delivers this command on the app event loop.
@@ -98,7 +99,7 @@ final class SelectionHotKey {
         status = result == noErr ? "翻译选区快捷键：⌃⌥⌘T（已注册）" : "⌃⌥⌘T 注册失败或被占用（\(result)），请使用菜单。"
     }
     deinit {
-        if let hotKey { UnregisterEventHotKey(hotKey) }
+        if let hotKey { UnregisterEventHotKey(hotKey); self.hotKey = nil }
         if let handler { RemoveEventHandler(handler) }
     }
 }
