@@ -254,7 +254,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         let (window, stack) = window(title: "SelectEnglish · AI 设置", width: 720, height: 540)
         settingsWindow = window
         window.delegate = self
-        stack.addArrangedSubview(NSTextField(wrappingLabelWithString: "保存配置后，重按或显式翻译命令直接读到的焦点选文会发送到指定的 AI 接口；复制结果和 网页、文稿等容器的候选文字须先确认预览。未配置时只显示原文。密钥以明文保存在本机用户私有文件中，仅当前用户可读写。旧版升级后需重新输入一次；同一服务留空可保留本地密钥，更换服务域名需输入新密钥。"))
+        stack.addArrangedSubview(NSTextField(wrappingLabelWithString: "保存配置后，重按、菜单翻译和快捷键会自动分析读到的文字，包括可能不完整的网页或 PDF 选区。未配置时只显示原文。密钥以明文保存在本机用户私有文件中，仅当前用户可读写。旧版升级后需重新输入一次；同一服务留空可保留本地密钥，更换服务域名需输入新密钥。"))
         stack.addArrangedSubview(NSTextField(labelWithString: "完整 HTTPS 接口地址（包含 /chat/completions）"))
         endpointField.setAccessibilityLabel("完整 HTTPS 接口地址")
         endpointField.placeholderString = "https://你的服务地址/v1/chat/completions"
@@ -269,7 +269,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         browserCopyToggle.target = self
         browserCopyToggle.action = #selector(setBrowserCopyOption)
         stack.addArrangedSubview(browserCopyToggle)
-        stack.addArrangedSubview(NSTextField(wrappingLabelWithString: "重按、菜单翻译或 ⌃⌥⌘T 读取浏览器选区失败时，可向原浏览器发送 ⌘C，临时复制并尝试恢复剪贴板。复制文字必须核对并点击“分析选文”才会发送 AI。不监听全局键盘；剪贴板管理器可能记录文本。手动诊断不会复制。"))
+        stack.addArrangedSubview(NSTextField(wrappingLabelWithString: "重按、菜单翻译或 ⌃⌥⌘T 读取浏览器选区失败时，可向原浏览器发送 ⌘C，临时复制并尝试恢复剪贴板。已配置 AI 时复制结果会自动发送，并发复制可能误发无关文字。不监听全局键盘；剪贴板管理器可能记录文本。手动诊断不会复制。"))
         stack.addArrangedSubview(settingsState)
         stack.addArrangedSubview(buttons([("保存设置", #selector(saveSettings)), ("删除已保存密钥", #selector(deleteKey))]))
         finishLayout(stack)
@@ -397,7 +397,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         let helpScroll = scroll(help, height: 340)
         help.string = """
         1. 先了解会发送什么
-        配置 AI 后，在其他应用选中英文并重按或使用翻译选区命令，直接从焦点元素读取的选文会发送到你填写的 HTTPS AI 接口；“重试”也会发送。浏览器复制结果和可能不完整的 网页、文稿等容器的候选文字必须先核对预览，再点击“分析选文”才会发送。未配置时只显示原文。请勿选择密码、个人隐私或不宜交给该服务的内容。
+        配置 AI 后，在其他应用选中英文并重按或使用翻译选区命令，读取成功后会自动分析，包括可能不完整的网页或 PDF 选区。启用浏览器复制取词后，复制结果也会直接发送给 AI，取词时请避免同时复制其他内容。未配置时只显示原文。请勿选择密码、个人隐私或不宜交给该服务的内容。
 
         2. 配置你自己的 AI 服务
         在“AI 设置”填写完整接口地址、模型和密钥。服务可能收费；数据保留和使用方式由该服务的政策决定。应用不会替你创建服务账户。
@@ -489,7 +489,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         currentAnalysis = nil
         sourceView.string = ""
         resultView.string = ""
-        popup.requiresAnalysisConfirmation = false
         stateLabel.stringValue = message
         showResult()
     }
@@ -603,7 +602,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private func capture(app: NSRunningApplication, automaticallyAnalyze: Bool, anchor: CGPoint = NSEvent.mouseLocation, triggerTimestamp: TimeInterval? = nil) {
         popupAnchor = anchor
         invalidate()
-        popup.requiresAnalysisConfirmation = false
         let requestGeneration = generation
         let permit = SelectionCapturePermit()
         capturePermit = permit
@@ -686,7 +684,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private func finishCapture(_ result: SelectionReader.Result, name: String, generation requestGeneration: Int,
                                readSeconds: TimeInterval, automaticallyAnalyze: Bool, copyFailure: String? = nil, origin: SelectionTextOrigin = .accessibility) {
         guard generation == requestGeneration, popup.completeCapture(generation: requestGeneration) else { return }
-        let effectiveOrigin: SelectionTextOrigin = result.requiresConfirmation ? .scopedAccessibility : origin
+        let effectiveOrigin: SelectionTextOrigin = result.isScopedSelection ? .scopedAccessibility : origin
         lastCapture = "\(name) · \(result.role) · \(result.message)（AX读取 \(String(format: "%.2f", readSeconds)) 秒）" + (copyFailure ?? "")
         if result.text.isEmpty {
             stateLabel.stringValue = copyFailure ?? (AXIsProcessTrusted()
@@ -695,17 +693,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         } else {
             switch effectiveOrigin {
             case .accessibility: stateLabel.stringValue = "已读取选区。"
-            case .scopedAccessibility: stateLabel.stringValue = "辅助选区预览：可能不完整，请核对文字后点击“分析选文”。"
-            case .clipboard: stateLabel.stringValue = "复制预览：请核对文字，点击“分析选文”后才会发送给 AI。"
+            case .scopedAccessibility: stateLabel.stringValue = "已读取容器选区，文字可能不完整。"
+            case .clipboard: stateLabel.stringValue = "已通过浏览器复制读取文字。"
             }
         }
-        popup.requiresAnalysisConfirmation = effectiveOrigin.requiresConfirmation
         currentSource = result.text
         sourceView.string = result.text
         sourceLabel.stringValue = "SelectEnglish · \(name)"
         refreshDiagnostics()
         showResult()
-        effectiveOrigin.analyzeAutomaticallyIfAllowed(requested: automaticallyAnalyze && !result.text.isEmpty) { analyze(bypassReuse: false) }
+        effectiveOrigin.analyzeAutomaticallyIfAllowed(requested: automaticallyAnalyze, text: result.text) { analyze(bypassReuse: false) }
     }
 
     /// Reuse only the last exact result. The explicit Retry action always bypasses reuse.
@@ -716,7 +713,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         resultView.string = ""
         guard !currentSource.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { stateLabel.stringValue = "请先在其他应用选中英文，再用力点按。"; return }
         guard currentSource.utf16.count <= SelectedTextLimit.maximumUTF16Units else { stateLabel.stringValue = "原文过长（长度上限 20,000），请缩短选区。"; return }
-        popup.requiresAnalysisConfirmation = false
         let settings: AIConfiguration
         do { settings = try configuration() }
         catch { stateLabel.stringValue = "原文已读取；\(error.localizedDescription)"; return }

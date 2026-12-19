@@ -2,13 +2,13 @@ import AppKit
 import ApplicationServices
 import Carbon
 
-/// Only authoritative AX text can start analysis without a separate confirmation.
 enum SelectionTextOrigin {
     case accessibility, scopedAccessibility, clipboard
-    var requiresConfirmation: Bool { self != .accessibility }
-    /// Route automatic analysis. Unverified container and clipboard previews never enter it.
-    func analyzeAutomaticallyIfAllowed(requested: Bool, analyze: () -> Void) {
-        if requested && self == .accessibility { analyze() }
+
+    /// Translation commands accept every capture source. Diagnostics only display text.
+    func analyzeAutomaticallyIfAllowed(requested: Bool, text: String, analyze: () -> Void) {
+        guard requested, !text.isEmpty else { return }
+        analyze()
     }
 }
 

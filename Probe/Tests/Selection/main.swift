@@ -39,13 +39,13 @@ func read(_ access: FakeAccess) -> SelectionExtraction<FakeAccess>.Result? {
 let direct = FakeAccess()
 direct.texts[1] = ["AXSelectedText": "Selected", "AXRole": "AXTextArea"]
 check(read(direct)?.text == "Selected", "focused text still works")
-check(read(direct)?.requiresConfirmation == false, "focused selection keeps its existing automatic-analysis policy")
+check(read(direct)?.isScopedSelection == false, "focused selection keeps its existing automatic-analysis policy")
 check(!direct.calls.contains("1:children"), "no traversal after direct success")
 let ranged = FakeAccess()
 ranged.ranges[1] = NSRange(location: 9, length: 4)
 ranged.rangeStrings[1] = "Only"
 check(read(ranged)?.text == "Only", "same element selected range conversion")
-check(read(ranged)?.requiresConfirmation == false, "focused range selection keeps its existing policy")
+check(read(ranged)?.isScopedSelection == false, "focused range selection keeps its existing policy")
 ranged.rangeStrings[1] = "Whole document instead"
 check(read(ranged) == nil, "range conversion cannot return beyond selected length")
 ranged.rangeStrings[1] = "Only"
@@ -63,7 +63,7 @@ marker.markers[1] = 10
 marker.lengths[10] = 5
 marker.markerStrings[10] = "Hello"
 check(read(marker)?.text == "Hello", "selected marker range conversion")
-check(read(marker)?.requiresConfirmation == false, "focused marker selection keeps its existing policy")
+check(read(marker)?.isScopedSelection == false, "focused marker selection keeps its existing policy")
 marker.markerStrings[10] = "Wrong longer text"
 check(read(marker) == nil, "marker conversion cannot return beyond selected length")
 marker.markerStrings[10] = "Hello"
@@ -97,7 +97,7 @@ rich.texts[1] = ["AXSelectedText": " \n"]
 rich.lists[1] = [single]
 rich.richRanges[1] = " 😀e\u{301}"
 check(read(rich)?.text.utf8.elementsEqual(" 😀e\u{301}".utf8) == true, "preserve exact attributed selection")
-check(read(rich)?.requiresConfirmation == false, "focused single range remains authoritative")
+check(read(rich)?.isScopedSelection == false, "focused single range remains authoritative")
 rich.richRanges[1] = "entire paragraph"
 check(read(rich) == nil, "reject attributed document instead of selection")
 rich.lists[1] = [single, single]
@@ -125,7 +125,7 @@ page.texts[2] = ["AXRole": "AXGroup"]
 page.texts[3] = ["AXRole": "AXWebArea", "AXSelectedText": "chosen phrase"]
 page.texts[4] = ["AXRole": "AXWebArea", "AXSelectedText": "other frame"]
 let candidate = read(page)
-check(candidate?.text == "chosen phrase" && candidate?.requiresConfirmation == true, "ancestor needs preview")
+check(candidate?.text == "chosen phrase" && candidate?.isScopedSelection == true, "ancestor is scoped")
 page.texts[3]?["AXSelectedText"] = nil
 check(read(page) == nil && !page.calls.contains("4:AXSelectedText"), "stay inside the nearest frame")
 for blocked in ["AXToolbar", "AXTextField", "AXSecureTextField", "AXButton", "AXWindow", "AXApplication"] {
@@ -137,7 +137,7 @@ for blocked in ["AXToolbar", "AXTextField", "AXSecureTextField", "AXButton", "AX
 page.texts[2] = ["AXRole": "AXTextArea"]
 page.lists[2] = [single]
 page.richRanges[2] = "words"
-check(read(page)?.text == "words" && read(page)?.requiresConfirmation == true, "editor container range is preview only")
+check(read(page)?.text == "words" && read(page)?.isScopedSelection == true, "editor container range is scoped")
 var valid = true
 page.onTextRead = { if $0 == "AXSelectedText" && page.calls.last == "2:AXSelectedText" { valid = false } }
 let interrupted = SelectionExtraction(access: page, now: { 0 }, canContinue: { valid })
@@ -147,17 +147,17 @@ pdf.texts[1] = ["AXURL": "chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/in
 pdf.descendants = [1: [2], 2: [3], 3: [1]]
 pdf.texts[3] = ["AXSelectedText": "PDF selection"]
 check(read(pdf)?.text == "PDF selection", "focused PDF iframe descendants reached")
-check(read(pdf)?.requiresConfirmation == true, "scoped PDF discovery always needs explicit confirmation")
+check(read(pdf)?.isScopedSelection == true, "PDF descendant remains marked as scoped")
 let fragmented = FakeAccess()
 fragmented.texts[1] = ["AXRole": "AXWebArea", "AXURL": "https://example.invalid/sample.pdf"]
 fragmented.descendants[1] = [2, 3]
 fragmented.texts[2] = ["AXRole": "AXStaticText", "AXSelectedText": "First fragment"]
 fragmented.texts[3] = ["AXRole": "AXStaticText", "AXSelectedText": "Second fragment"]
 let fragment = read(fragmented)
-check(fragment?.text == "First fragment" && fragment?.requiresConfirmation == true,
-      "the first descendant fragment is only an unverified preview, never a complete automatic capture")
+check(fragment?.text == "First fragment" && fragment?.isScopedSelection == true,
+      "the first descendant fragment can be incomplete")
 let limitedFragment = SelectionExtraction(access: fragmented, now: { 0 }, canContinue: { true }, maximumNodes: 2).read(focused: 1)
-check(limitedFragment?.requiresConfirmation == true, "truncated descendant discovery cannot imply a complete selection")
+check(limitedFragment?.isScopedSelection == true, "truncated descendant discovery cannot imply a complete selection")
 let unrelated = FakeAccess()
 unrelated.texts[1] = ["AXURL": "https://example.org/page"]
 unrelated.descendants = [1: [2]]

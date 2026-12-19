@@ -31,7 +31,7 @@ struct SelectionExtraction<Access: SelectionAccess> {
         let text: String
         let role: String
         /// A container may expose only part of a selection. Confirm it before analysis.
-        let requiresConfirmation: Bool
+        let isScopedSelection: Bool
     }
 
     func read(focused: Access.Node) -> Result? {
@@ -72,13 +72,13 @@ struct SelectionExtraction<Access: SelectionAccess> {
             }
             return nil
         }
-        func result(_ text: String, node: Access.Node, requiresConfirmation: Bool) -> Result? {
+        func result(_ text: String, node: Access.Node, isScopedSelection: Bool) -> Result? {
             let role = call({ access.text(node, attribute: "AXRole") }) ?? "未知"
             // Metadata calls share the deadline; a late result must not be published.
             guard canContinue(), now() < deadline else { return nil }
-            return Result(text: text, role: role, requiresConfirmation: requiresConfirmation)
+            return Result(text: text, role: role, isScopedSelection: isScopedSelection)
         }
-        if let text = selected(focused) { return result(text, node: focused, requiresConfirmation: false) }
+        if let text = selected(focused) { return result(text, node: focused, isScopedSelection: false) }
 
         // Only a proven PDF root may open descendant traversal. Never search a whole window.
         var ancestor: Access.Node? = focused
@@ -100,7 +100,7 @@ struct SelectionExtraction<Access: SelectionAccess> {
             if seekOwner {
                 if node != focused, ["AXWebArea", "AXTextArea", "AXDocument"].contains(role ?? "") {
                     if let text = selected(node) {
-                        return result(text, node: node, requiresConfirmation: true)
+                        return result(text, node: node, isScopedSelection: true)
                     }
                 }
                 seekOwner = ["AXStaticText", "AXLink", "AXGroup", "AXHeading", "AXParagraph", "AXImage"].contains(role ?? "")
@@ -121,7 +121,7 @@ struct SelectionExtraction<Access: SelectionAccess> {
             // Preserve the PDF walk budget on nodes without a primary range.
             if node != focused, let text = selected(node, allowRangeList: false) {
                 // Bounded discovery cannot prove that a descendant contains the full selection.
-                return result(text, node: node, requiresConfirmation: true)
+                return result(text, node: node, isScopedSelection: true)
             }
             guard depth < maximumDepth else { continue }
             let remaining = maximumNodes - visited.count - (queue.count - index)

@@ -8,13 +8,13 @@ enum SelectionReader {
         let text: String
         let message: String
         /// Scoped PDF candidates must not enter automatic analysis or cached-result reuse.
-        let requiresConfirmation: Bool
+        let isScopedSelection: Bool
 
-        init(role: String, text: String, message: String, requiresConfirmation: Bool = false) {
+        init(role: String, text: String, message: String, isScopedSelection: Bool = false) {
             self.role = role
             self.text = text
             self.message = message
-            self.requiresConfirmation = requiresConfirmation
+            self.isScopedSelection = isScopedSelection
         }
     }
 
@@ -38,11 +38,11 @@ enum SelectionReader {
         guard let result = extracted, !app.isTerminated, access.hasTimeRemaining else {
             return Result(role: access.text(focused, attribute: "AXRole") ?? "未知", text: "", message: "没有读取到有效选区；目标应用可能未通过辅助功能暴露选中文字。" + access.failureDescription)
         }
-        let message = result.requiresConfirmation
-            ? "已读取辅助选区候选文字，可能只包含部分选区；核对完整内容后才能分析。"
+        let message = result.isScopedSelection
+            ? "已读取辅助选区候选文字，可能只包含部分选区。"
             : "已读取 \(result.text.count) 个字符，请核对是否为完整选区。"
         return Result(role: result.role, text: result.text, message: message,
-                      requiresConfirmation: result.requiresConfirmation)
+                      isScopedSelection: result.isScopedSelection)
     }
 }
 

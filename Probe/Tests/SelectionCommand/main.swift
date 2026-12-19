@@ -12,16 +12,12 @@ check(!window.matches(current: "window B"), "another window cannot provide copy 
 check(!window.matches(current: nil), "lost captured window fails closed")
 check(SelectionWindowIdentity<String>(captured: nil).matches(current: nil), "unsupported window attribute makes no window claim")
 // Use the same action router as finishCapture. The fake action represents cache/HTTP entry.
-var analysisEntries = 0
-SelectionTextOrigin.clipboard.analyzeAutomaticallyIfAllowed(requested: true) { analysisEntries += 1 }
-check(analysisEntries == 0, "clipboard preview never enters automatic cache or HTTP analysis")
-SelectionTextOrigin.scopedAccessibility.analyzeAutomaticallyIfAllowed(requested: true) { analysisEntries += 1 }
-check(analysisEntries == 0, "scoped PDF fragments never enter automatic cache or HTTP analysis")
-check(SelectionTextOrigin.scopedAccessibility.requiresConfirmation, "scoped PDF text requires Analyze action")
-check(SelectionTextOrigin.clipboard.requiresConfirmation, "copied text requires Analyze action")
-check(!SelectionTextOrigin.accessibility.requiresConfirmation, "focused AX result keeps automatic behavior")
-SelectionTextOrigin.accessibility.analyzeAutomaticallyIfAllowed(requested: false) { analysisEntries += 1 }
-check(analysisEntries == 0, "manual AX diagnostics remain offline")
-SelectionTextOrigin.accessibility.analyzeAutomaticallyIfAllowed(requested: true) { analysisEntries += 1 }
-check(analysisEntries == 1, "authoritative requested AX snapshot enters analysis once")
-print("Selection command source, window and preview action-routing checks passed")
+for origin in [SelectionTextOrigin.accessibility, .scopedAccessibility, .clipboard] {
+    var entries = 0
+    origin.analyzeAutomaticallyIfAllowed(requested: false, text: "example") { entries += 1 }
+    origin.analyzeAutomaticallyIfAllowed(requested: true, text: "") { entries += 1 }
+    check(entries == 0, "diagnostics and failed captures must remain offline")
+    origin.analyzeAutomaticallyIfAllowed(requested: true, text: "example") { entries += 1 }
+    check(entries == 1, "a successful translation capture starts analysis once")
+}
+print("Selection command source, window and automatic analysis checks passed")

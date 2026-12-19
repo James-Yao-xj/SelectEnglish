@@ -82,16 +82,6 @@ final class ResultPopup: NSObject {
     private let speechStatus = NSTextField(wrappingLabelWithString: "")
     private let panel = LookupPanel(contentRect: NSRect(x: 0, y: 0, width: 420, height: 250),
                                     styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-    private var analyzeButton: NSButton!
-    var requiresAnalysisConfirmation = false {
-        didSet {
-            let title = requiresAnalysisConfirmation ? "分析选文" : "重试"
-            analyzeButton.attributedTitle = NSAttributedString(string: title, attributes: [
-                .font: NSFont.systemFont(ofSize: 12), .foregroundColor: KraftPaperView.secondaryInk
-            ])
-            analyzeButton.setAccessibilityLabel(title)
-        }
-    }
     private let resultScroll = NSScrollView()
     private var localMonitor: Any?
     private var globalMonitor: Any?
@@ -160,8 +150,7 @@ final class ResultPopup: NSObject {
         stack.addArrangedSubview(resultScroll)
         let footer = NSStackView()
         footer.spacing = 12
-        analyzeButton = action("重试", selector: #selector(retry))
-        footer.addArrangedSubview(analyzeButton)
+        footer.addArrangedSubview(action("重试", selector: #selector(retry)))
         footer.addArrangedSubview(action("收藏", selector: #selector(favorite)))
         footer.addArrangedSubview(action("取消", selector: #selector(cancel)))
         speechButton = action("朗读原文", selector: #selector(toggleSpeech))
