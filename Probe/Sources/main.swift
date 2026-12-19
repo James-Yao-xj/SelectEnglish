@@ -557,7 +557,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     @objc private func showHome() {
         if homeWindow == nil {
             let home = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 800, height: 540),
-                                styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+                                styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+            home.contentMinSize = NSSize(width: 640, height: 520)
+            home.contentMaxSize = NSSize(width: 1000, height: 650)
             home.title = "SelectEnglish · 主页"
             home.isReleasedWhenClosed = false
             home.delegate = self

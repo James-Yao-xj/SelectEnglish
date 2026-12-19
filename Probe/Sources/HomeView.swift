@@ -10,7 +10,7 @@ struct HomeView: View {
     }
     @ObservedObject var status: Status
     let open: (Destination) -> Void
-    @State private var reading = HomeReading()
+    @State var reading = HomeReading()
     @State private var hover: Destination?
     @Environment(\.colorScheme) private var scheme
     private var ink: Color {
@@ -32,7 +32,9 @@ struct HomeView: View {
                 Button { open(.diagnostics) } label: { Label("取词诊断", systemImage: "waveform.path.ecg") }
                 Button { open(.settings) } label: { Label("AI 设置", systemImage: "gearshape") }
             }.buttonStyle(.plain)
-            example
+            GeometryReader { geometry in
+                example(showBook: geometry.size.width >= 720)
+            }.frame(height: 222)
             HStack(spacing: 0) {
                 shortcut("我的收藏", "浏览、搜索与复习", "bookmark.fill", accent, .notebook)
                 Divider().frame(height: 78)
@@ -50,7 +52,7 @@ struct HomeView: View {
             }
         }
         .padding(30)
-        .frame(minWidth: 720, maxWidth: .infinity, minHeight: 500, maxHeight: .infinity)
+        .frame(minWidth: 640, maxWidth: .infinity, minHeight: 520, maxHeight: .infinity)
         .foregroundStyle(ink)
         .background(paper)
     }
@@ -75,7 +77,13 @@ struct HomeView: View {
         .help(forward ? "下一句  ⌘→" : "上一句  ⌘←")
     }
 
-    private var example: some View {
+    private func sentence(_ sample: HomeReading.Example) -> Text {
+        let word = Text(sample.word).foregroundColor(reading.section == .phrase ? ink : accent)
+        let phrase = Text(sample.phrase).foregroundColor(reading.section == .word ? ink : accent)
+        return Text(sample.start) + word + Text(sample.middle) + phrase + Text(sample.end)
+    }
+
+    private func example(showBook: Bool) -> some View {
         let sample = reading.example
         return VStack(alignment: .leading, spacing: 18) {
             HStack {
@@ -87,31 +95,36 @@ struct HomeView: View {
                     .accessibilityLabel("第 \(reading.index + 1) 句，共 \(HomeReading.examples.count) 句")
                 pageButton(forward: true)
             }
-            (Text(sample.start).foregroundColor(ink) + Text(sample.word).foregroundColor(reading.section == .phrase ? ink : accent)
-                + Text(sample.middle).foregroundColor(ink) + Text(sample.phrase).foregroundColor(reading.section == .word ? ink : accent)
-                + Text(sample.end).foregroundColor(ink))
-                .font(.system(size: 36, weight: .medium, design: .serif))
-                .accessibilityLabel(sample.sentence)
-            HStack(spacing: 20) {
-                ForEach(HomeReading.Section.allCases, id: \.self) { index in
-                    Button { reading.section = index } label: {
-                        Text(index.rawValue)
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(reading.section == index ? accent : ink)
-                            .padding(.vertical, 6)
-                            .overlay(alignment: .bottom) { if reading.section == index { Rectangle().fill(accent).frame(height: 2) } }
-                    }.buttonStyle(.plain).accessibilityAddTraits(reading.section == index ? .isSelected : [])
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 18) {
+                    sentence(sample)
+                        .font(.system(size: 36, weight: .medium, design: .serif))
+                        .lineLimit(1).minimumScaleFactor(0.72)
+                        .frame(height: 46)
+                        .accessibilityLabel(sample.sentence)
+                    HStack(spacing: 20) {
+                        ForEach(HomeReading.Section.allCases, id: \.self) { index in
+                            Button { reading.section = index } label: {
+                                Text(index.rawValue)
+                                    .font(.body.weight(.semibold))
+                                    .foregroundStyle(reading.section == index ? accent : ink)
+                                    .padding(.vertical, 6)
+                                    .overlay(alignment: .bottom) { if reading.section == index { Rectangle().fill(accent).frame(height: 2) } }
+                            }.buttonStyle(.plain).accessibilityAddTraits(reading.section == index ? .isSelected : [])
+                        }
+                    }
+                    Text(reading.explanation)
+                        .font(.system(size: 17)).foregroundStyle(ink).textSelection(.enabled)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if showBook {
+                    BookIllustration().stroke(accent.opacity(0.75), lineWidth: 1.4)
+                        .frame(width: 149, height: 114)
+                        .accessibilityHidden(true)
                 }
             }
-            Text(reading.explanation)
-                .font(.system(size: 17)).foregroundStyle(ink).textSelection(.enabled)
         }
-        .padding(.vertical, 26)
-        .background(alignment: .bottomTrailing) {
-            BookIllustration().stroke(accent.opacity(0.7), style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
-                .frame(width: 149, height: 114).padding(18)
-                .accessibilityHidden(true)
-        }
+        .padding(.vertical, 22)
         .overlay(alignment: .top) { Rectangle().fill(ink).frame(height: 2) }
         .overlay(alignment: .bottom) { Divider() }
     }
