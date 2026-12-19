@@ -22,35 +22,47 @@ struct HomeView: View {
     }
     @State private var section: Section = .word
     @State private var hover: Destination?
-    private let ink = Color(red: 0.07, green: 0.24, blue: 0.23)
-    private let gold = Color(red: 1, green: 0.82, blue: 0.46)
+    @Environment(\.colorScheme) private var scheme
+    private var ink: Color {
+        scheme == .dark ? Color(red: 0.88, green: 0.91, blue: 0.99) : Color(red: 0.11, green: 0.16, blue: 0.29)
+    }
+    private var accent: Color {
+        scheme == .dark ? Color(red: 1, green: 0.57, blue: 0.44) : Color(red: 0.75, green: 0.22, blue: 0.12)
+    }
+    private var paper: Color {
+        scheme == .dark ? Color(red: 0.09, green: 0.1, blue: 0.14) : Color(red: 0.99, green: 0.98, blue: 0.96)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-            HStack {
-                Image(systemName: "book.closed.fill").font(.title2).foregroundStyle(.teal)
+            HStack(spacing: 18) {
+                Image(systemName: "book.closed.fill").font(.title2).foregroundStyle(accent)
                 Text("SelectEnglish").font(.system(size: 21, weight: .bold, design: .serif))
                 Spacer()
                 Button { open(.diagnostics) } label: { Label("取词诊断", systemImage: "waveform.path.ecg") }
                 Button { open(.settings) } label: { Label("AI 设置", systemImage: "gearshape") }
-            }
+            }.buttonStyle(.plain)
             example
-            HStack(spacing: 14) {
-                shortcut("我的收藏", "浏览、搜索与复习", "bookmark.fill", .orange, .notebook)
-                shortcut("显示翻译", "打开取词浮窗", "text.bubble.fill", .teal, .result)
-                shortcut("取词指南", "重按或按 ⌃⌥⌘T", "hand.tap.fill", .indigo, .help)
+            HStack(spacing: 0) {
+                shortcut("我的收藏", "浏览、搜索与复习", "bookmark.fill", accent, .notebook)
+                Divider().frame(height: 78)
+                shortcut("显示翻译", "打开取词浮窗", "text.bubble.fill", ink, .result)
+                Divider().frame(height: 78)
+                shortcut("取词指南", "重按或按 ⌃⌥⌘T", "hand.tap.fill", accent, .help)
             }
+            Divider()
             HStack(spacing: 16) {
                 indicator("辅助功能", status.access)
                 indicator("重按监听", status.pressure)
                 indicator("⌃⌥⌘T", status.shortcut)
                 Spacer()
-                Button("刷新状态") { open(.refresh) }.buttonStyle(.link)
+                Button("刷新状态") { open(.refresh) }.buttonStyle(.plain).foregroundStyle(accent)
             }
         }
         .padding(30)
         .frame(minWidth: 720, maxWidth: .infinity, minHeight: 500, maxHeight: .infinity)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .foregroundStyle(ink)
+        .background(paper)
     }
 
     private func indicator(_ name: String, _ enabled: Bool) -> some View {
@@ -58,44 +70,43 @@ struct HomeView: View {
             Text(name + (enabled ? " 已启用" : " 未启用"))
         } icon: {
             Image(systemName: enabled ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                .foregroundStyle(enabled ? Color.teal : Color.orange)
-        }.foregroundStyle(.secondary)
+                .foregroundStyle(enabled ? ink : accent)
+        }.foregroundStyle(ink.opacity(0.76))
     }
 
     private var example: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack {
-                Text("READING NOTES").tracking(2).font(.caption.bold()).foregroundStyle(gold)
+                Text("READING NOTES").tracking(2).font(.system(size: 11, weight: .bold)).foregroundStyle(accent)
                 Spacer()
-                Text("本地示例").font(.caption).foregroundStyle(.white.opacity(0.8))
+                Text("本地示例").font(.caption).foregroundStyle(ink.opacity(0.8))
             }
-            (Text("A little ").foregroundColor(.white) + Text("curiosity").foregroundColor(section == .phrase ? .white : gold)
-                + Text(" can ").foregroundColor(.white) + Text("open doors").foregroundColor(section == .word ? .white : gold)
-                + Text(".").foregroundColor(.white))
-                .font(.system(size: 32, weight: .medium, design: .serif))
+            (Text("A little ").foregroundColor(ink) + Text("curiosity").foregroundColor(section == .phrase ? ink : accent)
+                + Text(" can ").foregroundColor(ink) + Text("open doors").foregroundColor(section == .word ? ink : accent)
+                + Text(".").foregroundColor(ink))
+                .font(.system(size: 36, weight: .medium, design: .serif))
             HStack(spacing: 20) {
                 ForEach(Section.allCases, id: \.self) { index in
                     Button { section = index } label: {
                         Text(index.rawValue)
                             .font(.body.weight(.semibold))
-                            .foregroundStyle(section == index ? gold : Color.white)
+                            .foregroundStyle(section == index ? accent : ink)
                             .padding(.vertical, 6)
-                            .overlay(alignment: .bottom) { if section == index { Capsule().fill(gold).frame(height: 2) } }
+                            .overlay(alignment: .bottom) { if section == index { Rectangle().fill(accent).frame(height: 2) } }
                     }.buttonStyle(.plain).accessibilityAddTraits(section == index ? .isSelected : [])
                 }
             }
             Text(section.explanation)
-                .font(.system(size: 17)).foregroundStyle(.white).textSelection(.enabled)
+                .font(.system(size: 17)).foregroundStyle(ink).textSelection(.enabled)
         }
-        .padding(30)
+        .padding(.vertical, 26)
         .background(alignment: .bottomTrailing) {
-            BookIllustration().stroke(gold.opacity(0.7), style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
-                .frame(width: 149, height: 114).padding(20)
+            BookIllustration().stroke(accent.opacity(0.7), style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
+                .frame(width: 149, height: 114).padding(18)
                 .accessibilityHidden(true)
         }
-        .background(LinearGradient(colors: [ink, Color(red: 0.11, green: 0.35, blue: 0.33)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing),
-                    in: RoundedRectangle(cornerRadius: 20))
+        .overlay(alignment: .top) { Rectangle().fill(ink).frame(height: 2) }
+        .overlay(alignment: .bottom) { Divider() }
     }
 
     private func shortcut(_ title: String, _ subtitle: String, _ symbol: String,
@@ -105,14 +116,13 @@ struct HomeView: View {
                 HStack {
                     Image(systemName: symbol).foregroundStyle(tint).font(.title2)
                     Spacer()
-                    Image(systemName: "arrow.up.right").foregroundStyle(.secondary)
+                    Image(systemName: "arrow.up.right").foregroundStyle(ink.opacity(0.76))
                 }
                 Text(title).font(.headline)
-                Text(subtitle).foregroundStyle(.secondary)
+                Text(subtitle).foregroundStyle(ink.opacity(0.76))
             }
             .padding(16)
-            .background(tint.opacity(hover == destination ? 0.17 : 0.07), in: RoundedRectangle(cornerRadius: 14))
-            .overlay { RoundedRectangle(cornerRadius: 14).stroke(tint.opacity(hover == destination ? 0.75 : 0.26)) }
+            .background(hover == destination ? tint.opacity(0.09) : Color.clear)
             .contentShape(Rectangle())
         }.buttonStyle(.plain)
         .onHover { inside in
