@@ -46,3 +46,19 @@ struct HomeReading {
         index = (index + (forward ? 1 : count - 1)) % count
     }
 }
+
+/// A registered shortcut and a running event tap do not prove selection delivery.
+struct HomeCaptureStatus: Equatable {
+    var access = false
+    var input = false
+    var pressure = false
+    var shortcut = false
+
+    var advice: String? {
+        if !access { return "请在系统设置中允许辅助功能，才能读取选文。" }
+        if !input { return "重按需要输入监控权限。可先用菜单翻译选区。" }
+        if !pressure { return "重按监听已停止，请在取词诊断中重新启动监听。" }
+        if !shortcut { return "快捷键未注册，请使用菜单栏“译 → 翻译当前选区”。" }
+        return nil
+    }
+}

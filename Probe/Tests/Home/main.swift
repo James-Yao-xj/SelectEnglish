@@ -21,3 +21,16 @@ for section in HomeReading.Section.allCases {
     }
 }
 print("Home: local examples, explanations and two-way wraparound passed")
+
+for bits in 0..<16 {
+    let status = HomeCaptureStatus(access: bits & 1 != 0, input: bits & 2 != 0,
+                                   pressure: bits & 4 != 0, shortcut: bits & 8 != 0)
+    let expected = !status.access ? "辅助功能" : !status.input ? "输入监控" :
+                   !status.pressure ? "重新启动监听" : "快捷键"
+    if let advice = status.advice {
+        precondition(bits != 15 && advice.contains(expected))
+    } else {
+        precondition(bits == 15)
+    }
+}
+print("Home: 16 permission and trigger combinations passed")

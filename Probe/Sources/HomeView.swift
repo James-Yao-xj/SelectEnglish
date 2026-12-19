@@ -4,9 +4,7 @@ import SwiftUI
 struct HomeView: View {
     enum Destination { case notebook, result, settings, diagnostics, help, refresh }
     final class Status: ObservableObject {
-        @Published var access = false
-        @Published var pressure = false
-        @Published var shortcut = false
+        @Published var capture = HomeCaptureStatus()
     }
     @ObservedObject var status: Status
     let open: (Destination) -> Void
@@ -24,7 +22,7 @@ struct HomeView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 22) {
+        VStack(alignment: .leading, spacing: 17) {
             HStack(spacing: 18) {
                 Image(systemName: "book.closed.fill").font(.title2).foregroundStyle(accent)
                 Text("SelectEnglish").font(.system(size: 21, weight: .bold, design: .serif))
@@ -43,13 +41,27 @@ struct HomeView: View {
                 shortcut("取词指南", "重按或按 ⌃⌥⌘T", "hand.tap.fill", accent, .help)
             }
             Divider()
-            HStack(spacing: 16) {
-                indicator("辅助功能", status.access)
-                indicator("重按监听", status.pressure)
-                indicator("⌃⌥⌘T", status.shortcut)
-                Spacer()
-                Button("刷新状态") { open(.refresh) }.buttonStyle(.plain).foregroundStyle(accent)
-            }
+            VStack(alignment: .leading, spacing: 9) {
+                HStack(spacing: 14) {
+                    indicator("辅助功能", status.capture.access)
+                    indicator("输入监控", status.capture.input)
+                    indicator("重按监听", status.capture.pressure)
+                    indicator("⌃⌥⌘T", status.capture.shortcut)
+                    Spacer()
+                    Button("刷新状态") { open(.refresh) }.buttonStyle(.plain).foregroundStyle(accent)
+                }
+                if let advice = status.capture.advice {
+                    Button { open(.diagnostics) } label: {
+                        HStack(spacing: 5) {
+                            Text(advice)
+                            Text("查看诊断 ↗").underline()
+                        }
+                    }.buttonStyle(.plain).foregroundStyle(accent)
+                } else {
+                    Text("在其他应用选中英文，重按或按 ⌃⌥⌘T。已配置 AI 时会自动分析。")
+                        .foregroundStyle(ink.opacity(0.8))
+                }
+            }.font(.system(size: 12))
         }
         .padding(30)
         .frame(minWidth: 640, maxWidth: .infinity, minHeight: 520, maxHeight: .infinity)

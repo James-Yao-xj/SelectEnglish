@@ -545,9 +545,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
 
     private func refreshHomeStatus() {
         guard let homeWindow, homeWindow.isVisible, !homeWindow.isMiniaturized else { return }
-        homeStatus.access = AXIsProcessTrusted()
-        homeStatus.pressure = monitor.isEnabled
-        homeStatus.shortcut = selectionHotKey.isRegistered
+        let capture = HomeCaptureStatus(access: AXIsProcessTrusted(), input: monitor.hasListenAccess,
+                                        pressure: monitor.isEnabled, shortcut: selectionHotKey.isRegistered)
+        if homeStatus.capture != capture { homeStatus.capture = capture }
     }
 
     func windowDidBecomeKey(_ notification: Notification) {
