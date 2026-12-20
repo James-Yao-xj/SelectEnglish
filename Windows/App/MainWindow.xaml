@@ -121,6 +121,10 @@
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
                                     IsEnabled="{Binding IsEnabled, ElementName=Entries}">
+                            <CheckBox x:Name="KeepSection" Content="保留板块" VerticalAlignment="Center" Margin="0,0,12,0"
+                                      Foreground="{StaticResource Ink}" IsChecked="False"
+                                      ToolTip="用上一条、下一条或 F8 翻页时继续阅读同一板块"
+                                      AutomationProperties.HelpText="仅用于上一条、下一条和详情中的 Shift+F8 或 F8"/>
                             <Button x:Name="PreviousEntry" Content="上一条" Click="PreviousFavorite" IsEnabled="False"
                                     Padding="12,4" ToolTip="在收藏详情中按 Shift+F8"/>
                             <Button x:Name="NextEntry" Content="下一条" Click="NextFavorite" IsEnabled="False"

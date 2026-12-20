@@ -16,6 +16,7 @@ internal sealed class LearningPane
     private Analysis? answer;
     private string? source;
     private bool example;
+    public LearningSection CurrentSection { get; private set; }
 
     public LearningPane(WrapPanel picker, TextBox output, bool includeOriginal = false)
     {
@@ -60,6 +61,7 @@ internal sealed class LearningPane
     public void Clear(string message = "")
     {
         MarkMatch(null);
+        CurrentSection = LearningSection.All;
         answer = null;
         source = null;
         picker.Visibility = Visibility.Collapsed;
@@ -67,7 +69,8 @@ internal sealed class LearningPane
         output.Text = message;
     }
 
-    public void Show(Analysis value, string? original = null, bool isExample = false)
+    public void Show(Analysis value, string? original = null, bool isExample = false,
+                     LearningSection initial = LearningSection.All)
     {
         answer = value;
         source = original;
@@ -76,9 +79,9 @@ internal sealed class LearningPane
         SetLabel(links[LearningSection.Vocabulary], labels.Vocabulary);
         SetLabel(links[LearningSection.Expressions], labels.Expressions);
         picker.Visibility = Visibility.Visible;
-        var all = links[LearningSection.All];
-        if (all.IsChecked == true) Render(LearningSection.All, all);
-        else all.IsChecked = true;
+        var button = links[initial];
+        if (button.IsChecked == true) Render(initial, button);
+        else button.IsChecked = true;
     }
 
     private static void SetLabel(RadioButton button, string label)
@@ -90,6 +93,7 @@ internal sealed class LearningPane
     private void Render(LearningSection selected, RadioButton button)
     {
         if (answer == null) return;
+        CurrentSection = selected;
         var context = example ? outputName + "，离线示例" : outputName;
         AutomationProperties.SetName(output, $"{context}，{button.Content}");
         var section = LearningText.Section(answer, selected, source);

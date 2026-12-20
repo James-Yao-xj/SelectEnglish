@@ -452,10 +452,14 @@ public partial class MainWindow : Window
     {
         if (!Library.IsSelected || !Entries.IsEnabled || rebinding ||
             Entries.ItemsSource is not Favorite[] visible || Entries.SelectedItem is not Favorite selected) return;
-        var target = FavoriteSearch.Adjacent(visible, Entries.SelectedIndex, selected, forward);
-        if (target == null) return;
-        Entries.SelectedItem = target;
-        Entries.ScrollIntoView(target);
+        if (FavoriteSearch.MoveDetail(visible, Entries.SelectedIndex, selected, forward,
+                                      detailPane.CurrentSection, KeepSection.IsChecked == true) is not { } move) return;
+        // Suppress the ordinary list-click render so All never flashes before the requested section.
+        rebinding = true;
+        try { Entries.SelectedItem = move.Target; }
+        finally { rebinding = false; }
+        UpdateDetail(move);
+        Entries.ScrollIntoView(move.Target);
     }
 
     private void SelectFavorite(object sender, SelectionChangedEventArgs e)
@@ -463,7 +467,7 @@ public partial class MainWindow : Window
         if (!rebinding) UpdateDetail();
     }
 
-    private void UpdateDetail()
+    private void UpdateDetail(FavoriteSearch.DetailMove? move = null)
     {
         DeleteEntry.IsEnabled = CanDelete;
         var item = Entries.SelectedItem as Favorite;
@@ -483,7 +487,7 @@ public partial class MainWindow : Window
         if (ReferenceEquals(displayedFavorite, item)) return;
         displayedFavorite = item;
         if (item == null) detailPane.Clear();
-        else detailPane.Show(item.Result, item.Source);
+        else detailPane.Show(item.Result, item.Source, initial: move?.SectionFor(item) ?? LearningSection.All);
     }
 
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
