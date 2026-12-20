@@ -65,6 +65,7 @@ internal static class HistoryChecks
                 !repaired[1].Matches("example-marker") || store.ExportBackup(backup) != 2 ||
                 !File.ReadAllBytes(backup).SequenceEqual(original))
                 throw new Exception("Failed to recover after repair");
+            await CheckSavedTimes(store, file, selected, Path.Combine(folder.FullName, "dates.json"));
             // v1 allowed blank study details, even though new submissions need content.
             var legacy = selected with
             {
@@ -93,6 +94,31 @@ internal static class HistoryChecks
             Console.WriteLine($"PASS: {failures} damaged histories blocked reload, writes and backup, then recovered");
         }
         finally { folder.Delete(true); }
+    }
+
+    private static async Task CheckSavedTimes(Favorites store, string file, Favorite sample, string backup)
+    {
+        DateTimeOffset[] stamps =
+        [
+            DateTimeOffset.MinValue,
+            new DateTimeOffset(2024, 2, 29, 23, 59, 59, TimeSpan.FromMinutes(345)).AddTicks(1234567),
+            new DateTimeOffset(2024, 3, 1, 0, 0, 0, TimeSpan.FromHours(-14)).AddTicks(1),
+            new DateTimeOffset(2024, 3, 1, 0, 0, 0, TimeSpan.FromHours(14)),
+            DateTimeOffset.MaxValue
+        ];
+        var rows = stamps.Select(time => sample with { Id = Guid.NewGuid(), Saved = time }).ToArray();
+        var original = JsonSerializer.SerializeToUtf8Bytes(rows);
+        File.WriteAllBytes(file, original);
+        var loaded = await store.ReadAsync(default);
+        if (loaded.Length != rows.Length || !loaded.Zip(rows).All(pair => pair.First.SameSnapshot(pair.Second)))
+            throw new Exception("Async read changed timestamp precision or offset");
+
+        var added = store.Add(sample.Source, sample.Result)[0];
+        store.Remove(added);
+        if (!File.ReadAllBytes(file).SequenceEqual(original) || store.ExportBackup(backup) != rows.Length ||
+            !File.ReadAllBytes(backup).SequenceEqual(original))
+            throw new Exception("Mutation or backup changed stored timestamps");
+        Console.WriteLine("PASS: v1 timestamp precision, leap day, offset extremes and round-trip bytes");
     }
 
     private static IEnumerable<byte[]> Damaged(byte[] original)
