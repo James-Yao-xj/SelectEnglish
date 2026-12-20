@@ -83,8 +83,10 @@ def digest(stream):
 
 
 def package(root, manifest, output, build_dir=None):
-    if output.suffix != ".zip" or output.resolve().is_relative_to(root.resolve()):
-        raise ValueError("Choose a ZIP outside the publish tree")
+    destination = output.resolve()
+    if output.suffix != ".zip" or any(destination.is_relative_to(tree.resolve())
+                                      for tree in (root, build_dir) if tree is not None):
+        raise ValueError("Choose a ZIP outside the publish and build trees")
     names = inventory(root, manifest, build_dir)
     sidecar = output.with_suffix(".zip.sha256")
     check_component(output.name)

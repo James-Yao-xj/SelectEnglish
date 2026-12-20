@@ -61,6 +61,10 @@ class PreviewTests(unittest.TestCase):
         extra.write_bytes(b"stale")
         self.assertRaises(ValueError, inventory, self.root, self.manifest, build)
         extra.unlink()
+        for folder in (self.root, build):
+            nested = folder / "zh-Hans" / "test.zip"
+            self.assertRaises(ValueError, package, self.root, self.manifest, nested, build)
+            self.assertFalse(nested.exists())
         self.assertEqual(package(self.root, self.manifest, self.zip, build)[0], 8)
 
     def test_collisions(self):
