@@ -1,0 +1,2 @@
+# Boundaries
+Keep WPF in Windows/App. Put testable state and validation in Windows/Core, deterministic checks in Windows/Tests. Preserve Win32 foreground and password protections, fail closed on stale work. Follow Windows spec for transport limits and atomic data. No Mac code changes. Use a disposable local directory for generated output. Avoid live UIA, automatic input and credential access. Revert each independent behavior by commit if tests contradict it.
