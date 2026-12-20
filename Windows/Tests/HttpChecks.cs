@@ -208,6 +208,10 @@ internal static class HttpChecks
         handler.Bytes = Encoding.UTF8.GetBytes(validEnvelope.Insert(1, "\"extra\":true,"));
         if ((await Send()).Translation != analysis.Translation) throw new Exception("Provider metadata rejected");
         byte[] payload = Envelope("```json\r\n" + JsonSerializer.Serialize(analysis, JsonSerializerOptions.Web) + "\r\n```");
+        // The first character of this metadata value straddles two 8 KiB reads.
+        const string prefix = "{\"extra\":\"";
+        handler.Bytes = Encoding.UTF8.GetBytes(prefix.PadRight(8191) + "🐈\"," + validEnvelope[1..]);
+        if ((await Send()).Translation != analysis.Translation) throw new Exception("Split UTF-8 failed");
         handler.Bytes = new byte[8 * 1024 * 1024];
         payload.CopyTo(handler.Bytes, 0);
         Array.Fill(handler.Bytes, (byte)' ', payload.Length, handler.Bytes.Length - payload.Length);

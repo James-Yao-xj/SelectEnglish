@@ -60,3 +60,5 @@ Translate currently cancels any active HTTP request before resending, even if an
 
 ## Provider array limits
 A 3.63 MB synthetic envelope with 30,000 vocabulary rows allocated 22.42 MB on the calling thread before rejection. Stop at the first excess item using provider-only options. Preserve 8/5 inclusive limits, per-item duplicate rejection, null/missing checks and existing favorites compatibility. Measure typical calls as well as rejected responses.
+
+The 64 KiB read scratch array dominates a 309-byte fixture. Compare 8 KiB per request without pooling sensitive bytes. Verify a raw UTF-8 scalar crossing reads, exact 8 MiB, overflow, unknown length and cancellation. Accept more reads at the upper limit only if bounded local results are reasonable.

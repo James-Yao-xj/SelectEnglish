@@ -99,7 +99,7 @@ public sealed class AnalysisClient : IDisposable
 
             using var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
             using var data = new MemoryStream();
-            var block = new byte[65536];
+            var block = new byte[8 * 1024];
             while (true)
             {
                 int size = await stream.ReadAsync(block.AsMemory(), ct).ConfigureAwait(false);
