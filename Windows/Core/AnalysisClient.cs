@@ -21,6 +21,11 @@ public sealed class AnalysisClient : IDisposable
         {"translation":"...","sentenceExplanation":"...","vocabulary":[{"word":"...","partOfSpeech":"...","meaning":"..."}],"expressions":[{"phrase":"...","meaning":"...","usage":"...","example":"..."}]}
         """;
 
+    private static readonly JsonSerializerOptions PayloadFormat = new(JsonSerializerDefaults.Web)
+    {
+        AllowDuplicateProperties = false
+    };
+
     private readonly HttpClient http;
     public AnalysisClient() : this(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }) { }
     internal AnalysisClient(HttpMessageHandler handler) => http = new(handler) { Timeout = Timeout.InfiniteTimeSpan };
@@ -104,7 +109,7 @@ public sealed class AnalysisClient : IDisposable
 
     private static Analysis Decode(Stream data, string source, CancellationToken ct)
     {
-        using var envelope = JsonDocument.Parse(data);
+        using var envelope = JsonDocument.Parse(data, new JsonDocumentOptions { AllowDuplicateProperties = false });
         string? first = null;
         foreach (var choice in envelope.RootElement.GetProperty("choices").EnumerateArray())
         {
@@ -120,7 +125,7 @@ public sealed class AnalysisClient : IDisposable
             payload = payload[(opening + 1)..closing];
         }
         ct.ThrowIfCancellationRequested();
-        var result = JsonSerializer.Deserialize<Analysis>(payload, JsonSerializerOptions.Web) ?? throw new JsonException();
+        var result = JsonSerializer.Deserialize<Analysis>(payload, PayloadFormat) ?? throw new JsonException();
         static bool Blank(string? s) => string.IsNullOrWhiteSpace(s);
         static string Normalize(string text) => Regex.Replace(text.Trim(), @"\s+", " ").Normalize();
         var original = Normalize(source);

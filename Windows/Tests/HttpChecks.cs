@@ -79,6 +79,14 @@ internal static class HttpChecks
         await Reject(Send());
         handler.Bytes = Envelope("{}");
         await Reject(Send());
+        string validJson = JsonSerializer.Serialize(analysis, JsonSerializerOptions.Web);
+        handler.Bytes = Envelope(validJson.Insert(1, "\"translation\":\"contradiction\","));
+        await Reject(Send());
+        string validEnvelope = Encoding.UTF8.GetString(Envelope(validJson));
+        handler.Bytes = Encoding.UTF8.GetBytes(validEnvelope.Insert(1, "\"choices\":[],"));
+        await Reject(Send());
+        handler.Bytes = Encoding.UTF8.GetBytes(validEnvelope.Insert(1, "\"extra\":true,"));
+        if ((await Send()).Translation != analysis.Translation) throw new Exception("Provider metadata rejected");
         byte[] payload = Envelope("```json\r\n" + JsonSerializer.Serialize(analysis, JsonSerializerOptions.Web) + "\r\n```");
         handler.Bytes = new byte[8 * 1024 * 1024];
         payload.CopyTo(handler.Bytes, 0);
