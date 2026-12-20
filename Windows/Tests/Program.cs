@@ -56,4 +56,4 @@ ReadingChecks.Run();
 FavoriteIntegrityChecks.Run();
 await FavoriteProcessChecks.RunAsync();
 BackupChecks.Run();
-SearchChecks.Run();
+await SearchChecks.RunAsync();

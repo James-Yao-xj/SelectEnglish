@@ -7,3 +7,5 @@ Export only after an explicit Save dialog. Read and validate a fresh disk snapsh
 
 ## Search
 A 30k synthetic nested library allocated ~4.8 MB per last-field match pass, before list binding. Remove per-row closures and skip empty-query copies. Preserve OrdinalIgnoreCase, every persisted text field, original order and strict UUID selection. Measure long fields separately before deciding on background handling. Display the actual saved offset, never append a misleading UTC label.
+
+A Chinese miss over 10k synthetic 4k-character sources took ~48 ms before binding. Use separate latest-operation ownership for searches. Delay only typed nonempty queries by 90 ms, then scan captured immutable rows off dispatcher. Reuse all rows for empty query, retain selected UUID if still present, disable selection/deletion during pending work, cancel on tab departure and close. Keep backup independent.
