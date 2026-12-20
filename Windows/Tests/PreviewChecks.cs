@@ -80,6 +80,18 @@ internal static class PreviewChecks
             Source = "A\r\n\u2028B\u202eC\u2066D\u2069\t🧑‍💻",
             Result = first.Result with { Translation = "\0\u001b\u0085" }
         };
+        const string placeholder = "（无可显示内容）";
+        foreach (var hidden in new[] { "\u202e\u2069", "\0\u001b\u0085", "\u200b \u200d\ufeff", "\U000E0001" })
+        {
+            var invisible = first with { Source = hidden, Result = first.Result with { Translation = hidden } };
+            if (FavoritePreview.SingleLine(hidden) != placeholder ||
+                !FavoritePreview.AccessibleName(invisible).StartsWith($"原文 {placeholder}，译文 {placeholder}，", StringComparison.Ordinal) ||
+                !FavoritePreview.DeletePrompt(invisible).Contains($"原文　{placeholder}\n译文　{placeholder}") ||
+                !invisible.Matches(hidden) || LearningText.Section(invisible.Result, LearningSection.Original, invisible.Source) != hidden)
+                throw new Exception("Invisible preview disagreed with prompt, search or original");
+        }
+        if (FavoritePreview.SingleLine("\u0600A 🧑‍💻") != "\u0600A 🧑‍💻")
+            throw new Exception("Visible text lost its format characters");
         var prompt = FavoritePreview.DeletePrompt(controls);
         if (prompt != "删除这条收藏？删除后无法撤销。\n\n原文　A B C D 🧑‍💻\n译文　（无可显示内容）\n收藏时间　2026-12-20 23:59:58 +05:45" ||
             FavoritePreview.DeletePrompt(large).Contains("hidden") ||
