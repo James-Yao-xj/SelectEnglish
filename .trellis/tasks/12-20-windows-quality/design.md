@@ -128,3 +128,6 @@ The read-only editor currently has the same automation name in every section. In
 
 ## Why a favorite matched
 The visible source and translation can both omit the matched field. Track the first matching section in the existing ordinal scan, preserving source, translation, explanation, vocabulary, expression order. Keep one compact code per match only for the latest published filter. Check the visible array, index and row instance before showing a fixed hint in SearchStatus. Never display the query or change sections, focus, identity, disk format or backup scope. Benchmark 30k rows with 8 words and 5 expressions before and after.
+
+## Search completion and dispatcher ownership
+A portable queue with distinct synchronization contexts for successive callbacks reproduced a stale bind. After TryFinish, the outer await had not resumed. Clearing synchronously bound two rows and the delayed continuation then rebound one. Apply rows with a synchronous callback at the same ownership check as match hints, as for reload. Keep empty searches synchronous, cancellation silent and UI state changes inside the callback. This models a possible schedule without claiming native reproduction.

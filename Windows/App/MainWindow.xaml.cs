@@ -395,8 +395,11 @@ public partial class MainWindow : Window
         var selected = (Entries.SelectedItem as Favorite)?.Id;
         Entries.IsEnabled = DeleteEntry.IsEnabled = false;
         SearchStatus.Text = "正在筛选…";
-        var matches = await search.FindAsync(rows, Query.Text, typing);
-        if (matches is null) return;
+        await search.FindAsync(rows, Query.Text, typing, matches => BindMatches(matches, selected, neighbors));
+    }
+
+    private void BindMatches(Favorite[] matches, Guid? selected, FavoriteSearch.Neighbors neighbors)
+    {
         rebinding = true;
         try
         {

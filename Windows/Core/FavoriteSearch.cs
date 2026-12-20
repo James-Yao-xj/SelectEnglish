@@ -14,24 +14,30 @@ public sealed class FavoriteSearch
         requests.Cancel();
     }
 
-    public async Task<Favorite[]?> FindAsync(Favorite[] rows, string input, bool typing)
+    public async Task FindAsync(Favorite[] rows, string input, bool typing, Action<Favorite[]> publish)
     {
         published = null;
         using var request = requests.Begin();
         var token = request.Token;
         var query = input.Trim();
         if (query.Length == 0 || rows.Length == 0)
-            return request.TryFinish() ? rows : null;
+        {
+            if (request.TryFinish()) publish(rows);
+            return;
+        }
 
+        Results matches;
         try
         {
             if (typing) await Task.Delay(90, token);
-            var matches = await Task.Run(() => Filter(rows, query, token), token);
-            if (!request.TryFinish()) return null;
-            published = matches;
-            return matches.Rows;
+            matches = await Task.Run(() => Filter(rows, query, token), token);
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { return null; }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
+
+        // A separate caller continuation could run after another query or reload.
+        if (!request.TryFinish()) return;
+        published = matches;
+        publish(matches.Rows);
     }
 
     internal static Results Filter(Favorite[] rows, string query, CancellationToken token)
