@@ -42,5 +42,5 @@ Run from the repository root with .NET 10 SDK.
 
 - `dotnet run --project Windows/Tests -c Release` uses disposable storage and synthetic HTTP.
 - `dotnet publish Windows/App -c Release -r win-x64 --self-contained true -o .build/windows/win-x64` must include both public documents.
-- After both commands, run `dotnet run --project Windows/Tests -c Release --no-build -- --verify-publish .build/windows/win-x64` from the root. This reads PE headers, framework metadata, declared flat runtime/native assets, Simplified Chinese desktop resources, consistency across present locales and bundled document bytes without launching the app.
+- After both commands, run `dotnet run --project Windows/Tests -c Release --no-build -- --verify-publish .build/windows/win-x64` from the root. This reads PE headers, framework metadata, declared flat runtime/native assets, Simplified Chinese desktop resources, consistency across present locales, satellite assembly names and cultures, nonempty manifest resource tables and bundled document bytes without launching the app.
 - Follow [Windows acceptance](../../../Windows/README.md) on real Windows separately. Never infer runtime behavior from cross-compilation.
