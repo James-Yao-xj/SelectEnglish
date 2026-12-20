@@ -66,14 +66,17 @@ public sealed class Favorites(string directory)
         {
             using var stream = File.Open(FilePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
             var rows = JsonSerializer.Deserialize<Favorite[]>(stream, Format) ?? throw new InvalidDataException();
-            var ids = new HashSet<Guid>();
             foreach (var row in rows)
             {
-                if (row is null || row.Id == Guid.Empty || !ids.Add(row.Id) ||
+                if (row is null || row.Id == Guid.Empty ||
                     string.IsNullOrWhiteSpace(row.Source) || string.IsNullOrWhiteSpace(row.Result.Translation) ||
                     row.Result.Vocabulary.Any(v => v is null) || row.Result.Expressions.Any(e => e is null))
                     throw new InvalidDataException();
             }
+            // Reject sparse or malformed rows before allocating a full identifier set.
+            var ids = new HashSet<Guid>(rows.Length);
+            foreach (var row in rows)
+                if (!ids.Add(row.Id)) throw new InvalidDataException();
             return rows;
         }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
