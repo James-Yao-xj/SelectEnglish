@@ -440,6 +440,8 @@ public partial class MainWindow : Window
         if (Entries.IsEnabled)
         {
             string position = index >= 0 ? $"当前第 {index + 1} 条，" : "";
+            var hint = search.MatchHint(Entries.ItemsSource as Favorite[], index, item);
+            if (hint.Length > 0) position += hint + "，";
             SearchStatus.Text = libraryFailed && rows.Length == 0 ? "无法读取收藏"
                 : $"{position}找到 {count} 条，共 {rows.Length} 条收藏。";
         }
