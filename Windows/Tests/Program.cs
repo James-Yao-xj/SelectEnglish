@@ -68,7 +68,15 @@ foreach (var (source, term, expected) in new[] {
     ("a\u0301", "a", false), ("😀a", "a", true), ("", "", false)
 })
     if (SourceForm.Contains(source, term) != expected) throw new Exception($"Boundary check failed: {source}");
-Console.WriteLine("PASS: Windows source form boundaries");
+foreach (string separator in new[] { "-", "’", "'", "‐", "‑", "." })
+{
+    string term = string.Concat(Enumerable.Repeat("a" + separator, 4999)) + "a";
+    string joined = term + separator + term;
+    if (SourceForm.Contains(joined, term) || !SourceForm.Contains(term + " " + joined, term) ||
+        !SourceForm.Contains("x" + separator + term + " " + term, term))
+        throw new Exception("Joined term accepted or later standalone term skipped");
+}
+Console.WriteLine("PASS: Windows source form boundaries and long joined terms");
 ReadingChecks.Run();
 FavoriteIntegrityChecks.Run();
 await FavoriteLinkChecks.RunAsync();

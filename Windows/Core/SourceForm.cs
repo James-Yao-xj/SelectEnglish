@@ -106,10 +106,10 @@ internal static class SourceForm
             bool insideRight = Atom(source, end) || (end < source.Length &&
                 (Connector(source[end]) || source[end] == '.') && Atom(source, end + 1));
             if (!insideRight && !InsideLeft(source, start)) return true;
-            // A preceding atom always fails InsideLeft. Stop at punctuation or
-            // whitespace because a valid phrase can overlap the rejected hit.
+            // Skip only positions that would fail the same left boundary check.
+            // A later valid phrase can still overlap the rejected occurrence.
             offset = start + 1;
-            while (offset <= source.Length - term.Length && Atom(source, offset - 1)) offset++;
+            while (offset <= source.Length - term.Length && InsideLeft(source, offset)) offset++;
         }
         return false;
     }
