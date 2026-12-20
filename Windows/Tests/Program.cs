@@ -75,6 +75,7 @@ await HistoryChecks.RunAsync();
 await FavoriteProcessChecks.RunAsync();
 BackupChecks.Run();
 await SearchChecks.RunAsync();
+SearchPublicationChecks.Run();
 await LoadChecks.RunAsync();
 PreviewChecks.Run();
 await WriteChecks.RunAsync();
