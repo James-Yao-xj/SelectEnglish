@@ -36,3 +36,6 @@ The existing result is one text block and a filter rebind may clear the selectio
 
 ## Portable publish checks
 Windows CI already runs the Release suite and self-contained publish, then checks just four filenames. Replace that check with an explicit test executable mode, using .NET metadata readers only. Validate GUI x64 PE headers, required libraries and declared native/runtime files, self-contained framework metadata and exact public document copies. Detect stale docs before refreshing the local output, exercise broken disposable copies, and keep CI read-only with no artifact upload or launch.
+
+## Preview inventory
+The current .deps.json omits all 156 localized files. In portable verification require the Chinese desktop resource baseline and consistent resource sets across shipped locales. For the local final package, use the explicit SDK PublishOutputs manifest for the chosen publish root. Exclude PDBs, reject mismatched trees and symlinks, round-trip names and member contents, and produce a SHA-256 sidecar without replacing existing outputs. No release automation. Use synthetic ZIP fixtures before the deadline.

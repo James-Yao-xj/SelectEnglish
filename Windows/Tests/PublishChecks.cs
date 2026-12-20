@@ -57,6 +57,30 @@ internal static class PublishChecks
         foreach (var (name, source) in new[] { ("Windows-README.md", "Windows/README.md"), ("LICENSE", "LICENSE") })
             if (!File.ReadAllBytes(Require(name)).SequenceEqual(File.ReadAllBytes(source)))
                 throw new InvalidDataException($"Outdated bundled document: {name}");
-        Console.WriteLine($"PASS: Windows x64 GUI, .NET desktop, {assets.Count} declared assets and public documents");
+        var locales = VerifyResources(new DirectoryInfo(directory));
+        Console.WriteLine($"PASS: Windows x64 GUI, .NET desktop, {assets.Count} declared assets, {locales} locales and public documents");
+    }
+
+    // Desktop satellite assemblies are not listed in the app's deps.json.
+    internal static int VerifyResources(DirectoryInfo root)
+    {
+        var folders = root.GetDirectories();
+        var baseline = folders.SingleOrDefault(d => d.Name == "zh-Hans");
+        if (baseline == null || baseline.LinkTarget != null)
+            throw new InvalidDataException("Missing or linked Simplified Chinese resources");
+        var expected = baseline.GetFiles("*.resources.dll").Select(f => f.Name).ToHashSet();
+        if (!expected.IsSupersetOf(["PresentationCore.resources.dll", "PresentationFramework.resources.dll",
+                                   "WindowsBase.resources.dll", "UIAutomationClient.resources.dll"]))
+            throw new InvalidDataException("Incomplete Simplified Chinese desktop resources");
+
+        foreach (var folder in folders)
+        {
+            if (folder.LinkTarget != null) throw new InvalidDataException("Linked resource directory");
+            var resources = folder.GetFiles("*.resources.dll");
+            if (!expected.SetEquals(resources.Select(f => f.Name)) ||
+                resources.Any(f => f.LinkTarget != null || f.Length == 0))
+                throw new InvalidDataException($"Incomplete resources in {folder.Name}");
+        }
+        return folders.Length;
     }
 }
