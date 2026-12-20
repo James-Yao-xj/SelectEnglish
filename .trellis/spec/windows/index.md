@@ -6,7 +6,7 @@ Windows/App is the Windows-only WPF boundary. Windows/Core and Windows/Tests tar
 
 Register Ctrl+Alt+T on the HWND. Capture only the original external foreground focused element with explicit non-password status and exactly one UI Automation range. Never copy automatically. Read at most 20,001 UTF-16 units to reject overflow. Expire publication after two seconds. A stuck provider may still occupy the single worker. Dispose registration on window close.
 
-Endpoint edits clear the session key. Edits and cancellation invalidate pending work. Only publish a matching current request. No redirects or logging service bodies. Check 8 MiB inclusive and cancel during reads. Windows currently uses normalized substring validation for extracted items. Do not claim identical Mac token boundaries.
+Endpoint edits clear the session key. Edits and cancellation invalidate pending work. Only publish a matching current request. No redirects or logging service bodies. Check 8 MiB inclusive and cancel during reads. Windows uses NFC and collapsed whitespace on comparison copies, followed by token boundary checks in SourceForm.Contains. Do not claim identical Mac token boundaries.
 
 ## Storage
 
