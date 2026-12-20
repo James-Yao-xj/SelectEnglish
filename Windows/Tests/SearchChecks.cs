@@ -56,6 +56,21 @@ internal static class SearchChecks
             throw new Exception("Detail navigation escaped the filtered view");
         Console.WriteLine("PASS: adjacent visible rows, no wrap or stale-instance navigation");
         var search = new FavoriteSearch();
+        if (search.RestoreSelection([], third.Id, true) != null ||
+            search.RestoreSelection([], null, true) != null ||
+            !ReferenceEquals(search.RestoreSelection([row, revised], null, true), revised))
+            throw new Exception("Lost place after consecutive search misses");
+        if (search.RestoreSelection(visible, null, true) != row)
+            throw new Exception("Reused a consumed search hint");
+        search.RestoreSelection([], second.Id, true);
+        if (search.RestoreSelection([fourth, row], null, true) != fourth)
+            throw new Exception("Restored a row outside the current filter");
+        search.RestoreSelection([], second.Id, true);
+        search.RestoreSelection([], null, false);
+        if (search.RestoreSelection(visible, null, true) != row ||
+            search.RestoreSelection([fourth, row, revised], second.Id, true, neighbors) != revised)
+            throw new Exception("Empty library or deletion fallback retained a stale selection");
+        Console.WriteLine("PASS: search misses, refreshed UUID, consumed hint and empty library");
         var stale = search.FindAsync(rows, "Another", true);
         var cleared = await search.FindAsync(rows, "  ", true);
         if (!ReferenceEquals(cleared, rows) || await stale != null || search.Busy)

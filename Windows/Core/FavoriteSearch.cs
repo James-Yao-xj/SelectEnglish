@@ -4,6 +4,7 @@ namespace SelectEnglish;
 public sealed class FavoriteSearch
 {
     private readonly ReadingWork requests = new();
+    private Guid? beforeMiss;
     public bool Busy => requests.Busy;
     public void Cancel() => requests.Cancel();
 
@@ -42,7 +43,15 @@ public sealed class FavoriteSearch
         return (uint)target < (uint)visible.Length ? visible[target] : null;
     }
 
-    public static Favorite? Select(Favorite[] matches, Guid? previous, Neighbors fallback = default)
+    public Favorite? RestoreSelection(Favorite[] matches, Guid? previous, bool hasRows, Neighbors fallback = default)
+    {
+        // Only published empty filters carry a hint. Never retain the old record.
+        previous ??= beforeMiss;
+        beforeMiss = hasRows && matches.Length == 0 ? previous : null;
+        return Select(matches, previous, fallback);
+    }
+
+    internal static Favorite? Select(Favorite[] matches, Guid? previous, Neighbors fallback = default)
     {
         Favorite? Find(Guid? id) => id is Guid value ? Array.Find(matches, row => row.Id == value) : null;
         return Find(previous) ?? Find(fallback.Next) ?? Find(fallback.Previous) ?? matches.FirstOrDefault();

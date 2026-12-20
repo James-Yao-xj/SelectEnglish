@@ -108,3 +108,6 @@ A rejected 10k-character hit in 20k repeated letters triggered a full comparison
 
 ## Single-word provider validation
 A padded 300,006-character synthetic vocabulary field cost ~299 µs for two normalizations versus ~141 µs when reused. Reuse the comparison copy during the source check. Observe cancellation between decoded rows, continue validating after finding the isolated word, and defer missing-word guidance until malformed fields have been rejected. No cancellation guarantee inside synchronous framework calls.
+
+## Recover position after a search miss
+An empty result unsets Entries.SelectedItem, so clearing a typo loses the selected UUID. Keep just the prior UUID through consecutive empty filtered views. Consume it on the next populated view, clear it when the whole snapshot is empty and resolve only to a current match. Leave cancellation, delete neighbors and transient deselection unchanged. Make clearing the query available to mouse users alongside the existing keyboard path.

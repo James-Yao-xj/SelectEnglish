@@ -394,7 +394,7 @@ public partial class MainWindow : Window
         try
         {
             Entries.ItemsSource = matches;
-            Entries.SelectedItem = FavoriteSearch.Select(matches, selected, neighbors);
+            Entries.SelectedItem = search.RestoreSelection(matches, selected, rows.Length > 0, neighbors);
         }
         finally { rebinding = false; }
         Entries.IsEnabled = true;
