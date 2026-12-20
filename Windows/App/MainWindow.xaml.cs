@@ -12,7 +12,7 @@ public partial class MainWindow : Window
     private readonly Favorites favorites = new(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SelectEnglish"));
     private SelectionHotkey? hotkey;
-    private CancellationTokenSource? pending;
+    private readonly ReadingWork work = new();
     private Analysis? result;
     private Favorite[] rows = [];
 
@@ -36,14 +36,20 @@ public partial class MainWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        hotkey = new(this, text =>
+        hotkey = new(this, () =>
+        {
+            var capture = work.Begin();
+            Stop.IsEnabled = true;
+            Status.Text = "正在读取选区…";
+            return capture;
+        }, text =>
         {
             Present();
             Source.Text = text;
             Translate(this, new RoutedEventArgs());
         }, message =>
         {
-            InvalidateWork();
+            Stop.IsEnabled = false;
             Present();
             Status.Text = message;
         });
@@ -59,12 +65,9 @@ public partial class MainWindow : Window
 
     private void InvalidateWork()
     {
-        hotkey?.Cancel();
-        var previous = pending;
-        pending = null;
-        previous?.Cancel();
+        if (work.Busy) Status.Text = "已取消取词或分析。";
+        work.Cancel();
         Stop.IsEnabled = false;
-        if (previous != null) Status.Text = "已取消分析。";
     }
 
     private void SourceChanged(object sender, TextChangedEventArgs e)
@@ -99,33 +102,29 @@ public partial class MainWindow : Window
         result = null;
         Save.IsEnabled = false;
         Output.Clear();
-        using var request = new CancellationTokenSource();
-        pending = request;
+        using var request = work.Begin();
         Stop.IsEnabled = true;
         Status.Text = "正在分析…";
+        Analysis answer;
         try
         {
-            var answer = await client.AnalyzeAsync(Endpoint.Text.Trim(), Model.Text.Trim(),
+            answer = await client.AnalyzeAsync(Endpoint.Text.Trim(), Model.Text.Trim(),
                 KeyBox.Password, Source.Text, request.Token);
-            if (pending != request) return;
-            result = answer;
-            Output.Text = Format(answer);
-            Save.IsEnabled = true;
-            Status.Text = "分析完成，可收藏本次结果。";
         }
         catch (Exception error)
         {
-            if (pending == request)
-                Status.Text = error is InvalidOperationException ? error.Message : "分析失败，请检查服务设置。";
+            if (!request.TryFinish()) return;
+            Stop.IsEnabled = false;
+            Status.Text = error is InvalidOperationException ? error.Message : "分析失败，请检查服务设置。";
+            return;
         }
-        finally
-        {
-            if (pending == request)
-            {
-                pending = null;
-                Stop.IsEnabled = false;
-            }
-        }
+
+        if (!request.TryFinish()) return;
+        Stop.IsEnabled = false;
+        result = answer;
+        Output.Text = Format(answer);
+        Save.IsEnabled = true;
+        Status.Text = "分析完成，可收藏本次结果。";
     }
 
     private static string Format(Analysis a)

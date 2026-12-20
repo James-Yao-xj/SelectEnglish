@@ -17,14 +17,16 @@ internal sealed class SelectionHotkey : IDisposable
     private readonly nint handle;
     private readonly Action<string> selected;
     private readonly Action<string> failed;
-    private int generation;
+    private readonly Func<ReadingWork.Operation> beginCapture;
     private int busy;
     private bool disposed;
 
     public bool Registered { get; private set; }
 
-    public SelectionHotkey(Window window, Action<string> selected, Action<string> failed)
+    public SelectionHotkey(Window window, Func<ReadingWork.Operation> beginCapture,
+                           Action<string> selected, Action<string> failed)
     {
+        this.beginCapture = beginCapture;
         this.selected = selected;
         this.failed = failed;
         handle = new WindowInteropHelper(window).Handle;
@@ -56,12 +58,13 @@ internal sealed class SelectionHotkey : IDisposable
 
     private async void Capture()
     {
-        var ticket = Interlocked.Increment(ref generation);
         var target = Target.Current();
+        using var operation = beginCapture();
+        var token = operation.Token;
         if (target.Window == 0 || target.Thread == 0 || target.Process == 0 ||
             target.Process == Environment.ProcessId)
         {
-            failed("请在其他应用中选中英文，再按 Ctrl+Alt+T。");
+            if (operation.TryFinish()) failed("请在其他应用中选中英文，再按 Ctrl+Alt+T。");
             return;
         }
 
@@ -69,12 +72,12 @@ internal sealed class SelectionHotkey : IDisposable
         // queue more calls or release the worker slot until the call returns.
         if (Interlocked.Exchange(ref busy, 1) != 0)
         {
-            failed("上次取词仍在处理中，请稍后重试或手动输入。");
+            if (operation.TryFinish()) failed("上次取词仍在处理中，请稍后重试或手动输入。");
             return;
         }
 
         var start = Stopwatch.GetTimestamp();
-        bool Current() => Volatile.Read(ref generation) == ticket &&
+        bool Current() => !token.IsCancellationRequested &&
                           Stopwatch.GetElapsedTime(start) < Timeout && target == Target.Current();
         var work = Task.Run(() =>
         {
@@ -86,7 +89,7 @@ internal sealed class SelectionHotkey : IDisposable
         string? text;
         try { text = await work.WaitAsync(Timeout); }
         catch (TimeoutException) { text = null; }
-        if (generation != ticket || disposed) return;
+        if (disposed || !operation.TryFinish()) return;
         if (!Current()) failed("取词超时或窗口已切换，请重新选中后重试。");
         else if (string.IsNullOrWhiteSpace(text)) failed("无法读取有效选区，请尝试手动输入。");
         else if (text.Length > Limit) failed("选文超过 20,000 个 UTF-16 单元，请缩短后重试。");
@@ -114,13 +117,10 @@ internal sealed class SelectionHotkey : IDisposable
         return text;
     }
 
-    public void Cancel() => Interlocked.Increment(ref generation);
-
     public void Dispose()
     {
         if (disposed) return;
         disposed = true;
-        Cancel();
         if (Registered) UnregisterHotKey(handle, Id);
         Registered = false;
         if (!source.IsDisposed) source.RemoveHook(Hook);
