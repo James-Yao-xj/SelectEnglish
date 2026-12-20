@@ -1,9 +1,13 @@
 <Window x:Class="SelectEnglish.MainWindow"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:SelectEnglish"
     Title="SelectEnglish" Width="920" Height="700" MinWidth="730" MinHeight="540"
     WindowStartupLocation="CenterScreen" FontFamily="Microsoft YaHei UI" FontSize="15"
     Background="#FCF9F3" Foreground="{StaticResource Ink}">
+    <Window.Resources>
+        <local:FavoritePreviewConverter x:Key="Preview"/>
+    </Window.Resources>
     <DockPanel Margin="28,22">
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,20">
             <TextBlock Text="SelectEnglish" FontFamily="Georgia" FontWeight="Bold" FontSize="30"/>
@@ -50,11 +54,16 @@
                                TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                     <ListBox DockPanel.Dock="Left" x:Name="Entries" Width="258" SelectionChanged="SelectFavorite"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="收藏列表">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Source, Converter={StaticResource Preview}}"/>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel Margin="6,7" Width="210">
-                                    <TextBlock Text="{Binding Source}" TextTrimming="CharacterEllipsis" MaxHeight="24" FontWeight="Bold"/>
-                                    <TextBlock Text="{Binding Result.Translation}" TextTrimming="CharacterEllipsis" MaxHeight="24"/>
+                                    <TextBlock Text="{Binding Source, Converter={StaticResource Preview}}" TextTrimming="CharacterEllipsis" MaxHeight="24" FontWeight="Bold"/>
+                                    <TextBlock Text="{Binding Result.Translation, Converter={StaticResource Preview}}" TextTrimming="CharacterEllipsis" MaxHeight="24"/>
                                     <TextBlock Text="{Binding Saved, StringFormat={}{0:yyyy-MM-dd HH:mm zzz}}" FontSize="12"/>
                                 </StackPanel>
                             </DataTemplate>
