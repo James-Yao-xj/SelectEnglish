@@ -43,8 +43,23 @@ public sealed class Favorites(string directory)
             }
             return rows;
         }
-        catch (FileNotFoundException) { return []; }
-        catch (DirectoryNotFoundException) { return []; }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            // A file in place of an ancestor can also surface as DirectoryNotFound.
+            // Only accept absence below an accessible directory, never a missing drive.
+            for (var path = FilePath; path != null; path = Path.GetDirectoryName(path))
+            {
+                FileAttributes attributes;
+                try { attributes = File.GetAttributes(path); }
+                catch (Exception missing) when (missing is FileNotFoundException or DirectoryNotFoundException)
+                {
+                    continue;
+                }
+                if (path != FilePath && attributes.HasFlag(FileAttributes.Directory)) return [];
+                break;
+            }
+            throw;
+        }
     }
 
     public Favorite[] Add(string source, Analysis result)

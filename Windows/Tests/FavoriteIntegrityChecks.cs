@@ -12,6 +12,15 @@ internal static class FavoriteIntegrityChecks
             var store = new Favorites(folder.FullName);
             var file = Path.Combine(folder.FullName, "favorites-v1.json");
             var good = new Analysis("好奇心", "说明", [new("curiosity", "n", "好奇心")], []);
+            var parent = Path.Combine(folder.FullName, "parent");
+            var nested = new Favorites(Path.Combine(parent, "child"));
+            if (nested.Read().Length != 0 || Directory.Exists(parent)) throw new Exception("First run touched disk");
+            File.WriteAllText(parent, "occupied");
+            try { nested.Read(); throw new Exception("Blocked storage reported as empty"); }
+            catch (IOException) { }
+            try { nested.Add("test", good); throw new Exception("Overwrote parent"); }
+            catch (IOException) { }
+            if (File.ReadAllText(parent) != "occupied") throw new Exception("Lost parent file");
             var saved = store.Add("curiosity", good).Single();
             var original = File.ReadAllBytes(file);
             void Reject(string source, Analysis analysis)
