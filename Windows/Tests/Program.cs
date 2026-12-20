@@ -1,6 +1,12 @@
 using SelectEnglish;
 using System.Text.Json;
 
+if (args is ["--hold-favorites-lock"])
+{
+    await FavoriteProcessChecks.HoldLockAsync();
+    return;
+}
+
 var folder = Directory.CreateTempSubdirectory();
 try
 {
@@ -48,3 +54,4 @@ foreach (var (source, term, expected) in new[] {
 Console.WriteLine("PASS: Windows source form boundaries");
 ReadingChecks.Run();
 FavoriteIntegrityChecks.Run();
+await FavoriteProcessChecks.RunAsync();
