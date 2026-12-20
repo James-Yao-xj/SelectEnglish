@@ -25,33 +25,38 @@ public static class FavoritePreview
         int length = Math.Min(text.Length, limit);
         if (length < text.Length && char.IsHighSurrogate(text[length - 1])) length--;
         var remaining = text.AsSpan(0, length);
-        var label = new StringBuilder(80);
+        const int maxLabel = 80;
+        Span<char> label = stackalloc char[maxLabel + 1]; // reserve the final unit for an ellipsis
+        int written = 0;
         bool space = false;
         while (!remaining.IsEmpty)
         {
             int size = StringInfo.GetNextTextElementLength(remaining);
-            if (size == remaining.Length && length < text.Length) return label.Append('…').ToString();
+            if (size == remaining.Length && length < text.Length) break;
             var element = remaining[..size];
-            remaining = remaining[size..];
             // Keep field boundaries in labels and prompts. Preserve emoji joiners.
             if (element.IsWhiteSpace() || char.IsControl(element[0]) ||
                 element[0] is '\u061C' or '\u200E' or '\u200F' or >= '\u202A' and <= '\u202E'
                     or >= '\u2066' and <= '\u2069')
             {
-                space = label.Length > 0;
+                space = written > 0;
+                remaining = remaining[size..];
                 continue;
             }
-            if (label.Length + (space ? 1 : 0) + size > 80) return label.Append('…').ToString();
-            if (space) label.Append(' ');
-            label.Append(element);
+            if (written + (space ? 1 : 0) + size > maxLabel) break;
+            if (space) label[written++] = ' ';
+            element.CopyTo(label[written..]);
+            written += size;
+            remaining = remaining[size..];
             space = false;
         }
+        if (!remaining.IsEmpty) label[written++] = '…';
         // Classify the bounded label as a whole. Format characters may be
         // essential parts of visible text, including joined emoji.
-        var result = label.ToString();
+        var result = label[..written];
         foreach (var rune in result.EnumerateRunes())
             if (!Rune.IsWhiteSpace(rune) && Rune.GetUnicodeCategory(rune) != UnicodeCategory.Format)
-                return result;
+                return result.ToString();
         return "（无可显示内容）";
     }
 }

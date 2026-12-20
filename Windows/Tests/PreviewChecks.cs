@@ -32,7 +32,8 @@ internal static class PreviewChecks
         foreach (var (input, expected) in new[] {
             ("\r\n  A\u00a0\t B\u2028\u2029C\r", "A B C"),
             ("  cafe\u0301  🧑‍💻", "cafe\u0301 🧑‍💻"), ("甲\0乙", "甲 乙"),
-            (prefix + "b", prefix + "b"), (prefix + "🐈", prefix + "…"),
+            (prefix + "b ", prefix + "b"), (prefix + "bc", prefix + "b…"),
+            (prefix + " b", prefix + "…"), (prefix + "b", prefix + "b"), (prefix + "🐈", prefix + "…"),
             (prefix + "e\u0301", prefix + "…"), (prefix + "👨‍👩‍👦", prefix + "…"),
             (new string(' ', 1023) + "🐈", "…"), (new string(' ', 1022) + "🐈", "🐈"),
             ("ok " + "x" + new string('\u0301', 100000), "ok…"),
