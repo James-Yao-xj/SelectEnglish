@@ -30,12 +30,16 @@ public sealed class FavoriteSearch
     public readonly record struct Neighbors(Guid? Next, Guid? Previous);
 
     // The index is a hint in the old filtered view only. Never apply it to fresh data.
-    public static Neighbors Around(Favorite[] visible, int index, Favorite selected)
+    public static Neighbors Around(Favorite[] visible, int index, Favorite selected) =>
+        new(Adjacent(visible, index, selected, forward: true)?.Id,
+            Adjacent(visible, index, selected, forward: false)?.Id);
+
+    public static Favorite? Adjacent(Favorite[] visible, int index, Favorite selected, bool forward)
     {
         if ((uint)index >= (uint)visible.Length || !ReferenceEquals(visible[index], selected))
-            return default;
-        return new(index + 1 < visible.Length ? visible[index + 1].Id : null,
-                   index > 0 ? visible[index - 1].Id : null);
+            return null;
+        int target = index + (forward ? 1 : -1);
+        return (uint)target < (uint)visible.Length ? visible[target] : null;
     }
 
     public static Favorite? Select(Favorite[] matches, Guid? previous, Neighbors fallback = default)

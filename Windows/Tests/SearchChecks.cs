@@ -45,6 +45,16 @@ internal static class SearchChecks
             FavoriteSearch.Around(visible, 2, revised) != default)
             throw new Exception("Neighbor selection used stale positions or objects");
         Console.WriteLine("PASS: filtered neighbors, stale indices, refreshed identity and empty results");
+        var filtered = FavoriteSearch.Filter(visible, "🐈", default);
+        if (!ReferenceEquals(FavoriteSearch.Adjacent(filtered, 0, row, true), third) ||
+            !ReferenceEquals(FavoriteSearch.Adjacent(filtered, 1, third, false), row) ||
+            FavoriteSearch.Adjacent(filtered, 0, row, false) != null ||
+            FavoriteSearch.Adjacent(filtered, 2, fourth, true) != null ||
+            FavoriteSearch.Adjacent(filtered, 1, third with { }, true) != null ||
+            FavoriteSearch.Adjacent([], -1, row, false) != null ||
+            FavoriteSearch.Adjacent([row], 0, row, true) != null)
+            throw new Exception("Detail navigation escaped the filtered view");
+        Console.WriteLine("PASS: adjacent visible rows, no wrap or stale-instance navigation");
         var search = new FavoriteSearch();
         var stale = search.FindAsync(rows, "Another", true);
         var cleared = await search.FindAsync(rows, "  ", true);

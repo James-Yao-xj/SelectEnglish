@@ -80,3 +80,6 @@ The delete dialog currently identifies no record. Display a fixed question and u
 
 ## Position after deletion
 Successful delete loses the selected UUID and currently reselects the first match. Remember only the next and previous visible IDs from the confirmed row's displayed array, scoped to this write and query. Select from the freshly filtered snapshot by ID, next then previous then first. No fallback hint for failed writes, changed query, saves or reloads. A superseding search owns publication. Never invoke an action or move keyboard focus from this hint.
+
+## Continuous detail reading
+Today a reader must leave the detail, move in the list and reenter. Provide previous/next buttons alongside the existing search count, and local Shift+F8/F8 only inside the detail editor. Navigate within the current filtered order, verify selected object identity, stop at both ends and suspend while the list is disabled. Keep selection changes on the ordinary detail path. No focus call on asynchronous refresh, no global binding or change to scrolling keys.
