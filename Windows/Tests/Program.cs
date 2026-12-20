@@ -82,7 +82,7 @@ await WriteChecks.RunAsync();
 SetupChecks.Run();
 LearningTextChecks.Run();
 ResourceChecks.Run();
-SharingChecks.Run();
+await SharingChecks.RunAsync();
 await SelectionWorkerChecks.RunAsync();
 SelectionResultChecks.Run();
 HotkeyChecks.Run();
