@@ -16,6 +16,8 @@ Validate new sources and all analysis fields before saving. Reject blanks, NUL a
 
 A blocked path is not a first-run empty library. Keep stale results labeled after failed reloads and disable deletion and backup until a fresh read succeeds. Backups require a new user-selected JSON path, a fresh validated nonempty disk snapshot of all records, and a non-overwriting final move. Never export only filtered rows, service settings or the session key. Report completion separately from translation status.
 
+Search the saved text fields independently using OrdinalIgnoreCase with trimmed query only. Keep the input array immutable while filtering. Search owns separate operations from reading. Only current results may publish, retain the selected UUID when present and disable deletion while filtering. Tab departure or close cancels pending searches. Backup remains whole-library.
+
 ## Quality Check
 
 Run from the repository root with .NET 10 SDK.
