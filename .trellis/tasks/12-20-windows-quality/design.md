@@ -51,3 +51,6 @@ Keep same-process, explicit non-password and focused-element guards. Classify on
 
 ## Endpoint authority
 Local .NET accepts empty user information and silently removes an empty port before sending. Check the original HTTPS authority before using the parsed target. Reject these two mistakes before transport, retain IPv6, explicit ports, international names, path @ and ordinary Uri path normalization. No DNS or real requests.
+
+## Shortcut recovery
+Startup currently tries once, forcing a restart and loss of session settings after a shortcut conflict. Allow explicit registration retry on the same dispatcher, HWND and hook only while unavailable. Own at most one successful registration until close. Keep messages in the header separate from analysis and storage. No polling, read, request or focus transfer to another tab during retry.
