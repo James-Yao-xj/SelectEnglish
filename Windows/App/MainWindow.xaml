@@ -63,7 +63,8 @@
                              FontFamily="Georgia" FontSize="21" TextWrapping="Wrap" AcceptsReturn="True"
                              AutomationProperties.Name="英文原文" TextChanged="SourceChanged"/>
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,14">
-                        <Button Content="翻译   Ctrl + Enter" Click="Translate"/>
+                        <Button x:Name="SubmitTranslation" Content="翻译   Ctrl + Enter" Click="Translate"
+                                ToolTipService.ShowOnDisabled="True" ToolTip="分析期间如需重试，请先取消当前任务。"/>
                         <Button x:Name="Save" Content="收藏" Click="SaveFavorite" IsEnabled="False"/>
                         <Button Content="离线试读" Click="Example" ToolTipService.ShowOnDisabled="True"
                                 ToolTip="原文为空且没有取词或分析任务时，可查看预设例句和讲解。">

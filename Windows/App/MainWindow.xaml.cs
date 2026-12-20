@@ -102,7 +102,7 @@ public partial class MainWindow : Window
         hotkey = new(this, () =>
         {
             var capture = work.Begin();
-            Stop.IsEnabled = true;
+            UpdateReadingControls();
             Status.Text = "正在读取选区…";
             return capture;
         }, text =>
@@ -114,7 +114,7 @@ public partial class MainWindow : Window
             Translate(this, new RoutedEventArgs());
         }, (message, present) =>
         {
-            Stop.IsEnabled = false;
+            UpdateReadingControls();
             if (present) Present();
             Status.Text = message;
         });
@@ -141,11 +141,17 @@ public partial class MainWindow : Window
         Activate();
     }
 
+    private void UpdateReadingControls()
+    {
+        Stop.IsEnabled = work.Busy;
+        SubmitTranslation.IsEnabled = !work.Translating;
+    }
+
     private void InvalidateWork()
     {
         if (work.Busy) Status.Text = "已取消取词或分析。";
         work.Cancel();
-        Stop.IsEnabled = false;
+        UpdateReadingControls();
     }
 
     private void SourceChanged(object sender, TextChangedEventArgs e)
@@ -211,17 +217,19 @@ public partial class MainWindow : Window
 
     private async void Translate(object sender, RoutedEventArgs e)
     {
-        InvalidateWork();
+        using var request = work.TryBeginTranslation();
+        if (request == null) return;
         var source = captured ?? new ReadingSource(Source.Text);
         bool retry = source.CanRetainAnswer(displayedSource, Source.Text);
         if (!retry) ClearAnswer();
         if (!source.MatchesDisplay(Source.Text))
         {
+            if (!request.TryFinish()) return;
+            UpdateReadingControls();
             Status.Text = "无法完整显示原文，已停止发送。请重新选取或手动输入。";
             return;
         }
-        using var request = work.Begin();
-        Stop.IsEnabled = true;
+        UpdateReadingControls();
         Status.Text = retry ? "正在重新分析，当前显示上次结果。" : "正在分析…";
         Analysis answer;
         try
@@ -232,14 +240,14 @@ public partial class MainWindow : Window
         catch (Exception error)
         {
             if (!request.TryFinish()) return;
-            Stop.IsEnabled = false;
+            UpdateReadingControls();
             var message = error is InvalidOperationException ? error.Message : "分析失败，请检查服务设置。";
             Status.Text = retry ? message + " 已保留上次结果。" : message;
             return;
         }
 
         if (!request.TryFinish()) return;
-        Stop.IsEnabled = false;
+        UpdateReadingControls();
         displayedSource = source;
         writer.Current = new(source, answer);
         readingPane.Show(answer);
