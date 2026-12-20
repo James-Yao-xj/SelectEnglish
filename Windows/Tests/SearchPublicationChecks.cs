@@ -30,7 +30,7 @@ internal static class SearchPublicationChecks
             List<int> bindings = [];
             async Task Refresh(string query) => await search.FindAsync(rows, query, true, matches =>
             {
-                if (search.Busy || (matches.Length == 1 && search.MatchHint(matches, 0, row) != "匹配原文"))
+                if (search.Busy || (matches.Length == 1 && search.MatchHint(matches, 0, row) != (LearningSection.Original, "匹配原文")))
                     throw new Exception("Search rows and hints were not published together");
                 bindings.Add(matches.Length);
             });

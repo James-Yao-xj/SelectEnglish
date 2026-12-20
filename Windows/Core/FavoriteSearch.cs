@@ -61,19 +61,19 @@ public sealed class FavoriteSearch
         return new Results(Hits().ToArray(), sections);
     }
 
-    public string MatchHint(Favorite[]? visible, int index, Favorite? selected)
+    public (LearningSection Section, string Label)? MatchHint(Favorite[]? visible, int index, Favorite? selected)
     {
         if (published is not { } result || !ReferenceEquals(result.Rows, visible) ||
             (uint)index >= (uint)result.Rows.Length || !ReferenceEquals(result.Rows[index], selected))
-            return "";
+            return null;
         return result.Sections[index] switch
         {
-            FavoriteMatch.Source => "匹配原文",
-            FavoriteMatch.Translation => "匹配译文",
-            FavoriteMatch.Explanation => "匹配整句解释",
-            FavoriteMatch.Vocabulary => "匹配生词",
-            FavoriteMatch.Expressions => "匹配固定表达",
-            _ => ""
+            FavoriteMatch.Source => (LearningSection.Original, "匹配原文"),
+            FavoriteMatch.Translation => (LearningSection.Translation, "匹配译文"),
+            FavoriteMatch.Explanation => (LearningSection.Explanation, "匹配整句解释"),
+            FavoriteMatch.Vocabulary => (LearningSection.Vocabulary, "匹配生词"),
+            FavoriteMatch.Expressions => (LearningSection.Expressions, "匹配固定表达"),
+            _ => null
         };
     }
 
