@@ -1,0 +1,21 @@
+# Windows client
+
+Windows/App is the Windows-only WPF boundary. Windows/Core and Windows/Tests target portable .NET 10. Keep Probe independent and avoid writing to Mac data paths.
+
+## Selection and transport
+
+Register Ctrl+Alt+T on the HWND. Capture only the original external foreground focused element with explicit non-password status and exactly one UI Automation range. Never copy automatically. Read at most 20,001 UTF-16 units to reject overflow. Expire publication after two seconds. A stuck provider may still occupy the single worker. Dispose registration on window close.
+
+Endpoint edits clear the session key. Edits and cancellation invalidate pending work. Only publish a matching current request. No redirects or logging service bodies. Check 8 MiB inclusive and cancel during reads. Windows currently uses normalized substring validation for extracted items. Do not claim identical Mac token boundaries.
+
+## Storage
+
+Use a fully qualified LocalApplicationData path. Acquire the stable exclusive lock, reread and validate, write a flushed sibling, replace and only then publish. Reject duplicate fields, IDs, unknown fields and stale deletes. Search persisted content only.
+
+## Quality Check
+
+Run from the repository root with .NET 10 SDK.
+
+- `dotnet run --project Windows/Tests -c Release` uses disposable storage and synthetic HTTP.
+- `dotnet publish Windows/App -c Release -r win-x64 --self-contained true -o .build/windows/win-x64` must include both public documents.
+- Follow [Windows acceptance](../../../Windows/README.md) on real Windows separately. Never infer runtime behavior from cross-compilation.
