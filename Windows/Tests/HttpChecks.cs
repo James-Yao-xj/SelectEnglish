@@ -12,6 +12,7 @@ internal static class HttpChecks
 
     private sealed class FakeHandler : HttpMessageHandler
     {
+        public string ExpectedSource = Source;
         public int Calls;
         public HttpStatusCode Status = HttpStatusCode.OK;
         public byte[] Bytes = [];
@@ -28,7 +29,7 @@ internal static class HttpChecks
             using var parsed = JsonDocument.Parse(body);
             var message = parsed.RootElement.GetProperty("messages")[1].GetProperty("content").GetString();
             using var content = JsonDocument.Parse(message!);
-            if (content.RootElement.GetProperty("source_text").GetString() != Source || body.Contains(Key) ||
+            if (content.RootElement.GetProperty("source_text").GetString() != ExpectedSource || body.Contains(Key) ||
                 parsed.RootElement.GetProperty("stream").GetBoolean() || parsed.RootElement.TryGetProperty("thinking", out _))
                 throw new Exception("Source or provider options changed");
             Started.TrySetResult();
@@ -81,6 +82,26 @@ internal static class HttpChecks
         await Reject(Send());
         handler.Bytes = Envelope(JsonSerializer.Serialize(analysis with { Vocabulary = [new("off", "adv", "离开")] }));
         await Reject(Send());
+        byte[] noWords = Envelope(JsonSerializer.Serialize(analysis with { Vocabulary = [] }));
+        foreach (var (input, term) in new[] {
+            ("“Coffee!”", "coffee"), ("C++.", "C++"), ("C#", "C#"), (".NET", ".NET"),
+            ("3D", "3d"), ("(well-known)", "well-known"), ("we’re", "we’re"),
+            ("cafe\u0301", "café"), ("𐐀", "𐐀"), ("  'read'  ", "read")
+        })
+        {
+            handler.ExpectedSource = input;
+            handler.Bytes = noWords;
+            await Reject(Send(source: input));
+            handler.Bytes = Envelope(JsonSerializer.Serialize(analysis with { Vocabulary = [new(term, "n", "释义")] }));
+            if ((await Send(source: input)).Vocabulary.Single().Word != term) throw new Exception("Word rewritten");
+        }
+        handler.Bytes = noWords;
+        foreach (string fragment in new[] { "123", "go away", "a/b", "a,b", "a--b", "..." })
+        {
+            handler.ExpectedSource = fragment;
+            await Send(source: fragment);
+        }
+        handler.ExpectedSource = Source;
         string validJson = JsonSerializer.Serialize(analysis, JsonSerializerOptions.Web);
         handler.Bytes = Envelope(validJson.Insert(1, "\"translation\":\"contradiction\","));
         await Reject(Send());

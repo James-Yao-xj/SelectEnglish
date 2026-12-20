@@ -135,8 +135,9 @@ public sealed class AnalysisClient : IDisposable
             result.Vocabulary.Any(v => v is null || Missing(v.Word) || Blank(v.PartOfSpeech) || Blank(v.Meaning)) ||
             result.Expressions.Any(e => e is null || Missing(e.Phrase) || Blank(e.Meaning) || Blank(e.Usage) || Blank(e.Example)))
             throw new JsonException();
-        if (Regex.IsMatch(original, @"^\p{L}[\p{L}\p{M}\p{Nd}’'‐‑-]*\+{0,2}$") &&
-            !result.Vocabulary.Any(v => Normalize(v.Word).Equals(original, StringComparison.OrdinalIgnoreCase)))
+        var selected = SourceForm.Unwrap(original);
+        if (SourceForm.IsSingleWord(selected) && !result.Vocabulary.Any(v =>
+            SourceForm.Unwrap(Normalize(v.Word)).Equals(selected, StringComparison.OrdinalIgnoreCase)))
             throw new ServiceError("未返回所选单词的词性和释义，请重试。");
         return result;
     }

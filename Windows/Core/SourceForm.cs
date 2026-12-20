@@ -1,3 +1,4 @@
+using System.Text;
 using System.Globalization;
 
 namespace SelectEnglish;
@@ -16,6 +17,45 @@ internal static class SourceForm
     }
 
     private static bool Connector(char c) => c is '-' or '\'' or '’' or '‐' or '‑';
+
+    // Ignore surrounding punctuation for the isolated-word rule only. Contains still
+    // checks the original comparison form, including technical prefixes and suffixes.
+    public static string Unwrap(string text)
+    {
+        int first = -1, last = 0, offset = 0;
+        foreach (var rune in text.EnumerateRunes())
+        {
+            int start = offset;
+            offset += rune.Utf16SequenceLength;
+            if (Rune.IsWhiteSpace(rune) || Rune.IsPunctuation(rune)) continue;
+            if (first < 0) first = start;
+            last = offset;
+        }
+        return first < 0 ? "" : text[first..last];
+    }
+
+    public static bool IsSingleWord(string unwrapped)
+    {
+        if (unwrapped.EndsWith("++", StringComparison.Ordinal)) unwrapped = unwrapped[..^2];
+        else if (unwrapped.EndsWith('+')) unwrapped = unwrapped[..^1];
+
+        bool letter = false, component = false;
+        foreach (var rune in unwrapped.EnumerateRunes())
+        {
+            if (Rune.IsLetter(rune)) letter = true;
+            else if (rune.IsBmp && Connector((char)rune.Value))
+            {
+                if (!component) return false;
+                component = false;
+                continue;
+            }
+            else if (!Rune.IsDigit(rune) && Rune.GetUnicodeCategory(rune) is not
+                     (UnicodeCategory.NonSpacingMark or UnicodeCategory.SpacingCombiningMark
+                      or UnicodeCategory.EnclosingMark)) return false;
+            component = true;
+        }
+        return letter && component;
+    }
 
     private static bool InsideLeft(string source, int start)
     {
