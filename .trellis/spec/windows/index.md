@@ -20,6 +20,8 @@ Search the saved text fields independently using OrdinalIgnoreCase with trimmed 
 
 Serialize tab and manual reloads off the dispatcher. Superseded reads must not publish errors or results. Disable delete and new backups during refresh. On completion apply the latest query, retaining old records only with a visible failure notice. Invalidate pending reads before writes, tab departure and close. Recheck selection after modal confirmation and validate again against disk.
 
+Keep list summaries display-only and bound input before scanning text elements. Bind full data for search and detail. Restrict library keyboard navigation to that tab, prioritize Esc cancellation of active reading work, and never transfer keyboard focus from a background completion.
+
 ## Quality Check
 
 Run from the repository root with .NET 10 SDK.
