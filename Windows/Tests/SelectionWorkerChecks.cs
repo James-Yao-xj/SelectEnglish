@@ -12,12 +12,12 @@ internal static class SelectionWorkerChecks
             using var release = new ManualResetEventSlim();
             using var stop = new CancellationTokenSource();
             int calls = 0;
-            string Read()
+            SelectionResult Read()
             {
                 Interlocked.Increment(ref calls);
                 entered.SetResult();
                 release.Wait(watchdog);
-                return "late";
+                return SelectionResult.ReadRange(1, () => "late", () => true);
             }
             var pending = worker.TryRead(Read, cancel ? TimeSpan.FromMinutes(1) : TimeSpan.Zero, stop.Token)!;
             await entered.Task.WaitAsync(watchdog);
@@ -34,11 +34,12 @@ internal static class SelectionWorkerChecks
             finally { release.Set(); }
 
             using var recovery = new CancellationTokenSource(watchdog);
-            Task<string?>? next;
-            while ((next = worker.TryRead(() => "fresh", watchdog, default)) == null)
+            Task<SelectionResult>? next;
+            var fresh = SelectionResult.ReadRange(1, () => "fresh", () => true);
+            while ((next = worker.TryRead(() => fresh, watchdog, default)) == null)
                 await Task.Delay(1, recovery.Token);
-            if (await next != "fresh" || calls != 1) throw new Exception("Worker did not recover");
-            if (await worker.TryRead(() => throw new Exception("private"), watchdog, default)! != null)
+            if (await next != fresh || calls != 1) throw new Exception("Worker did not recover");
+            if (await worker.TryRead(() => throw new Exception("private"), watchdog, default)! != SelectionResult.Unavailable)
                 throw new Exception("Provider error leaked");
         }
         Console.WriteLine("PASS: canceled and expired selection waits retain one worker until recovery");

@@ -11,7 +11,6 @@ internal sealed class SelectionHotkey : IDisposable
 {
     private const int Id = 0x5345, HotkeyMessage = 0x0312;
     private const uint AltControl = 3, NoRepeat = 0x4000, KeyT = 0x54;
-    private const int Limit = 20_000;
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(2);
     private readonly HwndSource source;
     private readonly nint handle;
@@ -81,36 +80,38 @@ internal sealed class SelectionHotkey : IDisposable
             return;
         }
 
-        string? text;
-        try { text = await pending; }
+        SelectionResult result;
+        try { result = await pending; }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
-        catch (TimeoutException) { text = null; }
+        catch (TimeoutException) { result = SelectionResult.Unavailable; }
         if (disposed || !operation.TryFinish()) return;
         if (!Current()) Fail("取词超时或窗口已切换，请重新选中后重试。");
-        else if (string.IsNullOrWhiteSpace(text)) Fail("无法读取有效选区，请尝试手动输入。");
-        else if (text.Length > Limit) Fail("选文超过 20,000 个 UTF-16 单元，请缩短后重试。");
-        else selected(text);
+        else if (result.Text is { } text) selected(text);
+        else Fail(result.Guidance!);
     }
 
-    private static string? ReadSelection(Target target, Func<bool> current)
+    private static SelectionResult ReadSelection(Target target, Func<bool> current)
     {
-        if (!current()) return null;
+        if (!current()) return SelectionResult.Unavailable;
         var element = AutomationElement.FocusedElement;
-        if (element == null) return null;
+        if (element == null) return SelectionResult.Unavailable;
 
         // Suppress UIA fallback defaults: unknown password status must fail closed.
         bool Safe() => current() && element.Current.ProcessId == target.Process &&
                        element.GetCurrentPropertyValue(AutomationElement.IsPasswordProperty, true) is false &&
                        element.Current.HasKeyboardFocus && current();
 
-        if (!Safe() || !element.TryGetCurrentPattern(TextPattern.Pattern, out var pattern) ||
-            pattern is not TextPattern textPattern || !current()) return null;
+        if (!Safe()) return SelectionResult.Unavailable;
+        if (!element.TryGetCurrentPattern(TextPattern.Pattern, out var pattern) ||
+            pattern is not TextPattern textPattern)
+            return Safe() ? SelectionResult.Unsupported : SelectionResult.Unavailable;
+        if (!current()) return SelectionResult.Unavailable;
         var ranges = textPattern.GetSelection();
-        if (ranges is not { Length: 1 } || !Safe()) return null;
-        var text = ranges[0].GetText(Limit + 1);
-        if (!Safe() || AutomationElement.FocusedElement is not { } focused ||
-            !Automation.Compare(element, focused) || !current()) return null;
-        return text;
+        if (ranges == null || !Safe()) return SelectionResult.Unavailable;
+        return SelectionResult.ReadRange(ranges.Length,
+            () => ranges[0].GetText(SelectionResult.Limit + 1),
+            () => Safe() && AutomationElement.FocusedElement is { } focused &&
+                  Automation.Compare(element, focused) && current());
     }
 
     public void Dispose()
