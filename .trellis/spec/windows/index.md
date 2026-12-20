@@ -4,7 +4,7 @@ Windows/App is the Windows-only WPF boundary. Windows/Core and Windows/Tests tar
 
 ## Selection and transport
 
-Register Ctrl+Alt+T on the HWND. Capture only the original external foreground focused element with explicit non-password status and exactly one UI Automation range. Never copy automatically. Read at most 20,001 UTF-16 units to reject overflow. Expire publication after two seconds. SelectionWorker cancels the wait when superseded. A stuck provider still owns the single worker until it actually exits, even after timeout or cancellation. Never queue another native read while occupied. Dispose registration on window close.
+Register Ctrl+Alt+T on the HWND. Capture only the original external foreground focused element with explicit non-password status and exactly one UI Automation range. Never copy automatically. Read at most 20,001 UTF-16 units to reject overflow. Expire publication after two seconds. SelectionWorker cancels the wait when superseded. A stuck provider still owns the single worker until it actually exits, even after timeout or cancellation. Never queue another native read while occupied. On failure allow explicit registration retry on the same HWND and hook without capturing, translating or clearing settings. Stop retrying on success. Dispose registration on window close.
 
 SelectionResult carries either exact accepted text or fixed guidance. Never read a range for zero or multiple selections. Check safety again after reading and before classifying content. Keep unsafe controls and provider exceptions indistinguishable, with no password details, exception text or rejected content. A null worker task means busy.
 
