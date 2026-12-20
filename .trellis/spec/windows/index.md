@@ -14,7 +14,7 @@ Use ServiceSetup.Check for both explicit local configuration checks and transpor
 
 While a translation is pending, reject duplicate manual submissions before changing controls or reading settings. Keep manual takeover of a pending capture and immediate supersession by a fresh global capture. Edits, cancellation and completion release the translation slot. Preserve manual retry results only for identical raw input still represented by the editor. Never reconstruct a saved candidate from the display. Clear on edits or a fresh capture. The labeled offline sample requires an empty idle editor and never calls a provider or creates a candidate.
 
-Count all delivered response bytes before removing a single leading UTF-8 BOM. Parse only occupied memory and dispose the borrowing document before releasing or changing the buffer. Malformed provider content must yield fixed guidance without nested parser errors or raw payload text.
+Count all delivered response bytes before removing a single leading UTF-8 BOM. Parse only occupied memory and dispose the borrowing document before releasing or changing the buffer. Limit vocabulary to eight and expressions to five during provider decoding, before constructing excess items. Do not apply those limits to saved records. Malformed provider content must yield fixed guidance without nested parser errors or raw payload text.
 
 ## Storage
 
