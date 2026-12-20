@@ -28,7 +28,7 @@ Search the saved text fields independently using OrdinalIgnoreCase with trimmed 
 
 Serialize tab and manual reloads off the dispatcher. Superseded reads must not publish errors or results. Disable delete and new backups during refresh. On completion apply the latest query, retaining old records only with a visible failure notice. Invalidate pending reads before writes, tab departure and close. Recheck selection after modal confirmation and validate again against disk.
 
-Keep list summaries display-only and bound input before scanning text elements. Bind full data for search and detail. Restrict library keyboard navigation to that tab, prioritize Esc cancellation of active reading work, and never transfer keyboard focus from a background completion.
+Keep list summaries display-only and bound input before scanning text elements. Use both bounded previews and the visible saved time with offset in the list item automation name. Never use a label for identity. Bind full data for search and detail. Restrict library keyboard navigation to that tab, prioritize Esc cancellation of active reading work, and never transfer keyboard focus from a background completion.
 
 Admit only one favorite mutation at a time. Run the complete locked transaction off dispatcher. Keep the submitted translation by object identity, clear it only on successful save of that very candidate and retain retries after failure. Prevent ordinary close during writes/backups, keep storage feedback independent from HTTP, and never cancel a committed mutation.
 
