@@ -466,6 +466,19 @@ internal static class HttpChecks
         await Reject(Send());
         handler.Bytes = Encoding.UTF8.GetBytes(validEnvelope.Insert(1, "\"extra\":true,"));
         if ((await Send()).Translation != analysis.Translation) throw new Exception("Provider metadata rejected");
+        foreach (var newline in new[] { "\n", "\r\n" })
+        {
+            string fenced = "```json" + newline + validJson + newline + "```";
+            handler.Bytes = Envelope("\u3000\t" + fenced + "\u00a0 ");
+            if ((await Send()).Translation != analysis.Translation)
+                throw new Exception("Lost padded fenced payload");
+            await ExpectFormatError(Envelope(fenced + " trailing"));
+            await ExpectFormatError(Envelope(fenced[..^1]));
+            await ExpectFormatError(Envelope(fenced[..^3] + " ```"));
+        }
+        await ExpectFormatError(Envelope("```json\r" + validJson + "\r```"));
+        await ExpectFormatError(Envelope("```\n```"));
+        Console.WriteLine("PASS: padded LF and CRLF fences, exact closing line and invalid delimiters");
         byte[] payload = Envelope("```json\r\n" + JsonSerializer.Serialize(analysis, JsonSerializerOptions.Web) + "\r\n```");
         // The first character of this metadata value straddles two 8 KiB reads.
         const string prefix = "{\"extra\":\"";

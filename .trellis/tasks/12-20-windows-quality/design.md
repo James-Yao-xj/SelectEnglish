@@ -154,3 +154,6 @@ FindAsync.Trim runs before any await, even for a request immediately superseded.
 
 ## Request text encoding
 A terminal fake measured 141,073 HTTP body bytes for 20k common Han characters. The model also sees a long sequence of escape codes in the inner JSON. A disposable trial allowing only Basic Latin and CJK Unified Ideographs via the standard JavaScriptEncoder produced 61,073 bytes while preserving decoded text. Limit the change to request serialization on both layers. Leave HTML-sensitive characters, bidi controls and other non-ASCII ranges escaped. Check exact round trips including nested structural text, model options and the input limit. No changes to response parsing, source validation or disk formats. The spelling of the JSON seen by a model can change, and model output and costs are unmeasured.
+
+## Fenced payload allocations
+A 1.5M-character synthetic translation with outer whitespace and CRLF fences allocated 16.20 MB through the terminal fake, versus 10.20 MB bare. Trim and slice the first string as ReadOnlySpan<char>, compare the entire closing line ordinally, then deserialize from that span. Keep existing line rules, empty-choice rejection, validation of later choices, size and cancellation guards.

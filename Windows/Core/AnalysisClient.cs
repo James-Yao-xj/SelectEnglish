@@ -174,11 +174,12 @@ public sealed class AnalysisClient : IDisposable
             var content = choice.GetProperty("message").GetProperty("content").GetString() ?? throw new JsonException();
             first ??= content;
         }
-        var payload = first?.Trim() ?? throw new JsonException();
+        var payload = (first ?? throw new JsonException()).AsSpan().Trim();
         if (payload.StartsWith("```", StringComparison.Ordinal))
         {
             int opening = payload.IndexOf('\n'), closing = payload.LastIndexOf('\n');
-            if (opening < 0 || closing <= opening || payload[(closing + 1)..] != "```") throw new JsonException();
+            if (opening < 0 || closing <= opening || !payload[(closing + 1)..].SequenceEqual("```"))
+                throw new JsonException();
             payload = payload[(opening + 1)..closing];
         }
         ct.ThrowIfCancellationRequested();
