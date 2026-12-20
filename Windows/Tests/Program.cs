@@ -71,6 +71,7 @@ foreach (var (source, term, expected) in new[] {
 Console.WriteLine("PASS: Windows source form boundaries");
 ReadingChecks.Run();
 FavoriteIntegrityChecks.Run();
+await FavoriteLinkChecks.RunAsync();
 await HistoryChecks.RunAsync();
 await FavoriteProcessChecks.RunAsync();
 await BackupChecks.RunAsync();

@@ -107,10 +107,18 @@ public sealed class Favorites(string directory)
         return rows;
     }
 
+    // Opening follows a file link but replacing by name can discard the link.
+    // Inspect the leaf only. This cannot make the subsequent open or move atomic with the check.
+    private static void RejectLinkedFile(string path)
+    {
+        if (new FileInfo(path).LinkTarget != null) throw new InvalidDataException();
+    }
+
     private FileStream? OpenSnapshot(bool asynchronous)
     {
         try
         {
+            RejectLinkedFile(FilePath);
             return new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete,
                                   bufferSize: 4096, useAsync: asynchronous);
         }
@@ -155,7 +163,9 @@ public sealed class Favorites(string directory)
     {
         var file = FilePath;
         Directory.CreateDirectory(directory);
-        using var guard = File.Open(file + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        var lockPath = file + ".lock";
+        RejectLinkedFile(lockPath);
+        using var guard = File.Open(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         var next = change(Read());
         SaveSnapshot(file, next, Guid.NewGuid(), overwrite: true);
         return next;
@@ -194,6 +204,7 @@ public sealed class Favorites(string directory)
                 JsonSerializer.Serialize(output, next, Format);
                 output.Flush(true);
             }
+            if (overwrite) RejectLinkedFile(file);
             File.Move(temp, file, overwrite);
         }
         catch
