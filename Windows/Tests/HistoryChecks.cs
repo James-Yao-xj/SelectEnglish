@@ -13,11 +13,28 @@ internal static class HistoryChecks
             var store = new Favorites(folder.FullName);
             var file = Path.Combine(folder.FullName, "favorites-v1.json");
             var backup = Path.Combine(folder.FullName, "backup.json");
+            if ((await store.ReadAsync(default)).Length != 0 || File.Exists(file))
+                throw new Exception("Initial async read created a file");
+            var blocked = new Favorites(Path.Combine(folder.FullName, "blocked"));
+            File.WriteAllText(Path.Combine(folder.FullName, "blocked"), "occupied");
+            try { await blocked.ReadAsync(default); throw new Exception("Blocked path reported empty"); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             var answer = new Analysis("译文", "说明", [new("one", "n", "一")],
                 [new("go on", "继续", "usage", "example-marker")]);
             store.Add("one", answer);
             var selected = store.Add("two", answer)[0];
             var original = File.ReadAllBytes(file);
+            using var canceled = new CancellationTokenSource();
+            canceled.Cancel();
+            try { await store.ReadAsync(canceled.Token); throw new Exception("Canceled read returned rows"); }
+            catch (OperationCanceledException e) when (e.CancellationToken == canceled.Token) { }
+            var large = selected with { Source = new string('汉', 65536) + "🐈" };
+            File.WriteAllBytes(file, JsonSerializer.SerializeToUtf8Bytes(new[] { large, selected with { Id = Guid.NewGuid() } }));
+            var asyncRows = await store.ReadAsync(default);
+            if (asyncRows.Length != 2 || !asyncRows[0].SameSnapshot(large) ||
+                !asyncRows.Zip(store.Read()).All(pair => pair.First.SameSnapshot(pair.Second)))
+                throw new Exception("Async history differed from the disk snapshot");
+            Console.WriteLine("PASS: async history path errors, cancellation and multi-buffer snapshot parity");
             var loader = new FavoriteLoader(store.Read);
             var writer = new FavoriteWriter { Current = new(new("three"), answer) };
             int failures = 0;

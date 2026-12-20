@@ -62,22 +62,51 @@ public sealed class Favorites(string directory)
 
     public Favorite[] Read()
     {
+        using var stream = OpenSnapshot(asynchronous: false);
+        return stream == null ? [] : Validate(JsonSerializer.Deserialize<Favorite[]>(stream, Format), default);
+    }
+
+    public async Task<Favorite[]> ReadAsync(CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        using var stream = OpenSnapshot(asynchronous: true);
+        return stream == null ? [] : await DecodeAsync(stream, token).ConfigureAwait(false);
+    }
+
+    internal static async Task<Favorite[]> DecodeAsync(Stream stream, CancellationToken token)
+    {
+        var rows = await JsonSerializer.DeserializeAsync<Favorite[]>(stream, Format, token).ConfigureAwait(false);
+        return Validate(rows, token);
+    }
+
+    private static Favorite[] Validate(Favorite[]? rows, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (rows is null) throw new InvalidDataException();
+        foreach (var row in rows)
+        {
+            token.ThrowIfCancellationRequested();
+            if (row is null || row.Id == Guid.Empty ||
+                string.IsNullOrWhiteSpace(row.Source) || string.IsNullOrWhiteSpace(row.Result.Translation) ||
+                row.Result.Vocabulary.Any(v => v is null) || row.Result.Expressions.Any(e => e is null))
+                throw new InvalidDataException();
+        }
+        // Reject sparse or malformed rows before allocating a full identifier set.
+        var ids = new HashSet<Guid>(rows.Length);
+        foreach (var row in rows)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!ids.Add(row.Id)) throw new InvalidDataException();
+        }
+        return rows;
+    }
+
+    private FileStream? OpenSnapshot(bool asynchronous)
+    {
         try
         {
-            using var stream = File.Open(FilePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-            var rows = JsonSerializer.Deserialize<Favorite[]>(stream, Format) ?? throw new InvalidDataException();
-            foreach (var row in rows)
-            {
-                if (row is null || row.Id == Guid.Empty ||
-                    string.IsNullOrWhiteSpace(row.Source) || string.IsNullOrWhiteSpace(row.Result.Translation) ||
-                    row.Result.Vocabulary.Any(v => v is null) || row.Result.Expressions.Any(e => e is null))
-                    throw new InvalidDataException();
-            }
-            // Reject sparse or malformed rows before allocating a full identifier set.
-            var ids = new HashSet<Guid>(rows.Length);
-            foreach (var row in rows)
-                if (!ids.Add(row.Id)) throw new InvalidDataException();
-            return rows;
+            return new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete,
+                                  bufferSize: 4096, useAsync: asynchronous);
         }
         catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
         {
@@ -91,7 +120,7 @@ public sealed class Favorites(string directory)
                 {
                     continue;
                 }
-                if (path != FilePath && attributes.HasFlag(FileAttributes.Directory)) return [];
+                if (path != FilePath && attributes.HasFlag(FileAttributes.Directory)) return null;
                 break;
             }
             throw;
