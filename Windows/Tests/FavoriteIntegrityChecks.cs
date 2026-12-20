@@ -17,9 +17,9 @@ internal static class FavoriteIntegrityChecks
             if (nested.Read().Length != 0 || Directory.Exists(parent)) throw new Exception("First run touched disk");
             File.WriteAllText(parent, "occupied");
             try { nested.Read(); throw new Exception("Blocked storage reported as empty"); }
-            catch (IOException) { }
+            catch (Exception e) when (e is IOException || (OperatingSystem.IsWindows() && e is UnauthorizedAccessException)) { }
             try { nested.Add("test", good); throw new Exception("Overwrote parent"); }
-            catch (IOException) { }
+            catch (Exception e) when (e is IOException || (OperatingSystem.IsWindows() && e is UnauthorizedAccessException)) { }
             if (File.ReadAllText(parent) != "occupied") throw new Exception("Lost parent file");
             var saved = store.Add("curiosity", good).Single();
             var original = File.ReadAllBytes(file);

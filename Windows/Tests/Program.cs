@@ -76,3 +76,4 @@ await WriteChecks.RunAsync();
 SetupChecks.Run();
 LearningTextChecks.Run();
 ResourceChecks.Run();
+SharingChecks.Run();

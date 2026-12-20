@@ -39,3 +39,6 @@ Windows CI already runs the Release suite and self-contained publish, then check
 
 ## Preview inventory
 The current .deps.json omits all 156 localized files. In portable verification require the Chinese desktop resource baseline and consistent resource sets across shipped locales. For the local final package, use the explicit SDK PublishOutputs manifest for the chosen publish root. Exclude PDBs, reject mismatched trees and symlinks, round-trip names and member contents, and produce a SHA-256 sidecar without replacing existing outputs. No release automation. Use synthetic ZIP fixtures before the deadline.
+
+## File sharing
+Exercise replacement with an open snapshot reader and recovery when replacement is denied. Permit Windows access-denied and I/O failures only at the blocked path and replace boundaries. Assert original bytes, reader contents, no orphan and successful retry. Add an explicitly Windows-only no-delete-share check for hosted tests, report a skip elsewhere. Use temporary Unicode directories throughout.
