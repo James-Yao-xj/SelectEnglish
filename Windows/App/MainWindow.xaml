@@ -103,8 +103,17 @@
                     </DockPanel>
                     <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" FontSize="13" TextWrapping="Wrap"
                                Text="Ctrl+F 搜索　 ↓ 进入列表　 Enter 阅读详情　 Esc 返回列表或清空搜索"/>
-                    <TextBlock x:Name="SearchStatus" DockPanel.Dock="Top" Margin="0,0,0,8"
-                               AutomationProperties.LiveSetting="Polite"/>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
+                                    IsEnabled="{Binding IsEnabled, ElementName=Entries}">
+                            <Button x:Name="PreviousEntry" Content="上一条" Click="PreviousFavorite" IsEnabled="False"
+                                    Padding="12,4" ToolTip="在收藏详情中按 Shift+F8"/>
+                            <Button x:Name="NextEntry" Content="下一条" Click="NextFavorite" IsEnabled="False"
+                                    Padding="12,4" ToolTip="在收藏详情中按 F8"/>
+                        </StackPanel>
+                        <TextBlock x:Name="SearchStatus" VerticalAlignment="Center" TextWrapping="Wrap"
+                                   AutomationProperties.LiveSetting="Polite"/>
+                    </DockPanel>
                     <TextBlock x:Name="LibraryWarning" DockPanel.Dock="Top" Margin="0,0,0,12" Visibility="Collapsed"
                                TextWrapping="Wrap" Foreground="{StaticResource Accent}" AutomationProperties.LiveSetting="Assertive"/>
                     <TextBlock x:Name="BackupStatus" DockPanel.Dock="Bottom" Margin="0,8,0,0" Visibility="Collapsed"
@@ -129,7 +138,8 @@
                     <DockPanel Margin="12,0,0,0">
                         <WrapPanel DockPanel.Dock="Top" x:Name="DetailSection" Margin="0,0,0,8"
                                    AutomationProperties.Name="收藏详情板块"/>
-                        <TextBox x:Name="Detail" IsReadOnly="True" TextWrapping="Wrap" AutomationProperties.Name="收藏详情"/>
+                        <TextBox x:Name="Detail" IsReadOnly="True" TextWrapping="Wrap" AutomationProperties.Name="收藏详情"
+                                 AutomationProperties.HelpText="F8 下一条，Shift+F8 上一条，Esc 返回列表"/>
                     </DockPanel>
                 </DockPanel>
             </TabItem>

@@ -72,6 +72,13 @@ public partial class MainWindow : Window
             Query.SelectAll();
             return;
         }
+        if (Detail.IsKeyboardFocusWithin && e.Key == Key.F8 &&
+            Keyboard.Modifiers is ModifierKeys.None or ModifierKeys.Shift)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat) MoveFavorite(forward: Keyboard.Modifiers == ModifierKeys.None);
+            return;
+        }
         if (Keyboard.Modifiers != ModifierKeys.None || e.IsRepeat) return;
         if (Query.IsKeyboardFocusWithin && e.Key == Key.Escape && Query.Text.Length > 0)
         {
@@ -384,8 +391,19 @@ public partial class MainWindow : Window
         UpdateDetail();
         if (matches.Length == 0) detailPane.Clear(rows.Length != 0 ? "没有匹配项。"
             : libraryFailed ? "收藏暂时不可用。" : "还没有收藏。");
-        SearchStatus.Text = libraryFailed && rows.Length == 0 ? "无法读取收藏"
-            : $"找到 {matches.Length} 条，共 {rows.Length} 条收藏。";
+    }
+
+    private void PreviousFavorite(object sender, RoutedEventArgs e) => MoveFavorite(forward: false);
+    private void NextFavorite(object sender, RoutedEventArgs e) => MoveFavorite(forward: true);
+
+    private void MoveFavorite(bool forward)
+    {
+        if (!Library.IsSelected || !Entries.IsEnabled || rebinding ||
+            Entries.ItemsSource is not Favorite[] visible || Entries.SelectedItem is not Favorite selected) return;
+        var target = FavoriteSearch.Adjacent(visible, Entries.SelectedIndex, selected, forward);
+        if (target == null) return;
+        Entries.SelectedItem = target;
+        Entries.ScrollIntoView(target);
     }
 
     private void SelectFavorite(object sender, SelectionChangedEventArgs e)
@@ -397,6 +415,16 @@ public partial class MainWindow : Window
     {
         DeleteEntry.IsEnabled = CanDelete;
         var item = Entries.SelectedItem as Favorite;
+        int index = Entries.SelectedIndex;
+        int count = Entries.Items.Count;
+        PreviousEntry.IsEnabled = index > 0;
+        NextEntry.IsEnabled = index >= 0 && index + 1 < count;
+        if (Entries.IsEnabled)
+        {
+            string position = index >= 0 ? $"当前第 {index + 1} 条，" : "";
+            SearchStatus.Text = libraryFailed && rows.Length == 0 ? "无法读取收藏"
+                : $"{position}找到 {count} 条，共 {rows.Length} 条收藏。";
+        }
         if (ReferenceEquals(displayedFavorite, item)) return;
         displayedFavorite = item;
         if (item == null) detailPane.Clear();
