@@ -312,6 +312,10 @@ public partial class MainWindow : Window
             int count = await Task.Run(() => favorites.ExportBackup(path));
             BackupStatus.Text = $"已备份全部 {count} 条收藏。请妥善保管明文文件。";
         }
+        catch (BackupDestinationExistsException collision)
+        {
+            BackupStatus.Text = collision.Message;
+        }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException
                                       or InvalidDataException or ArgumentException or NotSupportedException)
         {
