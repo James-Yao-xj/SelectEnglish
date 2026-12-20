@@ -256,6 +256,16 @@ internal static class HttpChecks
             throw new Exception("Unexpected response acceptance, retry or format guidance");
         }
 
+        handler.ExpectedSource = "  We enjoy\tcafe\u0301. \r\n";
+        var rawWord = new Vocabulary(" café ", "n", "咖啡");
+        var rawPhrase = new Expression("enjoy\u00a0 \r\ncafé", "喜欢咖啡", "示例", "I enjoy coffee.");
+        handler.Bytes = Envelope(JsonSerializer.Serialize(analysis with
+            { Vocabulary = [rawWord], Expressions = [rawPhrase] }));
+        var preserved = await Send(source: handler.ExpectedSource);
+        if (preserved.Vocabulary.Single() != rawWord || preserved.Expressions.Single() != rawPhrase)
+            throw new Exception("Comparison normalization escaped into the answer");
+        handler.ExpectedSource = Source;
+
         var full = analysis with
         {
             Vocabulary = Enumerable.Repeat(analysis.Vocabulary[0], 8).ToArray(),

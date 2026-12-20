@@ -4,6 +4,19 @@ internal static class ReadingChecks
 {
     public static void Run()
     {
+        // The previous expression is an independent oracle for comparison copies.
+        string[] pieces = ["", " ", "\t", "\r\n", "\u0085", "\u00a0", "\u2003", "\u200b",
+                           "\u2028", "\u2029", "\u3000", "e", "\u0301", "🐈", "中文", "a b"];
+        foreach (var a in pieces)
+        foreach (var b in pieces)
+        foreach (var c in pieces)
+        {
+            var input = a + b + c;
+            var expected = System.Text.RegularExpressions.Regex.Replace(input.Trim(), @"\s+", " ").Normalize();
+            if (SourceForm.Normalize(input) != expected) throw new Exception("Source whitespace mismatch");
+        }
+        Console.WriteLine("PASS: 4096 Unicode comparison forms match trim, regex and NFC");
+
         const string original = " e\u0301\r\nA\n🐈\r";
         var source = new ReadingSource(original);
         if (!source.MatchesDisplay(original) || !source.MatchesDisplay(" e\u0301\nA\r\n🐈\n") ||

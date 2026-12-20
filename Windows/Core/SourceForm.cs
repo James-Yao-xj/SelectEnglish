@@ -3,9 +3,36 @@ using System.Globalization;
 
 namespace SelectEnglish;
 
-/// Both operands are already NFC with collapsed whitespace. Never rewrite the displayed text.
+/// Normalize comparison copies only. Never rewrite displayed text.
 internal static class SourceForm
 {
+    public static string Normalize(string text)
+    {
+        var input = text.AsSpan().Trim();
+        int length = input.Length;
+        bool replace = false;
+        // A trimmed span cannot start with whitespace. Count extra units in
+        // each run so a large field needs no growable intermediate buffer.
+        for (int i = 1; i < input.Length; i++)
+        {
+            if (!char.IsWhiteSpace(input[i])) continue;
+            if (input[i] != ' ') replace = true;
+            if (char.IsWhiteSpace(input[i - 1])) length--;
+        }
+        if (!replace && length == input.Length)
+            return (input.Length == text.Length ? text : input.ToString()).Normalize();
+
+        return string.Create(length, input, static (output, value) =>
+        {
+            int written = 0;
+            foreach (char c in value)
+            {
+                if (!char.IsWhiteSpace(c)) output[written++] = c;
+                else if (output[written - 1] != ' ') output[written++] = ' ';
+            }
+        }).Normalize();
+    }
+
     private static bool Atom(string text, int index)
     {
         if (index < 0 || index >= text.Length) return false;

@@ -3,7 +3,6 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Text.RegularExpressions;
 
 [assembly: InternalsVisibleTo("Tests")]
 
@@ -153,15 +152,14 @@ public sealed class AnalysisClient : IDisposable
         }
         ct.ThrowIfCancellationRequested();
         var result = JsonSerializer.Deserialize<Analysis>(payload, PayloadFormat) ?? throw new JsonException();
-        static string Normalize(string text) => Regex.Replace(text.Trim(), @"\s+", " ").Normalize();
-        var original = Normalize(source);
+        var original = SourceForm.Normalize(source);
         if (!result.HasCompleteText() ||
-            result.Vocabulary.Any(v => !SourceForm.Contains(original, Normalize(v.Word))) ||
-            result.Expressions.Any(e => !SourceForm.Contains(original, Normalize(e.Phrase))))
+            result.Vocabulary.Any(v => !SourceForm.Contains(original, SourceForm.Normalize(v.Word))) ||
+            result.Expressions.Any(e => !SourceForm.Contains(original, SourceForm.Normalize(e.Phrase))))
             throw new JsonException();
         var selected = SourceForm.Unwrap(original);
         if (SourceForm.IsSingleWord(selected) && !result.Vocabulary.Any(v =>
-            SourceForm.Unwrap(Normalize(v.Word)).Equals(selected, StringComparison.OrdinalIgnoreCase)))
+            SourceForm.Unwrap(SourceForm.Normalize(v.Word)).Equals(selected, StringComparison.OrdinalIgnoreCase)))
             throw new ServiceError("未返回所选单词的词性和释义，请重试。");
         return result;
     }
