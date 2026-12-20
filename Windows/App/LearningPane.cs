@@ -58,6 +58,13 @@ internal sealed class LearningPane
         }
     }
 
+    public void OpenMatch(LearningSection section)
+    {
+        // Use the normal Checked handler without moving focus or resetting an open section.
+        if (answer != null && marked != null && marked == links[section] && marked.IsChecked != true)
+            marked.IsChecked = true;
+    }
+
     public void Clear(string message = "")
     {
         MarkMatch(null);

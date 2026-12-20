@@ -102,6 +102,14 @@ public partial class MainWindow : Window
             return;
         }
         if (!Entries.IsEnabled || Entries.SelectedItem is not Favorite selected) return;
+        if (Detail.IsKeyboardFocusWithin && e.Key == Key.F3 && !rebinding &&
+            ReferenceEquals(displayedFavorite, selected) &&
+            search.MatchHint(Entries.ItemsSource as Favorite[], Entries.SelectedIndex, selected) is { } hint)
+        {
+            e.Handled = true;
+            detailPane.OpenMatch(hint.Section);
+            return;
+        }
         if (Entries.IsKeyboardFocusWithin && e.Key == Key.Enter)
         {
             e.Handled = true;
