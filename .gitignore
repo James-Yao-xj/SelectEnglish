@@ -10,3 +10,8 @@ xcuserdata/
 # Runtime credentials live outside the repository; ignore accidental copies.
 **/Private/
 **/api-key
+
+Windows/**/bin/
+Windows/**/obj/
+Windows/.vs/
+Windows/**/*.user
