@@ -43,10 +43,9 @@ def manifest_names(root, lines):
     return names
 
 
-def inventory(root, manifest):
+def tree_files(root):
     if root.is_symlink() or not root.is_dir():
         raise ValueError("Expected a publish directory")
-    names = manifest_names(root, manifest.read_text(encoding="utf-8-sig").splitlines())
     actual = set()
     for path in root.rglob("*"):
         if path.is_symlink():
@@ -56,10 +55,26 @@ def inventory(root, manifest):
         if not path.is_file() or path.stat().st_size == 0:
             raise ValueError("Empty or nonregular publish entry")
         actual.add(path.relative_to(root).as_posix())
+    return actual
+
+
+def inventory(root, manifest, build_dir=None):
+    names = manifest_names(root, manifest.read_text(encoding="utf-8-sig").splitlines())
+    actual = tree_files(root)
     required = {"SelectEnglish.exe", "SelectEnglish.dll", "Core.dll", "Windows-README.md", "LICENSE",
                 "SelectEnglish.deps.json", "SelectEnglish.runtimeconfig.json"}
     if actual != names or not required <= names:
         raise ValueError("PublishOutputs manifest does not match the publish directory")
+    if build_dir is not None:
+        # This unsigned, untrimmed preview adds only two documents at publish.
+        # Verify those separately with --verify-publish against repository copies.
+        expected = names - {"LICENSE", "Windows-README.md"}
+        if root.samefile(build_dir) or tree_files(build_dir) != expected:
+            raise ValueError("Expected a separate matching build directory")
+        for name in sorted(expected):
+            with (root / name).open("rb") as published, (build_dir / name).open("rb") as built:
+                if digest(published) != digest(built):
+                    raise ValueError(f"Build and publish differ: {name}")
     return sorted(name for name in names if not name.lower().endswith(".pdb"))
 
 
@@ -67,10 +82,10 @@ def digest(stream):
     return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def package(root, manifest, output):
+def package(root, manifest, output, build_dir=None):
     if output.suffix != ".zip" or output.resolve().is_relative_to(root.resolve()):
         raise ValueError("Choose a ZIP outside the publish tree")
-    names = inventory(root, manifest)
+    names = inventory(root, manifest, build_dir)
     sidecar = output.with_suffix(".zip.sha256")
     check_component(output.name)
     check_component(sidecar.name)
@@ -108,9 +123,10 @@ if __name__ == "__main__":
     parser.add_argument("root", type=Path)
     parser.add_argument("manifest", type=Path)
     parser.add_argument("output", type=Path, nargs="?", help="omit to check inventory only")
+    parser.add_argument("--build-dir", type=Path, help="compare unsigned preview files with the SDK build")
     args = parser.parse_args()
     root = args.root.absolute()
     if args.output is None:
-        print(len(inventory(root, args.manifest)), "packable files")
+        print(len(inventory(root, args.manifest, args.build_dir)), "packable files")
     else:
-        print(*package(root, args.manifest, args.output))
+        print(*package(root, args.manifest, args.output, args.build_dir))

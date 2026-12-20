@@ -40,6 +40,29 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(self.sha.read_text(), f"{digest}  {self.zip.name}\n")
         self.assertRaises(FileExistsError, self.build)
 
+    def test_build_parity(self):
+        build = self.root.with_name("build")
+        for name in self.files:
+            if name in {"Windows-README.md", "LICENSE"}:
+                continue
+            path = build / name
+            path.parent.mkdir(exist_ok=True, parents=True)
+            path.write_bytes((self.root / name).read_bytes())
+        self.assertRaises(ValueError, inventory, self.root, self.manifest, self.root)
+        for name in ("SelectEnglish.exe", "Core.dll", "zh-Hans/Desktop.resources.dll"):
+            target = self.root / name
+            original = target.read_bytes()
+            target.write_bytes(b"x" * len(original))
+            with self.assertRaisesRegex(ValueError, "Build and publish differ"):
+                package(self.root, self.manifest, self.zip, build)
+            self.assertFalse(self.zip.exists() or self.sha.exists())
+            target.write_bytes(original)
+        extra = build / "stale.dll"
+        extra.write_bytes(b"stale")
+        self.assertRaises(ValueError, inventory, self.root, self.manifest, build)
+        extra.unlink()
+        self.assertEqual(package(self.root, self.manifest, self.zip, build)[0], 8)
+
     def test_collisions(self):
         self.sha.write_text("older")
         self.assertRaises(FileExistsError, self.build)
