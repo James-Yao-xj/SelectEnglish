@@ -69,6 +69,19 @@ internal static class SharingChecks
                     throw new Exception("Denied replacement changed data or leaked a sibling");
             }
 
+            var backup = Path.Combine(folder.FullName, "retry.json");
+            using (File.Open(file, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                try { store.ExportBackup(backup); throw new Exception("Backed up an exclusively held source"); }
+                catch (IOException error) when (error is not (BackupWriteException or BackupDestinationExistsException)) { }
+                if (Path.Exists(backup) || folder.EnumerateFiles("*.tmp").Any())
+                    throw new Exception("Source sharing denial left backup data");
+            }
+            AssertUnchanged();
+            if (store.ExportBackup(backup) != 1 || !original.SequenceEqual(File.ReadAllBytes(backup)))
+                throw new Exception("Backup retry after source unlock lost the snapshot");
+            Console.WriteLine("PASS: exclusive library lock stays a read failure and allows same-name retry");
+
             if (OperatingSystem.IsWindows())
             {
                 using (File.Open(file, FileMode.Open, FileAccess.Read, FileShare.Read))
