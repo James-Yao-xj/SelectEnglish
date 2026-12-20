@@ -11,6 +11,13 @@ public static class FavoritePreview
     public static string AccessibleName(Favorite row) =>
         $"原文 {SingleLine(row.Source)}，译文 {SingleLine(row.Result.Translation)}，收藏时间 {SavedTime(row.Saved)}";
 
+    public static string DeletePrompt(Favorite row)
+    {
+        static string Preview(string text) => SingleLine(text) is { Length: > 0 } label ? label : "（无可显示内容）";
+        return $"删除这条收藏？删除后无法撤销。\n\n原文　{Preview(row.Source)}\n" +
+               $"译文　{Preview(row.Result.Translation)}\n收藏时间　{SavedTime(row.Saved)}";
+    }
+
     public static string SingleLine(string text)
     {
         const int limit = 1024;
@@ -27,7 +34,10 @@ public static class FavoritePreview
             if (size == remaining.Length && length < text.Length) return label.Append('…').ToString();
             var element = remaining[..size];
             remaining = remaining[size..];
-            if (element.IsWhiteSpace() || element[0] == '\0')
+            // Keep field boundaries in labels and prompts. Preserve emoji joiners.
+            if (element.IsWhiteSpace() || char.IsControl(element[0]) ||
+                element[0] is '\u061C' or '\u200E' or '\u200F' or >= '\u202A' and <= '\u202E'
+                    or >= '\u2066' and <= '\u2069')
             {
                 space = label.Length > 0;
                 continue;

@@ -74,3 +74,6 @@ The temporary sibling appends 37 characters to a user-chosen leaf. Verify a 245-
 
 ## Accessible saved rows
 The ListBoxItem name currently includes only the source preview. Use bounded single-line source and translation previews plus the same saved minute and UTC offset as the visible row. Share date formatting, keep UUID selection, search and serialization independent. Labels need not be unique when all three displayed values coincide. No extra record fields in automation names.
+
+## Confirm the selected favorite
+The delete dialog currently identifies no record. Display a fixed question and undo warning with bounded source, translation and saved time on separate lines. Collapse control characters and explicit bidirectional formatting controls in label copies without stripping combining marks or emoji joiners. Keep the default No, owner and post-dialog identity check. Same-label changes must still fail the locked full-record comparison.

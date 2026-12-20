@@ -69,12 +69,17 @@ internal static class FavoriteIntegrityChecks
                 throw new Exception("Failed move left an owned sibling");
 
             // A previous display selection cannot authorize deleting a changed row with the same UUID.
-            var changed = saved with { Result = good with { Translation = "求知欲" } };
-            var edited = JsonSerializer.SerializeToUtf8Bytes(new[] { changed });
-            File.WriteAllBytes(file, edited);
-            try { store.Remove(saved); throw new Exception("Stale favorite deletion"); }
-            catch (InvalidDataException) { }
-            if (!edited.SequenceEqual(File.ReadAllBytes(file))) throw new Exception("Stale delete changed bytes");
+            var changed = saved with { Result = good with { SentenceExplanation = "另一条说明" } };
+            if (FavoritePreview.DeletePrompt(changed) != FavoritePreview.DeletePrompt(saved))
+                throw new Exception("Delete preview unexpectedly exposes study details");
+            foreach (var revision in new[] { changed, saved with { Result = good with { Translation = "求知欲" } } })
+            {
+                var edited = JsonSerializer.SerializeToUtf8Bytes(new[] { revision });
+                File.WriteAllBytes(file, edited);
+                try { store.Remove(saved); throw new Exception("Stale favorite deletion"); }
+                catch (InvalidDataException) { }
+                if (!edited.SequenceEqual(File.ReadAllBytes(file))) throw new Exception("Stale delete changed bytes");
+            }
             if (store.Add("curiosity", good).Length != 2) throw new Exception("Duplicate sources must remain valid");
             if (File.ReadAllText(sibling) != "interrupted") throw new Exception("Swept unrelated temp");
             Console.WriteLine("PASS: owned sibling cleanup, rejected writes preserve readable bytes, same-ID stale delete and duplicate sources");

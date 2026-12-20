@@ -44,6 +44,19 @@ internal static class PreviewChecks
         if (FavoritePreview.AccessibleName(large) != $"原文 {prefix}…，译文 …，收藏时间 2026-12-20 23:59 +05:45" ||
             !large.Matches("hidden") || !before.SequenceEqual(JsonSerializer.SerializeToUtf8Bytes(large)))
             throw new Exception("Automation label exposed full fields or changed data");
+        var controls = first with
+        {
+            Source = "A\r\n\u2028B\u202eC\u2066D\u2069\t🧑‍💻",
+            Result = first.Result with { Translation = "\0\u001b\u0085" }
+        };
+        var prompt = FavoritePreview.DeletePrompt(controls);
+        if (prompt != "删除这条收藏？删除后无法撤销。\n\n原文　A B C D 🧑‍💻\n译文　（无可显示内容）\n收藏时间　2026-12-20 23:59 +05:45" ||
+            FavoritePreview.DeletePrompt(large).Contains("hidden") ||
+            FavoritePreview.DeletePrompt(first) == FavoritePreview.DeletePrompt(second) ||
+            FavoritePreview.DeletePrompt(first) == FavoritePreview.DeletePrompt(later) ||
+            !controls.Matches("\u202e"))
+            throw new Exception("Unsafe or ambiguous delete preview");
+        Console.WriteLine("PASS: bounded delete prompt, control characters and saved time");
         Console.WriteLine("PASS: duplicate source labels, offset dates and bounded accessible text");
         Console.WriteLine("PASS: bounded single-line labels, Unicode clusters and full-field search");
     }
