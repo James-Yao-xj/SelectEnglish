@@ -140,6 +140,7 @@ internal static class HttpChecks
         }
 
         foreach (string url in new[] { "http://example.invalid/chat/completions", Endpoint + "?a", Endpoint + "#a",
+                                       "https://a\uff0fb.invalid/chat/completions",
                                        "https://@provider.invalid/chat/completions", "https://provider.invalid:/chat/completions",
                                        "https://user@provider.invalid/chat/completions", "https://provider.invalid/" })
             await Reject(Send(url));

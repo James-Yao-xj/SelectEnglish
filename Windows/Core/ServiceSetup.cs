@@ -26,6 +26,12 @@ public static class ServiceSetup
             !HasValidAuthority(endpoint) || url.UserInfo.Length != 0 || url.Query.Length != 0 || url.Fragment.Length != 0 || url.Port < 1 ||
             !url.AbsolutePath.EndsWith("/chat/completions", StringComparison.Ordinal))
             return new(SetupField.Endpoint, "请填写以 /chat/completions 结尾的 HTTPS 地址，不含账号、空格、查询参数或片段。如指定端口，请在冒号后填写端口号。");
+        // Uri defers IDN conversion until the request builder reads IdnHost.
+        try { _ = url.IdnHost; }
+        catch (UriFormatException)
+        {
+            return new(SetupField.Endpoint, "无法识别接口域名，请检查域名中的字符。");
+        }
         if (!Analysis.ValidText(model) || model.Any(char.IsControl))
             return new(SetupField.Model, "请填写服务商提供的单行模型名称。");
         if (string.IsNullOrEmpty(key) || key.Any(c => c < '!' || c > '~'))

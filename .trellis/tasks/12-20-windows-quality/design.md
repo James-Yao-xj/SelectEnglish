@@ -86,3 +86,6 @@ Today a reader must leave the detail, move in the list and reenter. Provide prev
 
 ## Simulated deadlines
 Existing waits test caller cancellation only. Inject just the scheduling of the linked request deadline through the existing internal handler constructor. Keep production CancelAfter at 60 seconds. Trigger expiry after the fake handler or body reaches a known stall. Observe timeout guidance, stream disposal, caller precedence and independent subsequent success without real timers for the behavior under test.
+
+## Deferred URI validation
+Local synthetic endpoints with a leading combining mark or fullwidth slash in the host passed format checks but Uri.IdnHost threw during request construction. Access the same host representation during offline setup to return fixed field guidance on conversion failure. Do not resolve DNS, change valid international names or claim general hostname verification.

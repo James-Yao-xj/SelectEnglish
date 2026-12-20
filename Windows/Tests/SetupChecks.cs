@@ -19,7 +19,8 @@ internal static class SetupChecks
                  endpoint.Replace("v1", "a\\b"), endpoint.Replace("v1", "a\nb"), endpoint.Replace("v1", "\ud800"),
                  endpoint.Replace("provider", "user@provider"), endpoint + "/",
                  endpoint.Replace("provider", "@provider"), endpoint.Replace("8443", ""),
-                 "https://[::1]:/chat/completions" })
+                 "https://[::1]:/chat/completions", "https://a\uff0fb.invalid/chat/completions",
+                 "https://\u0301demo.invalid/chat/completions" })
             Reject(SetupField.Endpoint, bad, "", "");
         foreach (var bad in new[] { "", " ", "x\0y", "x\ny", "\udc00" })
             Reject(SetupField.Model, endpoint, bad, "");
