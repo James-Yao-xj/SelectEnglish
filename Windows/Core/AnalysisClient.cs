@@ -50,8 +50,13 @@ public sealed class AnalysisClient : IDisposable
     }
 
     private readonly HttpClient http;
+    private readonly Action<CancellationTokenSource, TimeSpan> scheduleTimeout;
     public AnalysisClient() : this(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }) { }
-    internal AnalysisClient(HttpMessageHandler handler) => http = new(handler) { Timeout = Timeout.InfiniteTimeSpan };
+    internal AnalysisClient(HttpMessageHandler handler, Action<CancellationTokenSource, TimeSpan>? scheduleTimeout = null)
+    {
+        http = new(handler) { Timeout = Timeout.InfiniteTimeSpan };
+        this.scheduleTimeout = scheduleTimeout ?? ((source, delay) => source.CancelAfter(delay));
+    }
     public void Dispose() => http.Dispose();
 
     public async Task<Analysis> AnalyzeAsync(string endpoint, string model, string key, string source, CancellationToken token)
@@ -81,7 +86,7 @@ public sealed class AnalysisClient : IDisposable
         request.Content = new ByteArrayContent(JsonSerializer.SerializeToUtf8Bytes(body));
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
-        deadline.CancelAfter(TimeSpan.FromSeconds(60));
+        scheduleTimeout(deadline, TimeSpan.FromSeconds(60));
         var ct = deadline.Token;
         try
         {

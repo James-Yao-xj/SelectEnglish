@@ -83,3 +83,6 @@ Successful delete loses the selected UUID and currently reselects the first matc
 
 ## Continuous detail reading
 Today a reader must leave the detail, move in the list and reenter. Provide previous/next buttons alongside the existing search count, and local Shift+F8/F8 only inside the detail editor. Navigate within the current filtered order, verify selected object identity, stop at both ends and suspend while the list is disabled. Keep selection changes on the ordinary detail path. No focus call on asynchronous refresh, no global binding or change to scrolling keys.
+
+## Simulated deadlines
+Existing waits test caller cancellation only. Inject just the scheduling of the linked request deadline through the existing internal handler constructor. Keep production CancelAfter at 60 seconds. Trigger expiry after the fake handler or body reaches a known stall. Observe timeout guidance, stream disposal, caller precedence and independent subsequent success without real timers for the behavior under test.

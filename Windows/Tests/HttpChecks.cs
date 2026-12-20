@@ -18,6 +18,7 @@ internal static class HttpChecks
         public byte[] Bytes = [];
         public Stream? Stream;
         public bool Stall;
+        public Action? BeforeResponse;
         public TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -35,6 +36,7 @@ internal static class HttpChecks
                 throw new Exception("Source or provider options changed");
             Started.TrySetResult();
             if (Stall) await Task.Delay(Timeout.Infinite, ct);
+            BeforeResponse?.Invoke();
             return new HttpResponseMessage(Status)
             {
                 Content = new StreamContent(Stream ?? new MemoryStream(Bytes)),
@@ -78,6 +80,48 @@ internal static class HttpChecks
             remaining -= size;
             return size;
         }
+    }
+
+    private static async Task CheckDeadlinesAsync(byte[] valid)
+    {
+        var watchdog = TimeSpan.FromSeconds(5);
+        var handler = new FakeHandler { Stall = true, Bytes = valid };
+        CancellationTokenSource? deadline = null;
+        using var client = new AnalysisClient(handler, (source, delay) =>
+        {
+            if (delay != TimeSpan.FromSeconds(60) || source == deadline)
+                throw new Exception("Wrong or reused deadline");
+            deadline = source;
+        });
+        Task<Analysis> Send(CancellationToken token = default) =>
+            client.AnalyzeAsync(Endpoint, "deepseek-flash", Key, Source, token);
+
+        foreach (bool beforeHeaders in new[] { true, false })
+        {
+            using var caller = new CancellationTokenSource();
+            var body = beforeHeaders ? null : new OpenBody(123);
+            handler.Stream = body;
+            handler.Stall = beforeHeaders;
+            int before = handler.Calls;
+            var pending = Send(caller.Token);
+            await (body?.Stalled ?? handler.Started).Task.WaitAsync(watchdog);
+            deadline!.Cancel();
+            try { await pending.WaitAsync(watchdog); throw new Exception("Ignored analysis deadline"); }
+            catch (InvalidOperationException e) when (e.Message == "分析超时，请重试。" && e.InnerException == null) { }
+            if (caller.IsCancellationRequested || body is { Closed: false } || handler.Calls != before + 1)
+                throw new Exception("Deadline canceled caller, leaked body or retried");
+        }
+
+        handler.Stream = null;
+        using var stop = new CancellationTokenSource();
+        // Both tokens are canceled before control returns to the client.
+        handler.BeforeResponse = () => { deadline!.Cancel(); stop.Cancel(); };
+        try { await Send(stop.Token).WaitAsync(watchdog); throw new Exception("Canceled response published"); }
+        catch (OperationCanceledException e) when (e.CancellationToken == stop.Token) { }
+        handler.BeforeResponse = null;
+        await Send().WaitAsync(watchdog);
+        if (handler.Calls != 4) throw new Exception("Unexpected request count after recovery");
+        Console.WriteLine("PASS: header and body deadlines, disposal, caller priority and recovery");
     }
 
     public static async Task RunAsync()
@@ -155,6 +199,7 @@ internal static class HttpChecks
         string validJson = JsonSerializer.Serialize(analysis, JsonSerializerOptions.Web);
         handler.Bytes = Envelope(validJson.Insert(1, "\"translation\":\"contradiction\","));
         await Reject(Send());
+        await CheckDeadlinesAsync(Envelope(validJson));
         string validEnvelope = Encoding.UTF8.GetString(Envelope(validJson));
         async Task ExpectFormatError(byte[] bytes)
         {
