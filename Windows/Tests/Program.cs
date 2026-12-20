@@ -56,6 +56,10 @@ finally { folder.Delete(true); }
 await HttpChecks.RunAsync();
 
 foreach (var (source, term, expected) in new[] {
+    ("xa a a", "a a", true), ("x-a a a", "a a", true), ("𐐀a a a", "a a", true),
+    ("aaa...abc", "a", false), ("aaaa...a", "a", true), ("aaaa....a", "a", false),
+    (new string('你', 20000), new string('你', 10000), false),
+    (new string('a', 10000) + " " + new string('a', 9999), new string('a', 9999), true),
     ("coffee", "off", false), ("coffee, off!", "OFF", true), ("go off now", "go off", true),
     ("well-known", "known", false), ("wasn’t", "wasn", false), ("I’m", "m", false),
     ("C++", "C", false), ("C#", "C", false), ("a_b", "b", false), ("C++.", "C++", true),

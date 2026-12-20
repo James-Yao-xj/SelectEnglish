@@ -102,3 +102,6 @@ Source review found that manual submission of blank or oversized drafts reads th
 Regex replacement recreates even ordinary single spaces. Compare optional StringBuilder and an exact-length two-pass approach on synthetic data. The latter uses fewer bytes for repeated runs. Keep original Trim, Unicode whitespace and NFC order, compare with the prior expression and check preservation through intercepted HTTP. No new source or response limits.
 
 A BMP differential run exposed U+FFFE: UTF-8 validation accepts it, but .NET normalization rejects it after sending. A failing intercepted request confirmed the gap. Reject just that unsupported noncharacter in new reading sources, not in saved records or general text fields.
+
+## Overlapping source hits
+A rejected 10k-character hit in 20k repeated letters triggered a full comparison at every following position (~43 ms in Release). Skip only starts whose preceding atom already proves InsideLeft. Resume at punctuation and whitespace to preserve overlapping matches and dotted names. Keep the existing case comparison, right boundary and UTF-16 indexing. Cover later hits, supplementary letters and repeated terms against the original loop.
