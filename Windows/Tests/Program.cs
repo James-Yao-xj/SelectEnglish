@@ -29,3 +29,4 @@ try
     Console.WriteLine("PASS favorites: Unicode, concurrent writers, stale delete, corrupt and duplicate records");
 }
 finally { folder.Delete(true); }
+await HttpChecks.RunAsync();
