@@ -1,6 +1,6 @@
 # SelectEnglish · Windows 预览版
 
-独立的 Windows 10/11 x64 桌面应用。macOS 客户端仍在 [Probe](../Probe/README.md)。本版使用 WPF 和 Windows UI Automation，目前支持输入翻译、快捷键取词、收藏、搜索、删除和 JSON 备份。尚无重按、托盘、朗读、复习、备份导入和跨设备同步。
+独立的 Windows 10/11 x64 桌面应用。macOS 版说明见源码仓库中的 `Probe/README.md`。本版使用 WPF 和 Windows UI Automation，目前支持输入翻译、快捷键取词、收藏、搜索、删除和 JSON 备份。尚无重按、托盘、朗读、复习、备份导入和跨设备同步。
 
 ## 运行
 
@@ -66,7 +66,7 @@ dotnet publish Windows/App -c Release -r win-x64 --self-contained true -o .build
 dotnet run --project Windows/Tests -c Release --no-build -- --verify-publish .build/windows/win-x64
 ```
 
-运行目录是 `.build/windows/win-x64`。最后一步只读取发布目录，检查 x64 图形程序头、运行时配置、依赖清单中的文件和随包文档。跨平台检查无法验证 Windows 桌面行为。
+运行目录是 `.build/windows/win-x64`。最后一步不会启动应用。它会检查 x64 图形程序头、运行时配置、依赖清单中的文件和语言资源，并将随包说明和许可证与仓库中的 `Windows/README.md` 和 `LICENSE` 逐字节比对。跨平台检查无法验证 Windows 桌面行为。
 
 ## Windows 实机验收清单（待执行）
 
