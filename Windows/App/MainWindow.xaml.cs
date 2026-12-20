@@ -13,7 +13,8 @@ public partial class MainWindow : Window
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SelectEnglish"));
     private SelectionHotkey? hotkey;
     private readonly ReadingWork work = new();
-    private Analysis? result;
+    private ReadingSource? captured;
+    private (ReadingSource Source, Analysis Answer)? result;
     private Favorite[] rows = [];
 
     public MainWindow()
@@ -52,6 +53,7 @@ public partial class MainWindow : Window
         {
             Present();
             Source.Text = text;
+            captured = new ReadingSource(text);
             Translate(this, new RoutedEventArgs());
         }, (message, present) =>
         {
@@ -80,6 +82,7 @@ public partial class MainWindow : Window
     {
         InvalidateWork();
         Output.Clear();
+        captured = null;
         result = null;
         Save.IsEnabled = false;
     }
@@ -108,6 +111,12 @@ public partial class MainWindow : Window
         result = null;
         Save.IsEnabled = false;
         Output.Clear();
+        var source = captured ?? new ReadingSource(Source.Text);
+        if (!source.MatchesDisplay(Source.Text))
+        {
+            Status.Text = "无法完整显示原文，已停止发送。请重新选取或手动输入。";
+            return;
+        }
         using var request = work.Begin();
         Stop.IsEnabled = true;
         Status.Text = "正在分析…";
@@ -115,7 +124,7 @@ public partial class MainWindow : Window
         try
         {
             answer = await client.AnalyzeAsync(Endpoint.Text.Trim(), Model.Text.Trim(),
-                KeyBox.Password, Source.Text, request.Token);
+                KeyBox.Password, source.Text, request.Token);
         }
         catch (Exception error)
         {
@@ -127,7 +136,7 @@ public partial class MainWindow : Window
 
         if (!request.TryFinish()) return;
         Stop.IsEnabled = false;
-        result = answer;
+        result = (source, answer);
         Output.Text = Format(answer);
         Save.IsEnabled = true;
         Status.Text = "分析完成，可收藏本次结果。";
@@ -143,7 +152,8 @@ public partial class MainWindow : Window
 
     private void SaveFavorite(object sender, RoutedEventArgs e)
     {
-        if (result is not null && RefreshRows(() => favorites.Add(Source.Text, result)))
+        if (result is { } saved && saved.Source.MatchesDisplay(Source.Text) &&
+            RefreshRows(() => favorites.Add(saved.Source.Text, saved.Answer)))
         {
             Save.IsEnabled = false;
             Status.Text = "已保存到本机收藏。";

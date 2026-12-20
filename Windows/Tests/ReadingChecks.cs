@@ -4,6 +4,14 @@ internal static class ReadingChecks
 {
     public static void Run()
     {
+        const string original = " e\u0301\r\nA\n🐈\r";
+        var source = new ReadingSource(original);
+        if (!source.MatchesDisplay(original) || !source.MatchesDisplay(" e\u0301\nA\r\n🐈\n") ||
+            source.MatchesDisplay(original.Trim()) || source.MatchesDisplay(original.Normalize()) ||
+            source.MatchesDisplay(original + "!") || source.MatchesDisplay(original.Replace("A", "a")) ||
+            source.Text != original || new ReadingSource("a\0b").MatchesDisplay("a\0b"))
+            throw new Exception("Raw source identity or display check failed");
+
         var work = new ReadingWork();
         using var old = work.Begin();
         using var capture = work.Begin();
