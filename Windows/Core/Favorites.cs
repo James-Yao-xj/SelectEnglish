@@ -171,6 +171,9 @@ public sealed class Favorites(string directory)
         return next;
     }
 
+    public static string SuggestedBackupName(DateTime localTime) =>
+        FormattableString.Invariant($"SelectEnglish-{localTime:yyyyMMdd-HHmmss}.json");
+
     // Use Windows leaf rules even when exercising Core on another host.
     private static bool ValidBackupName(string name)
     {

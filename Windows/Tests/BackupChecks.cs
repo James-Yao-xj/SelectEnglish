@@ -1,11 +1,37 @@
+using System.Globalization;
 using System.Text.Json;
 
 namespace SelectEnglish;
 
 internal static class BackupChecks
 {
+    private static void CheckRegionalSettings()
+    {
+        var original = CultureInfo.CurrentCulture;
+        var saved = new DateTimeOffset(2026, 12, 20, 23, 7, 9, TimeSpan.FromMinutes(345));
+        var row = new Favorite(Guid.NewGuid(), saved, "INTEREST", new Analysis("兴趣", "说明", [], []));
+        var source = new ReadingSource(new string('a', 1234));
+        try
+        {
+            foreach (var tag in new[] { "zh-CN", "en-US", "th-TH", "ar-SA", "fa-IR", "tr-TR", "de-DE" })
+            {
+                CultureInfo.CurrentCulture = new CultureInfo(tag, useUserOverride: false);
+                string suggested = Favorites.SuggestedBackupName(saved.DateTime);
+                if (suggested != "SelectEnglish-20261220-230709.json" ||
+                    Favorites.BackupPathProblem(Path.Combine(Path.GetTempPath(), suggested)) != null ||
+                    Favorites.BackupPathProblem(Path.Combine(Path.GetTempPath(), "FAVORITES-V1.JSON")) == null ||
+                    FavoritePreview.SavedTime(saved) != "2026-12-20 23:07:09 +05:45" ||
+                    !row.Matches("interest") || source.LengthHint() != "1,234 / 20,000 UTF-16 单元")
+                    throw new Exception($"Culture-dependent filename, timestamp, search or length: {tag}");
+            }
+        }
+        finally { CultureInfo.CurrentCulture = original; }
+        Console.WriteLine("PASS: backup name, offset, search and input length across seven cultures");
+    }
+
     public static async Task RunAsync()
     {
+        CheckRegionalSettings();
         string PathFor(string name) => Path.Combine(Path.GetTempPath(), "private-synthetic", name);
         foreach (string name in new[] { "NuL.json", "PRN .data.json", "CONIN$.json", "conout$.json", "AUX.json",
                  "CON.json", "COM1.json", "Lpt9.json", "COM¹.json", "lpt².json", "com³.old.JSON", "a:b.json",

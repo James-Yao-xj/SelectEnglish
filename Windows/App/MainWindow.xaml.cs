@@ -328,7 +328,7 @@ public partial class MainWindow : Window
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
             Title = "备份全部收藏（明文，请使用新文件名）",
-            FileName = $"SelectEnglish-{DateTime.Now:yyyyMMdd-HHmmss}.json",
+            FileName = Favorites.SuggestedBackupName(DateTime.Now),
             Filter = "JSON 备份 (*.json)|*.json", DefaultExt = ".json", OverwritePrompt = false
         };
         if (dialog.ShowDialog(this) != true || !CanBackup) return;
