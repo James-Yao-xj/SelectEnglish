@@ -32,6 +32,8 @@ Admit only one favorite mutation at a time. Run the complete locked transaction 
 
 Use LearningText.Format for full analysis displays. Keep optional source or sample prefixes, headings, field whitespace and blank-list placeholders exact. Test formatting separately from serialized records and native layout.
 
+Select sections from structured analysis fields, never via heading searches or editor offsets. Keep independent controls per pane. Preserve the offline example label in every section. During filtering suppress transient deselection and reuse detail only for the exact same favorite instance. A UUID alone does not establish unchanged data after a reload.
+
 ## Quality Check
 
 Run from the repository root with .NET 10 SDK.
