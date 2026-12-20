@@ -7,9 +7,12 @@ public sealed record Favorite(Guid Id, DateTimeOffset Saved, string Source, Anal
 
 public sealed class Favorites(string directory)
 {
-    private readonly string file = Path.Combine(directory, "favorites-v1.json");
+    private string FilePath => Path.IsPathFullyQualified(directory)
+        ? Path.Combine(directory, "favorites-v1.json")
+        : throw new InvalidDataException();
     private static readonly JsonSerializerOptions Format = new()
     {
+        AllowDuplicateProperties = false,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         RespectNullableAnnotations = true,
         RespectRequiredConstructorParameters = true
@@ -19,7 +22,7 @@ public sealed class Favorites(string directory)
     {
         try
         {
-            using var stream = File.Open(file, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            using var stream = File.Open(FilePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
             var rows = JsonSerializer.Deserialize<Favorite[]>(stream, Format) ?? throw new InvalidDataException();
             var ids = new HashSet<Guid>();
             foreach (var row in rows)
@@ -49,6 +52,7 @@ public sealed class Favorites(string directory)
 
     private Favorite[] Update(Func<Favorite[], Favorite[]> change)
     {
+        var file = FilePath;
         Directory.CreateDirectory(directory);
         using var guard = File.Open(file + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         var next = change(Read());

@@ -19,7 +19,10 @@ try
         try { second.Add(sample, result); throw new Exception("lock"); }
         catch (IOException) { }
     }
-    foreach (var bad in new[] { "{", "[null]", "[{}]", JsonSerializer.Serialize(new[] { saved, saved }) })
+    try { new Favorites("relative").Read(); throw new Exception("relative path"); }
+    catch (InvalidDataException) { }
+    var duplicate = JsonSerializer.Serialize(new[] { saved }).Replace("\"Source\":", "\"Source\":\"lost\",\"Source\":");
+    foreach (var bad in new[] { duplicate, "{", "[null]", "[{}]", JsonSerializer.Serialize(new[] { saved, saved }) })
     {
         File.WriteAllText(file, bad);
         try { first.Add(sample, result); throw new Exception("corruption"); }
