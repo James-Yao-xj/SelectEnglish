@@ -47,7 +47,16 @@ internal static class SearchPublicationChecks
             while (!canceled.IsCompleted) Step();
             canceled.GetAwaiter().GetResult();
             if (bindings.Count != 2) throw new Exception("Canceled search rebound the list");
-            Console.WriteLine("PASS: queued search completion, synchronous clear and cancellation");
+            // Do not pump the queue until the replacement owns the result. This
+            // works even if the debounce expires while the test thread is paused.
+            var longBlank = Refresh(new string('\u3000', 1025));
+            if (!search.Busy || longBlank.IsCompleted) throw new Exception("Long blank bypassed debounce");
+            if (!Refresh(new string('\u3000', 1024)).IsCompletedSuccessfully || search.Busy)
+                throw new Exception("Short blank was not synchronous");
+            while (!longBlank.IsCompleted) Step();
+            longBlank.GetAwaiter().GetResult();
+            if (!bindings.SequenceEqual([1, 2, 2])) throw new Exception("Superseded blank rebound the list");
+            Console.WriteLine("PASS: queued search completion, synchronous clear, blank boundary and cancellation");
         }
         finally { SynchronizationContext.SetSynchronizationContext(original); }
     }
