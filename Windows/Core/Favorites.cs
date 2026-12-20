@@ -1,0 +1,68 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace SelectEnglish;
+
+public sealed record Favorite(Guid Id, DateTimeOffset Saved, string Source, Analysis Result);
+
+public sealed class Favorites(string directory)
+{
+    private readonly string file = Path.Combine(directory, "favorites-v1.json");
+    private static readonly JsonSerializerOptions Format = new()
+    {
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        RespectNullableAnnotations = true,
+        RespectRequiredConstructorParameters = true
+    };
+
+    public Favorite[] Read()
+    {
+        try
+        {
+            using var stream = File.Open(file, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+            var rows = JsonSerializer.Deserialize<Favorite[]>(stream, Format) ?? throw new InvalidDataException();
+            var ids = new HashSet<Guid>();
+            foreach (var row in rows)
+            {
+                if (row is null || row.Id == Guid.Empty || !ids.Add(row.Id) ||
+                    string.IsNullOrWhiteSpace(row.Source) || string.IsNullOrWhiteSpace(row.Result.Translation) ||
+                    row.Result.Vocabulary.Any(v => v is null) || row.Result.Expressions.Any(e => e is null))
+                    throw new InvalidDataException();
+            }
+            return rows;
+        }
+        catch (FileNotFoundException) { return []; }
+        catch (DirectoryNotFoundException) { return []; }
+    }
+
+    public Favorite[] Add(string source, Analysis result) =>
+        Update(rows => [new Favorite(Guid.NewGuid(), DateTimeOffset.UtcNow, source, result), .. rows]);
+
+    public Favorite[] Remove(Favorite selected) => Update(rows =>
+    {
+        var current = Array.Find(rows, row => row.Id == selected.Id);
+        if (current is null || !JsonSerializer.SerializeToUtf8Bytes(current, Format)
+                .SequenceEqual(JsonSerializer.SerializeToUtf8Bytes(selected, Format)))
+            throw new InvalidDataException();
+        return Array.FindAll(rows, row => row.Id != selected.Id);
+    });
+
+    private Favorite[] Update(Func<Favorite[], Favorite[]> change)
+    {
+        Directory.CreateDirectory(directory);
+        using var guard = File.Open(file + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        var next = change(Read());
+        var temp = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            using (var output = File.Open(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                JsonSerializer.Serialize(output, next, Format);
+                output.Flush(true);
+            }
+            File.Move(temp, file, overwrite: true);
+            return next;
+        }
+        finally { File.Delete(temp); }
+    }
+}
