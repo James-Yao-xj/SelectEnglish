@@ -104,6 +104,8 @@
                         <Button DockPanel.Dock="Right" x:Name="RefreshLibrary" Content="重新读取" Click="Reload"/>
                         <Button DockPanel.Dock="Right" x:Name="Backup" Content="备份全部" Click="ExportBackup"
                                 IsEnabled="False" ToolTip="将全部收藏导出为明文 JSON，不受搜索条件影响，不覆盖已有文件"/>
+                        <Button x:Name="ClearQuery" DockPanel.Dock="Right" Content="清空搜索" Click="ClearFilter"
+                                IsEnabled="False" Padding="10,5" ToolTip="清空搜索并显示全部收藏，不会删除记录"/>
                         <TextBox x:Name="Query" Margin="0,0,10,0" TextChanged="Filter" AutomationProperties.Name="搜索收藏" AutomationProperties.AcceleratorKey="Ctrl+F"
                                  ToolTip="搜索原文、译文或讲解 (Ctrl+F) · ↓ 进入结果 · Esc 清空"/>
                     </DockPanel>

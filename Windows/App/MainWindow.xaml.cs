@@ -379,7 +379,17 @@ public partial class MainWindow : Window
         RefreshMatches(false, neighbors);
     }
 
-    private void Filter(object sender, TextChangedEventArgs e) => RefreshMatches(true, default);
+    private void ClearFilter(object sender, RoutedEventArgs e)
+    {
+        Query.Focus();
+        Query.Clear();
+    }
+
+    private void Filter(object sender, TextChangedEventArgs e)
+    {
+        ClearQuery.IsEnabled = Query.Text.Length > 0;
+        RefreshMatches(true, default);
+    }
 
     private async void RefreshMatches(bool typing, FavoriteSearch.Neighbors neighbors)
     {
