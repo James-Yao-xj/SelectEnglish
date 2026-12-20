@@ -27,3 +27,6 @@ An explicit manual retry may keep the prior display and its existing save eligib
 
 ## Response decoding
 Exercise fixed parse guidance and absent inner errors on malformed provider structures and encodings. Preserve the stream parser's UTF-8 BOM handling, duplicate rejection, validation of every alternative and first-choice semantics. Measure the extra managed copy when parsing an already buffered 8 MiB body. Consider parsing the occupied memory directly only if measurable. No live HTTP.
+
+## Learning text
+The existing joins create a formatted string per vocabulary and expression row, then copy the result again for details. A disposable benchmark shows reduced allocations for populated lists with a single builder. Use one portable formatter for live, sample and saved presentations. Preserve all whitespace including the exact prefix and separators. Do not alter stored data, introduce truncation or infer WPF layout speed from string timings.

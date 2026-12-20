@@ -1,0 +1,32 @@
+namespace SelectEnglish;
+
+internal static class LearningTextChecks
+{
+    public static void Run()
+    {
+        string[] fields = ["", "  ", "cafe\u0301", "甲\r\n乙", "👨‍👩‍👦", "\n\n固定表达\n", "a\tb"];
+        int count = 0;
+        foreach (var field in fields)
+        foreach (var prefix in new string?[] { null, "", "离线示例  /  预设讲解", field })
+        foreach (int words in new[] { 0, 1, 8 })
+        foreach (int phrases in new[] { 0, 1, 5 })
+        {
+            var data = new Analysis(field, field + "!",
+                Enumerable.Range(0, words).Select(i => new Vocabulary(field + i, "n", field)).ToArray(),
+                Enumerable.Range(0, phrases).Select(i => new Expression(field, field + i, "用法", field)).ToArray());
+            var expected = (prefix == null ? "" : prefix + "\n\n") + Reference(data);
+            if (LearningText.Format(data, prefix) != expected) throw new Exception("Changed learning text");
+            count++;
+        }
+        Console.WriteLine($"PASS: {count} learning text comparisons including exact raw separators");
+    }
+
+    // Original join-based presentation is the compatibility oracle.
+    private static string Reference(Analysis a)
+    {
+        var words = a.Vocabulary.Select(v => $"{v.Word}   {v.PartOfSpeech}   {v.Meaning}");
+        var phrases = a.Expressions.Select(x => $"{x.Phrase}   {x.Meaning}\n{x.Usage}\n{x.Example}");
+        return $"译文\n{a.Translation}\n\n生词\n{string.Join("\n", words.DefaultIfEmpty("无"))}" +
+               $"\n\n整句解释\n{a.SentenceExplanation}\n\n固定表达\n{string.Join("\n\n", phrases.DefaultIfEmpty("无"))}";
+    }
+}
