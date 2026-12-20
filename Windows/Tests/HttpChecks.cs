@@ -192,6 +192,7 @@ internal static class HttpChecks
         await Reject(Send(source: "x\uD800"));
         await Reject(Send(source: "\uDC00abc"));
         await Reject(Send(source: "x\0y"));
+        await Reject(Send(source: "x\ufffey"));
         if (handler.Calls != 0) throw new Exception("Invalid request reached HTTP");
 
         handler.Bytes = Encoding.UTF8.GetBytes(Key);

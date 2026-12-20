@@ -36,7 +36,7 @@ internal static class ReadingChecks
             throw new Exception("Length hint changed the raw UTF-16 budget");
         if (ReadingSource.InputProblem(exact.Text) != null || ReadingSource.InputProblem(original) != null)
             throw new Exception("Valid raw input rejected");
-        foreach (var invalid in new[] { "", " \r\n", displayed, "private\0text", "private\ud800" })
+        foreach (var invalid in new[] { "", " \r\n", displayed, "private\0text", "private\ud800", "private\ufffe" })
             if (ReadingSource.InputProblem(invalid) is not { Length: > 0 } problem || problem.Contains("private"))
                 throw new Exception("Missing or unredacted input guidance");
         Console.WriteLine("PASS: exact captured length, edited CRLF, emoji and oversized drafts");

@@ -11,10 +11,11 @@ internal static class SelectionResultChecks
         var blank = SelectionResult.ReadRange(1, () => " \r\n", () => true);
         var invalid = SelectionResult.ReadRange(1, () => marker + "\0", () => true);
         var broken = SelectionResult.ReadRange(1, () => marker + "\ud800", () => true);
+        var unsupported = SelectionResult.ReadRange(1, () => marker + "\ufffe", () => true);
         var changed = SelectionResult.ReadRange(1, () => marker, () => false);
         var exact = marker.PadRight(19998, 'a') + "🐈";
         var over = SelectionResult.ReadRange(1, () => exact + "x", () => true);
-        foreach (var rejected in new[] { empty, multiple, blank, invalid, broken, changed, over,
+        foreach (var rejected in new[] { empty, multiple, blank, invalid, broken, unsupported, changed, over,
                                         SelectionResult.Unsupported, SelectionResult.Unavailable })
             if (rejected.Text != null || string.IsNullOrWhiteSpace(rejected.Guidance) ||
                 rejected.Guidance.Contains(marker)) throw new Exception("Rejected selection exposed content");

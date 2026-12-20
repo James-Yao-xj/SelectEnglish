@@ -6,11 +6,14 @@ public sealed record ReadingSource(string Text)
 {
     public const int Limit = 20_000;
 
+    // U+FFFE survives UTF-8 encoding but fails .NET normalization during source matching.
+    internal static bool CanCompare(string text) => !text.Contains('\ufffe') && Analysis.ValidText(text);
+
     public static string? InputProblem(string text)
     {
         if (text is { Length: > Limit } || string.IsNullOrWhiteSpace(text))
             return "请选中非空英文，长度上限为 20,000 个 UTF-16 单元。";
-        return Analysis.ValidText(text) ? null : "原文包含空字符或不完整的字符，请重新选取。";
+        return CanCompare(text) ? null : "原文包含无法处理的字符，请重新选取。";
     }
 
     public string LengthHint() => Text.Length > Limit

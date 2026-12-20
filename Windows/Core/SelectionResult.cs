@@ -28,7 +28,7 @@ public sealed class SelectionResult
         if (!stillSafe()) return Unavailable;
         if (string.IsNullOrWhiteSpace(text)) return Empty;
         if (text.Length > Limit) return new(null, "选文超过 20,000 个 UTF-16 单元，请缩短后重试。");
-        if (!Analysis.ValidText(text)) return new(null, "选文含无效字符，请重新选择或手动输入。");
+        if (!ReadingSource.CanCompare(text)) return new(null, "选文含无效字符，请重新选择或手动输入。");
         return new(text, null);
     }
 }
