@@ -100,7 +100,7 @@ public sealed class AnalysisClient : IDisposable
         }
     }
 
-    private sealed class ServiceError(string message) : InvalidOperationException(message);
+    private sealed class ServiceError(string message) : InvalidOperationException(message) { }
 
     private static Analysis Decode(Stream data, string source, CancellationToken ct)
     {
