@@ -60,3 +60,4 @@ await SearchChecks.RunAsync();
 await LoadChecks.RunAsync();
 PreviewChecks.Run();
 await WriteChecks.RunAsync();
+SetupChecks.Run();

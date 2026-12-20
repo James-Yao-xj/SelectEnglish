@@ -98,6 +98,8 @@ internal static class HttpChecks
         foreach (string url in new[] { "http://example.invalid/chat/completions", Endpoint + "?a", Endpoint + "#a",
                                        "https://user@provider.invalid/chat/completions", "https://provider.invalid/" })
             await Reject(Send(url));
+        foreach (var badModel in new[] { "", "  ", "m\0x", "m\nx", "m\ud800" })
+            await Reject(client.AnalyzeAsync(Endpoint, badModel, Key, Source, default));
         await Reject(Send(key: Key + "\r\nInjected"));
         await Reject(Send(source: "  "));
         await Reject(Send(source: new string('x', 19999) + "😀"));

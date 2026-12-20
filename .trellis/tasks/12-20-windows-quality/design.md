@@ -18,3 +18,6 @@ Bind source and translation labels via a one-way converter, leaving the v1 recor
 
 ## Background mutations
 10k temporary nested v1 records took ~98 ms to add and ~84 ms to remove. Run one explicit add/delete at a time off dispatcher, retaining the existing disk lock and atomic update. Reject repeated attempts while pending, never cancel an admitted write. Invalidate reload/search, pause new reloads/backup and use current query on completion. Track the exact candidate instance so an old save cannot consume a new translation, including identical text. Keep write feedback separate. Defer normal close during local write/backup without blocking the dispatcher, allow retry after errors. No guarantee during forced termination.
+
+## Service setup
+The return button bypasses validation and malformed model names can be serialized with replacements. Share one pure format check between the explicit settings action and transport preflight. Preserve source-first rejection, current HTTPS path and key rules and ordinary model names. Reject embedded controls, malformed Unicode, literal whitespace or backslashes in URLs. Feedback names only the first offending field, never includes submitted values or implies connectivity. No automatic request, key storage or change to direct selection analysis.

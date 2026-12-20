@@ -37,13 +37,9 @@ public sealed class AnalysisClient : IDisposable
             throw new InvalidOperationException("请选中非空英文，长度上限为 20,000 个 UTF-16 单元。");
         if (!Analysis.ValidText(source))
             throw new InvalidOperationException("原文包含空字符或不完整的字符，请重新选取。");
-        if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var url) || url.Scheme != "https" ||
-            url.UserInfo.Length != 0 || url.Query.Length != 0 || url.Fragment.Length != 0 || url.Port < 1 ||
-            !url.AbsolutePath.EndsWith("/chat/completions", StringComparison.Ordinal) ||
-            string.IsNullOrWhiteSpace(model))
-            throw new InvalidOperationException("请填写完整的 HTTPS 接口地址（以 /chat/completions 结尾）和模型名称。");
-        if (string.IsNullOrEmpty(key) || key.Any(c => c < '!' || c > '~'))
-            throw new InvalidOperationException("请填写单行 API 密钥，不能包含空格。");
+        if (ServiceSetup.Check(endpoint, model, key, out var target) is { } issue)
+            throw new InvalidOperationException(issue.Message);
+        var url = target!;
 
         var body = new Dictionary<string, object>
         {
