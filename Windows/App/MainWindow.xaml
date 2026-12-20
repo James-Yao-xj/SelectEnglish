@@ -38,10 +38,14 @@
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
                         <Button x:Name="DeleteEntry" IsEnabled="False" DockPanel.Dock="Right" Content="删除所选" Click="RemoveFavorite"/>
                         <Button DockPanel.Dock="Right" Content="重新读取" Click="Reload"/>
+                        <Button DockPanel.Dock="Right" x:Name="Backup" Content="备份全部" Click="ExportBackup"
+                                IsEnabled="False" ToolTip="将全部收藏导出为明文 JSON，不受搜索条件影响，不覆盖已有文件"/>
                         <TextBox x:Name="Query" Margin="0,0,10,0" TextChanged="Filter" AutomationProperties.Name="搜索收藏" ToolTip="搜索原文、译文或讲解"/>
                     </DockPanel>
                     <TextBlock x:Name="LibraryWarning" DockPanel.Dock="Top" Margin="0,0,0,12" Visibility="Collapsed"
                                TextWrapping="Wrap" Foreground="{StaticResource Accent}" AutomationProperties.LiveSetting="Assertive"/>
+                    <TextBlock x:Name="BackupStatus" DockPanel.Dock="Bottom" Margin="0,8,0,0" Visibility="Collapsed"
+                               TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                     <ListBox DockPanel.Dock="Left" x:Name="Entries" Width="258" SelectionChanged="SelectFavorite"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="收藏列表">
                         <ListBox.ItemTemplate>

@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     private (ReadingSource Source, Analysis Answer)? result;
     private Favorite[] rows = [];
     private bool libraryFailed;
+    private bool backingUp;
 
     public MainWindow()
     {
@@ -169,6 +170,38 @@ public partial class MainWindow : Window
             RefreshRows(() => favorites.Remove(item));
     }
 
+    private async void ExportBackup(object sender, RoutedEventArgs e)
+    {
+        if (libraryFailed || backingUp || rows.Length == 0) return;
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "备份全部收藏（明文，请使用新文件名）",
+            FileName = $"SelectEnglish-{DateTime.Now:yyyyMMdd-HHmmss}.json",
+            Filter = "JSON 备份 (*.json)|*.json", DefaultExt = ".json", OverwritePrompt = false
+        };
+        if (dialog.ShowDialog(this) != true || libraryFailed) return;
+        string path = dialog.FileName;
+        backingUp = true;
+        Backup.IsEnabled = false;
+        BackupStatus.Visibility = Visibility.Visible;
+        BackupStatus.Text = "正在备份全部收藏…";
+        try
+        {
+            int count = await Task.Run(() => favorites.ExportBackup(path));
+            BackupStatus.Text = $"已备份全部 {count} 条收藏。请妥善保管明文文件。";
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException
+                                      or InvalidDataException or ArgumentException or NotSupportedException)
+        {
+            BackupStatus.Text = "备份失败。请重新读取收藏，并选择可写位置及未使用的 JSON 文件名。";
+        }
+        finally
+        {
+            backingUp = false;
+            Backup.IsEnabled = !libraryFailed && rows.Length > 0;
+        }
+    }
+
     private void Reload(object sender, RoutedEventArgs e) => RefreshRows(favorites.Read);
 
     private bool RefreshRows(Func<Favorite[]> read)
@@ -196,6 +229,7 @@ public partial class MainWindow : Window
 
     private void Filter(object sender, TextChangedEventArgs? e)
     {
+        Backup.IsEnabled = !libraryFailed && !backingUp && rows.Length > 0;
         var selected = Entries.SelectedItem as Favorite;
         var query = Query.Text.Trim();
         var matches = rows.Where(row => row.Matches(query)).ToArray();
