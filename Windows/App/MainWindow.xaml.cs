@@ -25,8 +25,8 @@ public partial class MainWindow : Window
     {
         loader = new FavoriteLoader(favorites.Read);
         InitializeComponent();
-        Model.TextChanged += (_, _) => InvalidateWork();
-        KeyBox.PasswordChanged += (_, _) => InvalidateWork();
+        Model.TextChanged += (_, _) => SetupChanged();
+        KeyBox.PasswordChanged += (_, _) => SetupChanged();
         Tabs.SelectionChanged += (sender, e) =>
         {
             if (e.OriginalSource != Tabs) return;
@@ -136,9 +136,15 @@ public partial class MainWindow : Window
         Save.IsEnabled = false;
     }
 
-    private void EndpointChanged(object sender, TextChangedEventArgs e)
+    private void SetupChanged()
     {
         InvalidateWork();
+        SetupFeedback.Visibility = Visibility.Collapsed;
+    }
+
+    private void EndpointChanged(object sender, TextChangedEventArgs e)
+    {
+        SetupChanged();
         KeyBox.Clear();
     }
 
@@ -149,9 +155,25 @@ public partial class MainWindow : Window
 
     private void ReturnToReading(object sender, RoutedEventArgs e)
     {
+        var issue = ServiceSetup.Check(Endpoint.Text.Trim(), Model.Text.Trim(), KeyBox.Password, out _);
+        if (issue != null)
+        {
+            SetupFeedback.Text = issue.Message;
+            SetupFeedback.Visibility = Visibility.Visible;
+            Control field = issue.Field switch
+            {
+                SetupField.Endpoint => Endpoint,
+                SetupField.Model => Model,
+                _ => KeyBox
+            };
+            field.Focus();
+            field.BringIntoView();
+            return;
+        }
+        SetupFeedback.Visibility = Visibility.Collapsed;
         Tabs.SelectedIndex = 0;
         Source.Focus();
-        Status.Text = "按 Ctrl+Enter 翻译。服务信息将在首次请求时验证。";
+        if (!work.Busy) Status.Text = "格式检查通过，尚未验证服务。按 Ctrl+Enter 翻译。";
     }
 
     private async void Translate(object sender, RoutedEventArgs e)

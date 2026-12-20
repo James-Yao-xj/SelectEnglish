@@ -86,13 +86,18 @@
                         <TextBlock Text="连接你的 AI 服务" FontSize="23" Margin="0,0,0,14"/>
                         <TextBlock TextWrapping="Wrap" Text="请填写可信的 HTTPS Chat Completions 接口。点击翻译或使用全局快捷键时，原文和密钥将发送到该地址，可能产生费用。关闭应用后需重新填写。"/>
                         <Label Target="{Binding ElementName=Endpoint}" Content="完整接口地址" Margin="0,12,0,0"/>
-                        <TextBox x:Name="Endpoint" TextChanged="EndpointChanged"/>
+                        <TextBox x:Name="Endpoint" TextChanged="EndpointChanged" AutomationProperties.Name="完整 HTTPS 接口地址"
+                                 AutomationProperties.HelpText="以 /chat/completions 结尾，不含账号、查询参数或片段"/>
+                        <TextBlock Text="格式示例　https://provider.invalid/v1/chat/completions" TextWrapping="Wrap" FontSize="13" Margin="0,4,0,0"/>
                         <Label Target="{Binding ElementName=Model}" Content="模型名称"/>
-                        <TextBox x:Name="Model"/>
+                        <TextBox x:Name="Model" AutomationProperties.Name="模型名称"/>
                         <Label Target="{Binding ElementName=KeyBox}" Content="API 密钥"/>
-                        <PasswordBox x:Name="KeyBox" Padding="9"/>
+                        <PasswordBox x:Name="KeyBox" Padding="9" AutomationProperties.Name="API 密钥"/>
                         <TextBlock Margin="0,10" Text="修改接口地址将清空密钥。收藏以明文保存在本机，不自动同步。" TextWrapping="Wrap"/>
-                        <Button Content="返回阅读" HorizontalAlignment="Left" Click="ReturnToReading"/>
+                        <TextBlock x:Name="SetupFeedback" Visibility="Collapsed" Foreground="{StaticResource Accent}"
+                                   AutomationProperties.LiveSetting="Assertive" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        <Button Content="检查格式并返回阅读" HorizontalAlignment="Left" Click="ReturnToReading"/>
+                        <TextBlock Text="仅在本机检查格式，不联网，也不验证密钥是否有效。" Margin="0,6,0,0" FontSize="13" TextWrapping="Wrap"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
