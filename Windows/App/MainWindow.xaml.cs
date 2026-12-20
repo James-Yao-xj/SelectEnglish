@@ -349,14 +349,14 @@ public partial class MainWindow : Window
             int count = await Task.Run(() => favorites.ExportBackup(path));
             BackupStatus.Text = $"上次备份写入 {count} 条收藏。若期间有更改，请重新备份。请妥善保管明文文件。";
         }
-        catch (BackupDestinationExistsException collision)
+        catch (Exception error) when (error is BackupDestinationExistsException or BackupWriteException)
         {
-            BackupStatus.Text = collision.Message;
+            BackupStatus.Text = error.Message;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException
                                       or InvalidDataException or ArgumentException or NotSupportedException)
         {
-            BackupStatus.Text = "备份失败。请重新读取收藏，并选择可写位置及未使用的 JSON 文件名。";
+            BackupStatus.Text = "备份失败。请重新读取收藏，确认有可用的记录后再试。";
         }
         finally
         {

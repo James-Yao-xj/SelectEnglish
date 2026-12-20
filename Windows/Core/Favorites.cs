@@ -49,6 +49,11 @@ public sealed class BackupDestinationExistsException : IOException
     public BackupDestinationExistsException() : base("备份名称已被占用，请换一个新的 JSON 文件名。") { }
 }
 
+public sealed class BackupWriteException : IOException
+{
+    public BackupWriteException() : base("备份写入失败。请选择可写的文件夹和新文件名，并检查剩余空间。") { }
+}
+
 public sealed class Favorites(string directory)
 {
     private string FilePath => Path.IsPathFullyQualified(directory)
@@ -207,7 +212,12 @@ public sealed class Favorites(string directory)
         // Read the complete current snapshot, independent of any UI filter or stale selection.
         var snapshot = Read();
         if (snapshot.Length == 0) throw new InvalidDataException();
-        SaveSnapshot(destination, snapshot, Guid.NewGuid(), overwrite: false);
+        try { SaveSnapshot(destination, snapshot, Guid.NewGuid(), overwrite: false); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            // Only destination failures belong here. A failed library read needs different recovery.
+            throw new BackupWriteException();
+        }
         return snapshot.Length;
     }
 

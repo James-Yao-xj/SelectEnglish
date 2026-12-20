@@ -68,6 +68,25 @@ internal static class BackupChecks
             var sidecar = File.ReadAllBytes(file + ".lock");
             foreach (var invalid in new[] { "backup.json", file, file + ".lock", file + ":copy.json", output + ".txt" })
                 Reject(invalid);
+            var missing = Path.Combine(folder.FullName, "missing-private-folder");
+            var blocked = Path.Combine(folder.FullName, "blocked-private-folder");
+            File.WriteAllText(blocked, "keep");
+            foreach (var parent in new[] { missing, blocked })
+            {
+                var target = Path.Combine(parent, "private-name.json");
+                try { store.ExportBackup(target); throw new Exception("Exported to unavailable folder"); }
+                catch (BackupWriteException error)
+                {
+                    if (!error.Message.Contains("可写") || error.Message.Contains("private") ||
+                        error.Message.Contains(folder.FullName) || error.InnerException != null)
+                        throw new Exception("Missing safe backup write guidance");
+                }
+                if (Path.Exists(missing) || File.ReadAllText(blocked) != "keep" ||
+                    !original.SequenceEqual(File.ReadAllBytes(file)) || !sidecar.SequenceEqual(File.ReadAllBytes(file + ".lock")) ||
+                    folder.EnumerateFiles("*.tmp").Any())
+                    throw new Exception("Failed backup changed source, lock or destination");
+            }
+            Console.WriteLine("PASS: unavailable backup folders preserve source and give path-free guidance");
             if (store.ExportBackup(output) != 2 || !File.ReadAllBytes(output).SequenceEqual(original))
                 throw new Exception("Export lost fields or fresh rows");
             var longName = Path.Combine(folder.FullName, new string('a', 240) + ".json");
