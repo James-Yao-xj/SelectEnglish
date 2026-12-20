@@ -3,6 +3,8 @@ using System.Text.Json.Serialization;
 
 namespace SelectEnglish;
 
+internal enum FavoriteMatch : byte { None, Source, Translation, Explanation, Vocabulary, Expressions }
+
 public sealed record Favorite(Guid Id, DateTimeOffset Saved, string Source, Analysis Result)
 {
     // Match all v1 fields. DateTimeOffset equality ignores offsets and record
@@ -14,27 +16,29 @@ public sealed record Favorite(Guid Id, DateTimeOffset Saved, string Source, Anal
         Result.Vocabulary.AsSpan().SequenceEqual(answer.Vocabulary) &&
         Result.Expressions.AsSpan().SequenceEqual(answer.Expressions);
 
-    public bool Matches(string query) => Matches(query, default);
+    public bool Matches(string query) => FirstMatch(query, default) != FavoriteMatch.None;
 
-    internal bool Matches(string query, CancellationToken token)
+    internal FavoriteMatch FirstMatch(string query, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         bool Hit(string value) => value.Contains(query, StringComparison.OrdinalIgnoreCase);
-        if (query.Length == 0 || Hit(Source) || Hit(Result.Translation) || Hit(Result.SentenceExplanation))
-            return true;
+        if (Hit(Source)) return FavoriteMatch.Source;
+        if (Hit(Result.Translation)) return FavoriteMatch.Translation;
+        if (Hit(Result.SentenceExplanation)) return FavoriteMatch.Explanation;
         // A single saved row can exceed the provider's current 8/5 limits.
         int scanned = 0;
         foreach (var word in Result.Vocabulary)
         {
             if ((++scanned & 63) == 0) token.ThrowIfCancellationRequested();
-            if (Hit(word.Word) || Hit(word.Meaning) || Hit(word.PartOfSpeech)) return true;
+            if (Hit(word.Word) || Hit(word.Meaning) || Hit(word.PartOfSpeech)) return FavoriteMatch.Vocabulary;
         }
         foreach (var phrase in Result.Expressions)
         {
             if ((++scanned & 63) == 0) token.ThrowIfCancellationRequested();
-            if (Hit(phrase.Phrase) || Hit(phrase.Meaning) || Hit(phrase.Usage) || Hit(phrase.Example)) return true;
+            if (Hit(phrase.Phrase) || Hit(phrase.Meaning) || Hit(phrase.Usage) || Hit(phrase.Example))
+                return FavoriteMatch.Expressions;
         }
-        return false;
+        return FavoriteMatch.None;
     }
 }
 

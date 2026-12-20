@@ -12,6 +12,21 @@ internal static class SearchChecks
             if (!row.Matches(query)) throw new Exception("Lost searchable field");
         foreach (var query in new[] { "café", "🐈译文", "fixed  phrase", row.Id.ToString() })
             if (row.Matches(query)) throw new Exception("Search changed field or comparison boundaries");
+        foreach (var (query, section) in new[] {
+            ("🐈", FavoriteMatch.Source), ("译文", FavoriteMatch.Translation),
+            ("EXPLANATION", FavoriteMatch.Explanation), ("abu", FavoriteMatch.Vocabulary),
+            ("noun", FavoriteMatch.Vocabulary), ("生词含义", FavoriteMatch.Vocabulary),
+            ("fixed ph", FavoriteMatch.Expressions), ("短语含义", FavoriteMatch.Expressions),
+            ("usage", FavoriteMatch.Expressions), ("last example", FavoriteMatch.Expressions),
+            ("missing", FavoriteMatch.None)
+        })
+            if (row.FirstMatch(query, default) != section) throw new Exception("Incorrect search section");
+        var overlap = row with { Result = row.Result with { Translation = "猫", SentenceExplanation = "猫 noun" } };
+        if (overlap.FirstMatch("猫", default) != FavoriteMatch.Translation ||
+            overlap.FirstMatch("noun", default) != FavoriteMatch.Explanation ||
+            (overlap with { Source = "猫" }).FirstMatch("猫", default) != FavoriteMatch.Source)
+            throw new Exception("Search field priority changed");
+        Console.WriteLine("PASS: first search section, nested fields and priority");
         // Cancellation checkpoints must not truncate larger historical lists.
         using var active = new CancellationTokenSource();
         foreach (int count in new[] { 63, 64, 65, 129 })

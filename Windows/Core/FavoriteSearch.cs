@@ -26,7 +26,7 @@ public sealed class FavoriteSearch
     }
 
     internal static Favorite[] Filter(Favorite[] rows, string query, CancellationToken token) =>
-        rows.Where(row => row.Matches(query, token)).ToArray();
+        rows.Where(row => row.FirstMatch(query, token) != FavoriteMatch.None).ToArray();
 
     public readonly record struct Neighbors(Guid? Next, Guid? Previous);
 
