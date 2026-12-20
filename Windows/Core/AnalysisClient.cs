@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Runtime.CompilerServices;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
@@ -84,8 +85,8 @@ public sealed class AnalysisClient : IDisposable
                 if (data.Length + size > BodyLimit) throw new ServiceError("AI 响应超过 8 MiB，请缩短选文。");
                 data.Write(block, 0, size);
             }
-            data.Position = 0;
-            var result = Decode(data, source, ct);
+            // The document borrows only the written bytes until Decode disposes it.
+            var result = Decode(data.GetBuffer().AsMemory(0, (int)data.Length), source, ct);
             ct.ThrowIfCancellationRequested();
             return result;
         }
@@ -104,8 +105,11 @@ public sealed class AnalysisClient : IDisposable
 
     private sealed class ServiceError(string message) : InvalidOperationException(message) { }
 
-    private static Analysis Decode(Stream data, string source, CancellationToken ct)
+    private static Analysis Decode(ReadOnlyMemory<byte> data, string source, CancellationToken ct)
     {
+        // The stream overload previously consumed a single leading UTF-8 BOM.
+        var bom = Encoding.UTF8.Preamble;
+        if (data.Span.StartsWith(bom)) data = data[bom.Length..];
         using var envelope = JsonDocument.Parse(data, new JsonDocumentOptions { AllowDuplicateProperties = false });
         string? first = null;
         foreach (var choice in envelope.RootElement.GetProperty("choices").EnumerateArray())

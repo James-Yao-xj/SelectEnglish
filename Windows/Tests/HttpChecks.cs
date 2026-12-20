@@ -180,6 +180,10 @@ internal static class HttpChecks
         await ExpectFormatError(Envelope("```json\n" + Key));
         handler.Bytes = [0xef, 0xbb, 0xbf, .. Envelope(validJson)];
         if ((await Send()).Translation != analysis.Translation) throw new Exception("Lost UTF-8 BOM support");
+        await ExpectFormatError([0xef, 0xbb, 0xbf, .. handler.Bytes]);
+        await ExpectFormatError([0xef, 0xbb, 0xbf]);
+        await ExpectFormatError([0xef, 0xbb]);
+        await ExpectFormatError([]);
         Console.WriteLine("PASS: malformed envelope, trailing choice, encoding, fixed guidance and BOM");
         handler.Bytes = Encoding.UTF8.GetBytes(validEnvelope.Insert(1, "\"choices\":[],"));
         await Reject(Send());
