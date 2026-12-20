@@ -6,6 +6,13 @@ public sealed record ReadingSource(string Text)
 {
     public const int Limit = 20_000;
 
+    public static string? InputProblem(string text)
+    {
+        if (text is { Length: > Limit } || string.IsNullOrWhiteSpace(text))
+            return "请选中非空英文，长度上限为 20,000 个 UTF-16 单元。";
+        return Analysis.ValidText(text) ? null : "原文包含空字符或不完整的字符，请重新选取。";
+    }
+
     public string LengthHint() => Text.Length > Limit
         ? FormattableString.Invariant($"超出 {Text.Length - Limit:N0} 个 UTF-16 单元，请缩短原文")
         : FormattableString.Invariant($"{Text.Length:N0} / {Limit:N0} UTF-16 单元");

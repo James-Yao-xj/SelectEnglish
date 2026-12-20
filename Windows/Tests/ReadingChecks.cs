@@ -21,6 +21,11 @@ internal static class ReadingChecks
             new ReadingSource(" e\u0301🐈 ").LengthHint() != "6 / 20,000 UTF-16 单元" ||
             new ReadingSource(new string(' ', 22000)).LengthHint() != "超出 2,000 个 UTF-16 单元，请缩短原文")
             throw new Exception("Length hint changed the raw UTF-16 budget");
+        if (ReadingSource.InputProblem(exact.Text) != null || ReadingSource.InputProblem(original) != null)
+            throw new Exception("Valid raw input rejected");
+        foreach (var invalid in new[] { "", " \r\n", displayed, "private\0text", "private\ud800" })
+            if (ReadingSource.InputProblem(invalid) is not { Length: > 0 } problem || problem.Contains("private"))
+                throw new Exception("Missing or unredacted input guidance");
         Console.WriteLine("PASS: exact captured length, edited CRLF, emoji and oversized drafts");
 
         var rendered = original.Replace("\r\n", "\n");

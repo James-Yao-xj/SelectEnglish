@@ -95,3 +95,5 @@ Exercise the provider option with a terminal in-memory handler. Compare the exac
 
 ## Source length
 The reading header has no indicator before submit. Use one UTF-16 limit for UIA, HTTP and the counter. Format the current submission candidate's raw string length, including CR/LF and surrogate pairs. Refresh on initialization, edits and after assigning a captured source even if the displayed text did not change. No per-edit normalization or text scanning, MaxLength, truncation or submission side effects.
+
+Source review found that manual submission of blank or oversized drafts reads the session password before the transport rejects the text. Reuse the same fixed preflight before any WPF settings access. Retain transport checks for direct callers and exact display mismatch rejection for captures.

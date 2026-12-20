@@ -236,15 +236,17 @@ public partial class MainWindow : Window
         using var request = work.TryBeginTranslation();
         if (request == null) return;
         var source = CurrentSource;
-        bool retry = source.CanRetainAnswer(displayedSource, Source.Text);
-        if (!retry) ClearAnswer();
-        if (!source.MatchesDisplay(Source.Text))
+        var problem = ReadingSource.InputProblem(source.Text);
+        if (problem != null || !source.MatchesDisplay(Source.Text))
         {
             if (!request.TryFinish()) return;
+            ClearAnswer();
             UpdateReadingControls();
-            Status.Text = "无法完整显示原文，已停止发送。请重新选取或手动输入。";
+            Status.Text = problem ?? "无法完整显示原文，已停止发送。请重新选取或手动输入。";
             return;
         }
+        bool retry = source.CanRetainAnswer(displayedSource, Source.Text);
+        if (!retry) ClearAnswer();
         UpdateReadingControls();
         Status.Text = retry ? "正在重新分析，当前显示上次结果。" : "正在分析…";
         Analysis answer;
