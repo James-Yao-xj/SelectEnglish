@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -161,6 +162,30 @@ public sealed class AnalysisClient : IDisposable
 
     private sealed class ServiceError(string message) : InvalidOperationException(message) { }
 
+    // The envelope parser checked JSON syntax, but string decoding still has to
+    // reject malformed UTF-8 and unpaired surrogate escapes in unused choices.
+    private static void ValidateExtraContent(JsonElement content)
+    {
+        if (content.ValueKind != JsonValueKind.String) throw new JsonException();
+        var raw = JsonMarshal.GetRawUtf8Value(content);
+        if (!raw.Contains((byte)'\\'))
+        {
+            if (!Utf8.IsValid(raw)) throw new JsonException();
+            return;
+        }
+
+        // Unescaping never expands UTF-8. Bound scratch space per call, not per loop.
+        const int scratchSize = 1024;
+        if (raw.Length > scratchSize)
+        {
+            _ = content.GetString();
+            return;
+        }
+        var reader = new Utf8JsonReader(raw);
+        if (!reader.Read()) throw new JsonException();
+        reader.CopyString(stackalloc byte[scratchSize]);
+    }
+
     private static Analysis Decode(ReadOnlyMemory<byte> data, string source, CancellationToken ct)
     {
         // The stream overload previously consumed a single leading UTF-8 BOM.
@@ -171,8 +196,9 @@ public sealed class AnalysisClient : IDisposable
         foreach (var choice in envelope.RootElement.GetProperty("choices").EnumerateArray())
         {
             ct.ThrowIfCancellationRequested();
-            var content = choice.GetProperty("message").GetProperty("content").GetString() ?? throw new JsonException();
-            first ??= content;
+            var content = choice.GetProperty("message").GetProperty("content");
+            if (first == null) first = content.GetString() ?? throw new JsonException();
+            else ValidateExtraContent(content);
         }
         var payload = (first ?? throw new JsonException()).AsSpan().Trim();
         if (payload.StartsWith("```", StringComparison.Ordinal))
