@@ -44,8 +44,11 @@
                         <Button DockPanel.Dock="Right" Content="重新读取" Click="Reload"/>
                         <Button DockPanel.Dock="Right" x:Name="Backup" Content="备份全部" Click="ExportBackup"
                                 IsEnabled="False" ToolTip="将全部收藏导出为明文 JSON，不受搜索条件影响，不覆盖已有文件"/>
-                        <TextBox x:Name="Query" Margin="0,0,10,0" TextChanged="Filter" AutomationProperties.Name="搜索收藏" ToolTip="搜索原文、译文或讲解"/>
+                        <TextBox x:Name="Query" Margin="0,0,10,0" TextChanged="Filter" AutomationProperties.Name="搜索收藏" AutomationProperties.AcceleratorKey="Ctrl+F"
+                                 ToolTip="搜索原文、译文或讲解 (Ctrl+F) · ↓ 进入结果 · Esc 清空"/>
                     </DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" FontSize="13" TextWrapping="Wrap"
+                               Text="Ctrl+F 搜索　 ↓ 进入列表　 Enter 阅读详情　 Esc 返回列表或清空搜索"/>
                     <TextBlock x:Name="SearchStatus" DockPanel.Dock="Top" Margin="0,0,0,8"
                                AutomationProperties.LiveSetting="Polite"/>
                     <TextBlock x:Name="LibraryWarning" DockPanel.Dock="Top" Margin="0,0,0,12" Visibility="Collapsed"

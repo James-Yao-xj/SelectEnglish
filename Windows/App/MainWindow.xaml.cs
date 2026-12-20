@@ -45,10 +45,48 @@ public partial class MainWindow : Window
                 InvalidateWork();
                 return;
             }
+            if (Library.IsSelected)
+            {
+                NavigateLibrary(e);
+                return;
+            }
             if (Tabs.SelectedIndex != 0 || e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.Control) return;
             e.Handled = true;
             if (!e.IsRepeat) Translate(this, e);
         };
+    }
+
+    private void NavigateLibrary(KeyEventArgs e)
+    {
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F)
+        {
+            e.Handled = true;
+            Query.Focus();
+            Query.SelectAll();
+            return;
+        }
+        if (Keyboard.Modifiers != ModifierKeys.None || e.IsRepeat) return;
+        if (Query.IsKeyboardFocusWithin && e.Key == Key.Escape && Query.Text.Length > 0)
+        {
+            e.Handled = true;
+            Query.Clear();
+            return;
+        }
+        if (!Entries.IsEnabled || Entries.SelectedItem is not Favorite selected) return;
+        if (Entries.IsKeyboardFocusWithin && e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            Detail.Focus();
+        }
+        else if ((Query.IsKeyboardFocusWithin && e.Key == Key.Down) ||
+                 (Detail.IsKeyboardFocusWithin && e.Key == Key.Escape))
+        {
+            e.Handled = true;
+            Entries.ScrollIntoView(selected);
+            // Realize a virtualized row only on explicit navigation, never after a background refresh.
+            if (Entries.ItemContainerGenerator.ContainerFromItem(selected) is null) Entries.UpdateLayout();
+            if (Entries.ItemContainerGenerator.ContainerFromItem(selected) is ListBoxItem item) item.Focus();
+        }
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -269,6 +307,7 @@ public partial class MainWindow : Window
         Entries.ItemsSource = matches;
         Entries.SelectedItem = FavoriteSearch.Select(matches, selected);
         Entries.IsEnabled = true;
+        if (Entries.SelectedItem is Favorite current) Entries.ScrollIntoView(current);
         DeleteEntry.IsEnabled = CanDelete;
         if (matches.Length == 0) Detail.Text = rows.Length != 0 ? "没有匹配项。"
             : libraryFailed ? "收藏暂时不可用。" : "还没有收藏。";
