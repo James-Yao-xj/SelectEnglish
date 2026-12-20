@@ -174,9 +174,7 @@ public partial class MainWindow : Window
     {
         var selected = Entries.SelectedItem as Favorite;
         var query = Query.Text.Trim();
-        var matches = rows.Where(row => query.Length == 0 ||
-            row.Source.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-            Format(row.Result).Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+        var matches = rows.Where(row => row.Matches(query)).ToArray();
         Entries.ItemsSource = matches;
         Entries.SelectedItem = matches.FirstOrDefault(row => row.Id == selected?.Id) ?? matches.FirstOrDefault();
         if (matches.Length == 0) Detail.Text = rows.Length == 0 ? "还没有收藏。" : "没有匹配项。";

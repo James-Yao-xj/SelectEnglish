@@ -42,8 +42,8 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel Margin="6,7" Width="210">
-                                    <TextBlock Text="{Binding Source}" TextTrimming="CharacterEllipsis" FontWeight="Bold"/>
-                                    <TextBlock Text="{Binding Result.Translation}" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding Source}" TextTrimming="CharacterEllipsis" MaxHeight="24" FontWeight="Bold"/>
+                                    <TextBlock Text="{Binding Result.Translation}" TextTrimming="CharacterEllipsis" MaxHeight="24"/>
                                     <TextBlock Text="{Binding Saved, StringFormat={}{0:yyyy-MM-dd HH:mm} UTC}" FontSize="12"/>
                                 </StackPanel>
                             </DataTemplate>

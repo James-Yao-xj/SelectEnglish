@@ -9,6 +9,8 @@ try
     var result = new Analysis("好奇心", "例句", [new("curiosity", "n", "好奇心")], []);
     const string sample = "  cafe\u0301 🐈\r\n";
     var saved = first.Add(sample, result).Single();
+    if (saved.Matches("生词") || !saved.Matches("CURIOSITY") || !saved.Matches("好奇心") ||
+        !saved.Matches("🐈") || !saved.Matches("")) throw new Exception("field search");
     second.Add(sample, result);
     if (first.Remove(saved).Single().Source != sample) throw new Exception("raw source");
     try { first.Remove(saved); throw new Exception("stale delete"); }
