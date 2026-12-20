@@ -6,6 +6,10 @@ namespace SelectEnglish;
 
 internal static class PublishChecks
 {
+    // GetProperty otherwise selects the last occurrence of an ambiguous declaration.
+    internal static JsonDocument ParseManifest(byte[] bytes) =>
+        JsonDocument.Parse(bytes, new JsonDocumentOptions { AllowDuplicateProperties = false });
+
     public static void Verify(string directory)
     {
         var files = new DirectoryInfo(directory).EnumerateFiles()
@@ -25,7 +29,7 @@ internal static class PublishChecks
             headers.PEHeader is not { Magic: PEMagic.PE32Plus, Subsystem: Subsystem.WindowsGui })
             throw new InvalidDataException("Expected a Windows x64 GUI executable");
 
-        using var config = JsonDocument.Parse(File.ReadAllBytes(Require("SelectEnglish.runtimeconfig.json")));
+        using var config = ParseManifest(File.ReadAllBytes(Require("SelectEnglish.runtimeconfig.json")));
         var options = config.RootElement.GetProperty("runtimeOptions");
         var frameworks = options.GetProperty("includedFrameworks").EnumerateArray()
             .Select(f => f.GetProperty("name").GetString()).ToHashSet();
@@ -33,7 +37,7 @@ internal static class PublishChecks
             !frameworks.Contains("Microsoft.NETCore.App") || !frameworks.Contains("Microsoft.WindowsDesktop.App"))
             throw new InvalidDataException("Expected self-contained .NET 10 desktop runtime");
 
-        using var deps = JsonDocument.Parse(File.ReadAllBytes(Require("SelectEnglish.deps.json")));
+        using var deps = ParseManifest(File.ReadAllBytes(Require("SelectEnglish.deps.json")));
         const string target = ".NETCoreApp,Version=v10.0/win-x64";
         if (deps.RootElement.GetProperty("runtimeTarget").GetProperty("name").GetString() != target)
             throw new InvalidDataException("Unexpected publish target");

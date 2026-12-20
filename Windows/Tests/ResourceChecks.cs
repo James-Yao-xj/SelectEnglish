@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
+using System.Text.Json;
 
 namespace SelectEnglish;
 
@@ -30,6 +31,20 @@ internal static class ResourceChecks
 
     public static void Run()
     {
+        foreach (var bytes in new[]
+        {
+            """{"runtimeOptions":{},"runtimeOptions":{}}"""u8.ToArray(),
+            """{"targets":{"app":{"runtime":{},"runtim\u0065":{}}}}"""u8.ToArray()
+        })
+        {
+            try
+            {
+                using var document = PublishChecks.ParseManifest(bytes);
+                throw new Exception("Duplicate publish declaration accepted");
+            }
+            catch (JsonException) { }
+        }
+        Console.WriteLine("PASS: duplicate publish fields including nested escaped names rejected");
         var root = Directory.CreateTempSubdirectory();
         try
         {
