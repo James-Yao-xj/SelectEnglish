@@ -5,11 +5,18 @@ public sealed class FavoriteSearch
 {
     private readonly ReadingWork requests = new();
     private Guid? beforeMiss;
+    private Results? published;
+    internal sealed record Results(Favorite[] Rows, List<FavoriteMatch> Sections);
     public bool Busy => requests.Busy;
-    public void Cancel() => requests.Cancel();
+    public void Cancel()
+    {
+        published = null;
+        requests.Cancel();
+    }
 
     public async Task<Favorite[]?> FindAsync(Favorite[] rows, string input, bool typing)
     {
+        published = null;
         using var request = requests.Begin();
         var token = request.Token;
         var query = input.Trim();
@@ -20,13 +27,44 @@ public sealed class FavoriteSearch
         {
             if (typing) await Task.Delay(90, token);
             var matches = await Task.Run(() => Filter(rows, query, token), token);
-            return request.TryFinish() ? matches : null;
+            if (!request.TryFinish()) return null;
+            published = matches;
+            return matches.Rows;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { return null; }
     }
 
-    internal static Favorite[] Filter(Favorite[] rows, string query, CancellationToken token) =>
-        rows.Where(row => row.FirstMatch(query, token) != FavoriteMatch.None).ToArray();
+    internal static Results Filter(Favorite[] rows, string query, CancellationToken token)
+    {
+        List<FavoriteMatch> sections = [];
+        IEnumerable<Favorite> Hits()
+        {
+            foreach (var row in rows)
+            {
+                var section = row.FirstMatch(query, token);
+                if (section == FavoriteMatch.None) continue;
+                sections.Add(section);
+                yield return row;
+            }
+        }
+        return new Results(Hits().ToArray(), sections);
+    }
+
+    public string MatchHint(Favorite[]? visible, int index, Favorite? selected)
+    {
+        if (published is not { } result || !ReferenceEquals(result.Rows, visible) ||
+            (uint)index >= (uint)result.Rows.Length || !ReferenceEquals(result.Rows[index], selected))
+            return "";
+        return result.Sections[index] switch
+        {
+            FavoriteMatch.Source => "匹配原文",
+            FavoriteMatch.Translation => "匹配译文",
+            FavoriteMatch.Explanation => "匹配整句解释",
+            FavoriteMatch.Vocabulary => "匹配生词",
+            FavoriteMatch.Expressions => "匹配固定表达",
+            _ => ""
+        };
+    }
 
     public readonly record struct Neighbors(Guid? Next, Guid? Previous);
 
