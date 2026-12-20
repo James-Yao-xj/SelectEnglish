@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 [assembly: InternalsVisibleTo("Tests")]
@@ -23,8 +24,30 @@ public sealed class AnalysisClient : IDisposable
 
     private static readonly JsonSerializerOptions PayloadFormat = new(JsonSerializerDefaults.Web)
     {
-        AllowDuplicateProperties = false
+        AllowDuplicateProperties = false,
+        Converters = { new ProviderArray<Vocabulary>(8), new ProviderArray<Expression>(5) }
     };
+
+    // Provider-only: reject the first excess row before constructing it.
+    // Saved analyses use independent options and have no such row limits.
+    private sealed class ProviderArray<T>(int limit) : JsonConverter<T[]> where T : class
+    {
+        public override T[] Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
+        {
+            if (reader.TokenType != JsonTokenType.StartArray) throw new JsonException();
+            List<T> rows = new(limit);
+            while (reader.Read())
+            {
+                if (reader.TokenType == JsonTokenType.EndArray) return rows.ToArray();
+                if (rows.Count == limit) throw new JsonException();
+                rows.Add(JsonSerializer.Deserialize<T>(ref reader, options) ?? throw new JsonException());
+            }
+            throw new JsonException();
+        }
+
+        public override void Write(Utf8JsonWriter writer, T[] value, JsonSerializerOptions options) =>
+            throw new NotSupportedException();
+    }
 
     private readonly HttpClient http;
     public AnalysisClient() : this(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }) { }
@@ -129,8 +152,7 @@ public sealed class AnalysisClient : IDisposable
         var result = JsonSerializer.Deserialize<Analysis>(payload, PayloadFormat) ?? throw new JsonException();
         static string Normalize(string text) => Regex.Replace(text.Trim(), @"\s+", " ").Normalize();
         var original = Normalize(source);
-        if (result.Vocabulary is not { Length: <= 8 } || result.Expressions is not { Length: <= 5 } ||
-            !result.HasCompleteText() ||
+        if (!result.HasCompleteText() ||
             result.Vocabulary.Any(v => !SourceForm.Contains(original, Normalize(v.Word))) ||
             result.Expressions.Any(e => !SourceForm.Contains(original, Normalize(e.Phrase))))
             throw new JsonException();
