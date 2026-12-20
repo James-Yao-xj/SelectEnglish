@@ -114,6 +114,16 @@ internal static class HistoryChecks
         }
         var rows = JsonNode.Parse(original)!;
         var row = rows[1]!;
+        // Leave the selected first row intact. An invalid neighbor must still block deletion.
+        var timestamp = row["Saved"];
+        foreach (var badTime in new[] { "2023-02-29T00:00:00Z", "2024-02-29T01:00:00+14:01",
+                                        "0001-01-01T00:00:00+00:01", "9999-12-31T23:59:59-01:00",
+                                        "2024-02-29T24:00:00Z" })
+        {
+            row["Saved"] = badTime;
+            yield return JsonSerializer.SerializeToUtf8Bytes(rows);
+        }
+        row["Saved"] = timestamp;
         var result = row["Result"]!;
         foreach (var node in new[] { row, result, result["Vocabulary"]![0]!, result["Expressions"]![0]! })
         {
