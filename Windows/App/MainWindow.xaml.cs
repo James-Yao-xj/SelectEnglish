@@ -14,7 +14,7 @@ public partial class MainWindow : Window
     private SelectionHotkey? hotkey;
     private readonly ReadingWork work = new();
     private ReadingSource? captured;
-    private (ReadingSource Source, Analysis Answer)? result;
+    private readonly FavoriteWriter writer = new();
     private readonly FavoriteLoader loader;
     private readonly FavoriteSearch search = new();
     private Favorite[] rows = [];
@@ -132,7 +132,7 @@ public partial class MainWindow : Window
         InvalidateWork();
         Output.Clear();
         captured = null;
-        result = null;
+        writer.Current = null;
         Save.IsEnabled = false;
     }
 
@@ -157,7 +157,7 @@ public partial class MainWindow : Window
     private async void Translate(object sender, RoutedEventArgs e)
     {
         InvalidateWork();
-        result = null;
+        writer.Current = null;
         Save.IsEnabled = false;
         Output.Clear();
         var source = captured ?? new ReadingSource(Source.Text);
@@ -185,9 +185,9 @@ public partial class MainWindow : Window
 
         if (!request.TryFinish()) return;
         Stop.IsEnabled = false;
-        result = (source, answer);
+        writer.Current = new(source, answer);
         Output.Text = Format(answer);
-        Save.IsEnabled = true;
+        Save.IsEnabled = writer.CanSave;
         Status.Text = "分析完成，可收藏本次结果。";
     }
 
@@ -199,26 +199,22 @@ public partial class MainWindow : Window
                $"\n\n整句解释\n{a.SentenceExplanation}\n\n固定表达\n{string.Join("\n\n", phrases.DefaultIfEmpty("无"))}";
     }
 
-    private void SaveFavorite(object sender, RoutedEventArgs e)
+    private async void SaveFavorite(object sender, RoutedEventArgs e)
     {
-        if (result is { } saved && saved.Source.MatchesDisplay(Source.Text) &&
-            WriteRows(() => favorites.Add(saved.Source.Text, saved.Answer)))
-        {
-            Save.IsEnabled = false;
-            Status.Text = "已保存到本机收藏。";
-        }
+        if (writer.CanSave && writer.Current is { } saved && saved.Source.MatchesDisplay(Source.Text))
+            await WriteRowsAsync(() => favorites.Add(saved.Source.Text, saved.Answer), saved);
     }
 
-    private bool CanDelete => Library.IsSelected && !libraryFailed && !loader.Busy && !search.Busy &&
+    private bool CanDelete => Library.IsSelected && !writer.Busy && !libraryFailed && !loader.Busy && !search.Busy &&
                               Entries.SelectedItem is Favorite;
 
-    private void RemoveFavorite(object sender, RoutedEventArgs e)
+    private async void RemoveFavorite(object sender, RoutedEventArgs e)
     {
         if (CanDelete && Entries.SelectedItem is Favorite item &&
             MessageBox.Show(this, "删除选中的收藏？", "我的收藏", MessageBoxButton.YesNo,
                 MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes &&
             CanDelete && ReferenceEquals(Entries.SelectedItem, item))
-            WriteRows(() => favorites.Remove(item));
+            await WriteRowsAsync(() => favorites.Remove(item), null);
     }
 
     private async void ExportBackup(object sender, RoutedEventArgs e)
@@ -249,31 +245,40 @@ public partial class MainWindow : Window
         finally
         {
             backingUp = false;
+            if (!writer.Busy) CloseNotice.Visibility = Visibility.Collapsed;
             Backup.IsEnabled = CanBackup;
         }
     }
 
-    private bool CanBackup => !libraryFailed && !loader.Busy && !backingUp && rows.Length > 0;
+    private bool CanBackup => !writer.Busy && !libraryFailed && !loader.Busy && !backingUp && rows.Length > 0;
 
     private async void Reload(object sender, RoutedEventArgs e)
     {
+        if (writer.Busy) return;
         search.Cancel();
         Entries.IsEnabled = DeleteEntry.IsEnabled = Backup.IsEnabled = false;
         SearchStatus.Text = "正在读取收藏…";
         await loader.ReloadAsync(ApplyRows);
     }
 
-    private bool WriteRows(Func<Favorite[]> write)
+    private async Task WriteRowsAsync(Func<Favorite[]> write, FavoriteWriter.Candidate? saving)
     {
         loader.Cancel();
-        Favorite[]? updated;
-        try { updated = write(); }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+        search.Cancel();
+        Save.IsEnabled = Entries.IsEnabled = DeleteEntry.IsEnabled = false;
+        RefreshLibrary.IsEnabled = Backup.IsEnabled = false;
+        StorageStatus.Visibility = Visibility.Visible;
+        StorageStatus.Text = saving != null ? "正在保存收藏…" : "正在删除收藏…";
+        SearchStatus.Text = "正在更新收藏…";
+        await writer.WriteAsync(write, saving, updated =>
         {
-            updated = null;
-        }
-        ApplyRows(updated);
-        return updated != null;
+            if (!backingUp) CloseNotice.Visibility = Visibility.Collapsed;
+            RefreshLibrary.IsEnabled = true;
+            Save.IsEnabled = writer.CanSave;
+            StorageStatus.Text = updated == null ? "收藏未更新。请检查文件或稍后重试。"
+                : saving != null ? "已保存一条收藏。" : "已删除一条收藏。";
+            ApplyRows(updated);
+        });
     }
 
     private void ApplyRows(Favorite[]? snapshot)
@@ -290,14 +295,13 @@ public partial class MainWindow : Window
                 ? "无法读取最新收藏。请检查文件和访问权限，再点“重新读取”。"
                 : "操作失败。当前显示上次读取的收藏，可能已过期。请重新读取。";
             LibraryWarning.Visibility = Visibility.Visible;
-            if (!Library.IsSelected) Status.Text = "收藏文件正忙、损坏或已变化。请检查文件后重新读取。";
         }
         Filter(this, null);
     }
 
     private async void Filter(object sender, TextChangedEventArgs? e)
     {
-        if (!Library.IsSelected || loader.Busy) return;
+        if (!Library.IsSelected || loader.Busy || writer.Busy) return;
         Backup.IsEnabled = CanBackup;
         var selected = (Entries.SelectedItem as Favorite)?.Id;
         Entries.IsEnabled = DeleteEntry.IsEnabled = false;
@@ -319,6 +323,14 @@ public partial class MainWindow : Window
     {
         DeleteEntry.IsEnabled = CanDelete;
         Detail.Text = Entries.SelectedItem is Favorite item ? item.Source + "\n\n" + Format(item.Result) : "";
+    }
+
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (!writer.Busy && !backingUp) return;
+        e.Cancel = true;
+        CloseNotice.Visibility = Visibility.Visible;
     }
 
     protected override void OnClosed(EventArgs e)

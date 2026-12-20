@@ -20,6 +20,11 @@
                        AutomationProperties.LiveSetting="Polite" Foreground="{StaticResource Accent}"
                        Text="先在 AI 设置填写服务信息。仅在本次运行期间保留。"/>
         </DockPanel>
+        <TextBlock x:Name="CloseNotice" DockPanel.Dock="Bottom" Visibility="Collapsed" Margin="0,8,0,0"
+                   TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"
+                   Text="正在写入收藏或备份，请在完成后再次关闭窗口。"/>
+        <TextBlock x:Name="StorageStatus" DockPanel.Dock="Bottom" Visibility="Collapsed" Margin="0,8,0,0"
+                   TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
         <TabControl x:Name="Tabs" Background="#FFFDF9" Padding="18" BorderBrush="#C7C6C0">
             <TabItem Header="阅读">
                 <DockPanel>
@@ -41,7 +46,7 @@
                 <DockPanel>
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
                         <Button x:Name="DeleteEntry" IsEnabled="False" DockPanel.Dock="Right" Content="删除所选" Click="RemoveFavorite"/>
-                        <Button DockPanel.Dock="Right" Content="重新读取" Click="Reload"/>
+                        <Button DockPanel.Dock="Right" x:Name="RefreshLibrary" Content="重新读取" Click="Reload"/>
                         <Button DockPanel.Dock="Right" x:Name="Backup" Content="备份全部" Click="ExportBackup"
                                 IsEnabled="False" ToolTip="将全部收藏导出为明文 JSON，不受搜索条件影响，不覆盖已有文件"/>
                         <TextBox x:Name="Query" Margin="0,0,10,0" TextChanged="Filter" AutomationProperties.Name="搜索收藏" AutomationProperties.AcceleratorKey="Ctrl+F"
