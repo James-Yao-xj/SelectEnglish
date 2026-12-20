@@ -6,7 +6,7 @@ namespace SelectEnglish;
 public static class FavoritePreview
 {
     public static string SavedTime(DateTimeOffset saved) =>
-        saved.ToString("yyyy-MM-dd HH:mm zzz", CultureInfo.InvariantCulture);
+        saved.ToString("yyyy-MM-dd HH:mm:ss zzz", CultureInfo.InvariantCulture);
 
     public static string AccessibleName(Favorite row) =>
         $"原文 {SingleLine(row.Source)}，译文 {SingleLine(row.Result.Translation)}，收藏时间 {SavedTime(row.Saved)}";

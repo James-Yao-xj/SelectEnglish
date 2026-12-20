@@ -52,10 +52,19 @@ internal static class PreviewChecks
         var first = row with { Saved = saved, Source = "  cafe\u0301\r\n🐈 " };
         var second = first with { Id = Guid.NewGuid(), Result = first.Result with { Translation = "另一译文" } };
         var later = first with { Id = Guid.NewGuid(), Saved = saved.AddMinutes(1) };
-        if (FavoritePreview.AccessibleName(first) != "原文 cafe\u0301 🐈，译文 例 子，收藏时间 2026-12-20 23:59 +05:45" ||
+        var rapid = first with { Id = Guid.NewGuid(), Saved = saved.AddSeconds(1) };
+        if (FavoritePreview.AccessibleName(first) == FavoritePreview.AccessibleName(rapid) ||
+            FavoritePreview.DeletePrompt(first) == FavoritePreview.DeletePrompt(rapid))
+            throw new Exception("Duplicate previews hid different save seconds");
+        var tied = first with { Id = Guid.NewGuid(), Saved = saved.AddMilliseconds(1) };
+        if (FavoritePreview.AccessibleName(first) != FavoritePreview.AccessibleName(tied) ||
+            FavoritePreview.DeletePrompt(first) != FavoritePreview.DeletePrompt(tied) ||
+            first.SameSnapshot(tied) || FavoriteSearch.Select([first, tied], tied.Id)?.Id != tied.Id)
+            throw new Exception("Same-second labels became row identity");
+        if (FavoritePreview.AccessibleName(first) != "原文 cafe\u0301 🐈，译文 例 子，收藏时间 2026-12-20 23:59:58 +05:45" ||
             !FavoritePreview.AccessibleName(second).Contains("另一译文") ||
-            !FavoritePreview.AccessibleName(later).EndsWith("2026-12-21 00:00 +05:45", StringComparison.Ordinal) ||
-            FavoritePreview.SavedTime(saved.ToOffset(TimeSpan.FromHours(-4))) != "2026-12-20 14:14 -04:00")
+            !FavoritePreview.AccessibleName(later).EndsWith("2026-12-21 00:00:58 +05:45", StringComparison.Ordinal) ||
+            FavoritePreview.SavedTime(saved.ToOffset(TimeSpan.FromHours(-4))) != "2026-12-20 14:14:58 -04:00")
             throw new Exception("Saved row name lost translation, date or offset");
         var large = first with
         {
@@ -63,7 +72,7 @@ internal static class PreviewChecks
             Result = first.Result with { Translation = "译" + new string('\u0301', 100000) + "hidden" }
         };
         var before = JsonSerializer.SerializeToUtf8Bytes(large);
-        if (FavoritePreview.AccessibleName(large) != $"原文 {prefix}…，译文 …，收藏时间 2026-12-20 23:59 +05:45" ||
+        if (FavoritePreview.AccessibleName(large) != $"原文 {prefix}…，译文 …，收藏时间 2026-12-20 23:59:58 +05:45" ||
             !large.Matches("hidden") || !before.SequenceEqual(JsonSerializer.SerializeToUtf8Bytes(large)))
             throw new Exception("Automation label exposed full fields or changed data");
         var controls = first with
@@ -72,14 +81,14 @@ internal static class PreviewChecks
             Result = first.Result with { Translation = "\0\u001b\u0085" }
         };
         var prompt = FavoritePreview.DeletePrompt(controls);
-        if (prompt != "删除这条收藏？删除后无法撤销。\n\n原文　A B C D 🧑‍💻\n译文　（无可显示内容）\n收藏时间　2026-12-20 23:59 +05:45" ||
+        if (prompt != "删除这条收藏？删除后无法撤销。\n\n原文　A B C D 🧑‍💻\n译文　（无可显示内容）\n收藏时间　2026-12-20 23:59:58 +05:45" ||
             FavoritePreview.DeletePrompt(large).Contains("hidden") ||
             FavoritePreview.DeletePrompt(first) == FavoritePreview.DeletePrompt(second) ||
             FavoritePreview.DeletePrompt(first) == FavoritePreview.DeletePrompt(later) ||
             !controls.Matches("\u202e"))
             throw new Exception("Unsafe or ambiguous delete preview");
         Console.WriteLine("PASS: bounded delete prompt, control characters and saved time");
-        Console.WriteLine("PASS: duplicate source labels, offset dates and bounded accessible text");
+        Console.WriteLine("PASS: duplicate source labels, second precision, tied labels, offset dates and bounded accessible text");
         Console.WriteLine("PASS: bounded single-line labels, Unicode clusters and full-field search");
     }
 }
