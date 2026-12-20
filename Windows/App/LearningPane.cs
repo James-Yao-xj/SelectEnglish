@@ -9,9 +9,8 @@ internal sealed class LearningPane
 {
     private const string ExampleLabel = "离线示例  /  预设讲解";
     private readonly WrapPanel picker;
-    private readonly RadioButton all;
-    private readonly RadioButton vocabulary;
-    private readonly RadioButton expressions;
+    private readonly Dictionary<LearningSection, RadioButton> links = new();
+    private RadioButton? marked;
     private readonly TextBox output;
     private readonly string outputName;
     private Analysis? answer;
@@ -24,25 +23,43 @@ internal sealed class LearningPane
         this.output = output;
         outputName = AutomationProperties.GetName(output);
         picker.Visibility = Visibility.Collapsed;
-        all = Add(LearningSection.All, "全部");
+        Add(LearningSection.All, "全部");
         if (includeOriginal) Add(LearningSection.Original, "原文");
         Add(LearningSection.Translation, "译文");
-        vocabulary = Add(LearningSection.Vocabulary, "生词");
+        Add(LearningSection.Vocabulary, "生词");
         Add(LearningSection.Explanation, "整句解释");
-        expressions = Add(LearningSection.Expressions, "固定表达");
+        Add(LearningSection.Expressions, "固定表达");
     }
 
-    private RadioButton Add(LearningSection section, string label)
+    private void Add(LearningSection section, string label)
     {
         var button = new RadioButton { Content = label };
         button.SetResourceReference(FrameworkElement.StyleProperty, "SectionLink");
         button.Checked += (_, _) => Render(section, button);
         picker.Children.Add(button);
-        return button;
+        links.Add(section, button);
+    }
+
+    public void MarkMatch(LearningSection? section)
+    {
+        var next = section is { } key ? links.GetValueOrDefault(key) : null;
+        if (next == marked) return;
+        if (marked != null)
+        {
+            marked.Tag = null;
+            AutomationProperties.SetItemStatus(marked, string.Empty);
+        }
+        marked = next;
+        if (marked != null)
+        {
+            marked.Tag = "SearchMatch";
+            AutomationProperties.SetItemStatus(marked, "搜索匹配");
+        }
     }
 
     public void Clear(string message = "")
     {
+        MarkMatch(null);
         answer = null;
         source = null;
         picker.Visibility = Visibility.Collapsed;
@@ -56,9 +73,10 @@ internal sealed class LearningPane
         source = original;
         example = isExample;
         var labels = LearningText.StudyLabels(value);
-        SetLabel(vocabulary, labels.Vocabulary);
-        SetLabel(expressions, labels.Expressions);
+        SetLabel(links[LearningSection.Vocabulary], labels.Vocabulary);
+        SetLabel(links[LearningSection.Expressions], labels.Expressions);
         picker.Visibility = Visibility.Visible;
+        var all = links[LearningSection.All];
         if (all.IsChecked == true) Render(LearningSection.All, all);
         else all.IsChecked = true;
     }

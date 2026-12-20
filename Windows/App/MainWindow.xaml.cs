@@ -42,7 +42,7 @@ public partial class MainWindow : Window
             else
             {
                 loader.Cancel();
-                search.Cancel();
+                CancelSearch();
             }
         };
         PreviewKeyDown += (_, e) =>
@@ -351,10 +351,16 @@ public partial class MainWindow : Window
 
     private bool CanBackup => !writer.Busy && !libraryFailed && !loader.Busy && !backingUp && rows.Length > 0;
 
+    private void CancelSearch()
+    {
+        search.Cancel();
+        detailPane.MarkMatch(null);
+    }
+
     private async void Reload(object sender, RoutedEventArgs e)
     {
         if (writer.Busy) return;
-        search.Cancel();
+        CancelSearch();
         Entries.IsEnabled = DeleteEntry.IsEnabled = Backup.IsEnabled = false;
         SearchStatus.Text = "正在读取收藏…";
         await loader.ReloadAsync(snapshot => ApplyRows(snapshot, default));
@@ -365,7 +371,7 @@ public partial class MainWindow : Window
     {
         var deletionQuery = saving == null ? Query.Text : null;
         loader.Cancel();
-        search.Cancel();
+        CancelSearch();
         Save.IsEnabled = Entries.IsEnabled = DeleteEntry.IsEnabled = false;
         RefreshLibrary.IsEnabled = Backup.IsEnabled = false;
         StorageStatus.Visibility = Visibility.Visible;
@@ -418,6 +424,7 @@ public partial class MainWindow : Window
         Backup.IsEnabled = CanBackup;
         var selected = (Entries.SelectedItem as Favorite)?.Id;
         Entries.IsEnabled = DeleteEntry.IsEnabled = false;
+        detailPane.MarkMatch(null);
         SearchStatus.Text = "正在筛选…";
         await search.FindAsync(rows, Query.Text, typing, matches => BindMatches(matches, selected, neighbors));
     }
@@ -468,6 +475,7 @@ public partial class MainWindow : Window
         {
             string position = index >= 0 ? $"当前第 {index + 1} 条，" : "";
             var hint = search.MatchHint(Entries.ItemsSource as Favorite[], index, item);
+            detailPane.MarkMatch(hint?.Section);
             if (hint is { } match) position += match.Label + "，";
             SearchStatus.Text = libraryFailed && rows.Length == 0 ? "无法读取收藏"
                 : $"{position}找到 {count} 条，共 {rows.Length} 条收藏。";
@@ -490,7 +498,7 @@ public partial class MainWindow : Window
     {
         InvalidateWork();
         loader.Cancel();
-        search.Cancel();
+        CancelSearch();
         hotkey?.Dispose();
         client.Dispose();
         base.OnClosed(e);

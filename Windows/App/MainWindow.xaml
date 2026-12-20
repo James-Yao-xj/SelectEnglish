@@ -13,10 +13,17 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
                         <Border x:Name="Line" BorderBrush="Transparent" BorderThickness="0,0,0,2"
-                                Padding="6,4" Background="Transparent">
-                            <ContentPresenter/>
+                                Background="Transparent">
+                            <Grid>
+                                <Path x:Name="Match" Data="M0,0 L5,4 L0,8 Z" Fill="{TemplateBinding Foreground}"
+                                      HorizontalAlignment="Left" VerticalAlignment="Center" Visibility="Collapsed"/>
+                                <ContentPresenter Margin="6,4"/>
+                            </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
+                            <Trigger Property="Tag" Value="SearchMatch">
+                                <Setter TargetName="Match" Property="Visibility" Value="Visible"/>
+                            </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Line" Property="Background" Value="#F3E6DB"/>
                             </Trigger>
