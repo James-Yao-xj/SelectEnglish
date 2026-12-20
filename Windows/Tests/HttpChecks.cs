@@ -101,6 +101,8 @@ internal static class HttpChecks
         await Reject(Send(key: Key + "\r\nInjected"));
         await Reject(Send(source: "  "));
         await Reject(Send(source: new string('x', 19999) + "😀"));
+        await Reject(Send(source: "x\uD800"));
+        await Reject(Send(source: "\uDC00abc"));
         if (handler.Calls != 0) throw new Exception("Invalid request reached HTTP");
 
         handler.Bytes = Encoding.UTF8.GetBytes(Key);
@@ -139,6 +141,8 @@ internal static class HttpChecks
             handler.ExpectedSource = fragment;
             await Send(source: fragment);
         }
+        handler.ExpectedSource = new string('a', 19997) + " " + "😀";
+        await Send(source: handler.ExpectedSource);
         handler.ExpectedSource = Source;
         string validJson = JsonSerializer.Serialize(analysis, JsonSerializerOptions.Web);
         handler.Bytes = Envelope(validJson.Insert(1, "\"translation\":\"contradiction\","));
