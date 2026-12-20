@@ -376,6 +376,9 @@ internal static class HttpChecks
         for (int i = 0; i < 100; i++)
             if (work.TryBeginTranslation() != null)
                 throw new Exception("Admitted repeat while request pending");
+        if (work.TryBeginCapture(externalTarget: false) != null || first.Token.IsCancellationRequested ||
+            !work.Translating || pending.IsCompleted)
+            throw new Exception("Shortcut without an external target interrupted pending HTTP");
         if (handler.Calls != before + 1 || first.Token.IsCancellationRequested || !work.Translating)
             throw new Exception("Duplicate interrupted the live request");
         work.Cancel();

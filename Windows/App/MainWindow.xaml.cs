@@ -107,12 +107,10 @@ public partial class MainWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        hotkey = new(this, () =>
+        hotkey = new(this, work, () =>
         {
-            var capture = work.Begin();
             UpdateReadingControls();
             Status.Text = "正在读取选区…";
-            return capture;
         }, text =>
         {
             Present();

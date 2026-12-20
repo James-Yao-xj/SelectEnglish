@@ -16,7 +16,8 @@ internal sealed class SelectionHotkey : IDisposable
     private readonly nint handle;
     private readonly Action<string> selected;
     private readonly Action<string, bool> failed;
-    private readonly Func<ReadingWork.Operation> beginCapture;
+    private readonly ReadingWork work;
+    private readonly Action started;
     private readonly SelectionWorker worker = new();
     private bool disposed;
 
@@ -24,10 +25,11 @@ internal sealed class SelectionHotkey : IDisposable
 
     public bool TryRegister() => !source.IsDisposed && registration.TryRegister();
 
-    public SelectionHotkey(Window window, Func<ReadingWork.Operation> beginCapture,
+    public SelectionHotkey(Window window, ReadingWork work, Action started,
                            Action<string> selected, Action<string, bool> failed)
     {
-        this.beginCapture = beginCapture;
+        this.work = work;
+        this.started = started;
         this.selected = selected;
         this.failed = failed;
         handle = new WindowInteropHelper(window).Handle;
@@ -61,17 +63,19 @@ internal sealed class SelectionHotkey : IDisposable
     private async void Capture()
     {
         var target = Target.Current();
-        using var operation = beginCapture();
-        var token = operation.Token;
-        // A delayed failure must not pull focus away from a different application.
-        void Fail(string reason) => failed(reason, target.Window != 0 && target == Target.Current());
-
-        if (target.Window == 0 || target.Thread == 0 || target.Process == 0 ||
-            target.Process == Environment.ProcessId)
+        bool external = target.Window != 0 && target.Thread != 0 && target.Process != 0 &&
+                        target.Process != Environment.ProcessId;
+        using var operation = work.TryBeginCapture(external);
+        if (operation == null)
         {
-            if (operation.TryFinish()) Fail("请在其他应用中选中英文，再按 Ctrl+Alt+T。");
+            if (!work.Busy) failed("请在其他应用中选中英文，再按 Ctrl+Alt+T。", false);
             return;
         }
+
+        started();
+        var token = operation.Token;
+        // A delayed failure must not pull focus away from a different application.
+        void Fail(string reason) => failed(reason, target == Target.Current());
 
         var start = Stopwatch.GetTimestamp();
         bool Current() => !token.IsCancellationRequested &&

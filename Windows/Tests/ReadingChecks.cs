@@ -59,8 +59,20 @@ internal static class ReadingChecks
         Console.WriteLine("PASS: exact retry source, idle-only offline example and preserved drafts");
 
         var work = new ReadingWork();
+        if (work.TryBeginCapture(false) != null || work.Busy)
+            throw new Exception("Invalid target acquired a capture slot");
+        using var prior = work.TryBeginCapture(true)!;
+        if (work.TryBeginCapture(false) != null || !prior.Token.IsCancellationRequested ||
+            prior.TryFinish() || work.Busy)
+            throw new Exception("Lost target left a stale selection active");
+        using var submitted = work.TryBeginTranslation()!;
+        if (work.TryBeginCapture(false) != null || submitted.Token.IsCancellationRequested ||
+            !submitted.TryFinish() || work.Busy)
+            throw new Exception("Invalid shortcut stole translation completion");
+        Console.WriteLine("PASS: invalid shortcut preserves submitted work and retires stale selection");
+
         using var old = work.TryBeginTranslation()!;
-        using var capture = work.Begin();
+        using var capture = work.TryBeginCapture(true)!;
         if (!old.Token.IsCancellationRequested || old.TryFinish() || !work.Busy)
             throw new Exception("Late translation can take over a new capture");
         using var manual = work.TryBeginTranslation()!;

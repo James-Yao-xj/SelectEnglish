@@ -11,6 +11,14 @@ public sealed class ReadingWork
 
     public Operation Begin() => Begin(false);
 
+    public Operation? TryBeginCapture(bool externalTarget)
+    {
+        if (externalTarget) return Begin();
+        // Losing the target invalidates an older selection, not submitted text.
+        if (!Translating) Cancel();
+        return null;
+    }
+
     // Edits already invalidate current work. While HTTP owns this slot another
     // manual submission would resend the same input and session settings.
     public Operation? TryBeginTranslation() => Translating ? null : Begin(true);

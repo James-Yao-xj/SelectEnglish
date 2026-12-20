@@ -114,3 +114,6 @@ An empty result unsets Entries.SelectedItem, so clearing a typo loses the select
 
 ## Exact stale-delete comparison
 A synthetic one-row deletion with 10k words and 10k phrases allocated ~10.35 MB on the calling thread, including two complete serializations of the selected row. Compare decoded fields in the locked transaction instead. Check every nested value and order, exact saved time with offset, ordinal source and analysis strings. Reject malformed selection objects, preserve readable legacy records and test unchanged disk bytes for all stale cases. Separately measure reserving ID capacity on the already decoded array.
+
+## Shortcut without an external foreground target
+Capture currently calls Begin before checking the HWND, thread and process, cancelling even a pending HTTP request on a shortcut in our own window. Test this ordering with a stalled fake request. Decide admission synchronously before touching controls or UIA. Keep HTTP and its status on an invalid target. Still discard any older capture on target loss so a rapid switch back cannot publish stale text. Give idle guidance without activation. Valid external targets still supersede work before attempting the provider.
