@@ -16,6 +16,7 @@ internal static class HttpChecks
         public int Calls;
         public HttpStatusCode Status = HttpStatusCode.OK;
         public byte[] Bytes = [];
+        public Stream? Stream;
         public bool Stall;
         public TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -36,9 +37,46 @@ internal static class HttpChecks
             if (Stall) await Task.Delay(Timeout.Infinite, ct);
             return new HttpResponseMessage(Status)
             {
-                Content = new StreamContent(new MemoryStream(Bytes)),
+                Content = new StreamContent(Stream ?? new MemoryStream(Bytes)),
                 Headers = { Location = new Uri("https://redirect.invalid/") }
             };
+        }
+    }
+
+    // Unknown-length body that stalls instead of returning EOF after the given bytes.
+    private sealed class OpenBody(int remaining) : Stream
+    {
+        public readonly TaskCompletionSource Stalled = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public bool Closed { get; private set; }
+        public int Reads { get; private set; }
+        public override bool CanRead => !Closed;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        protected override void Dispose(bool disposing)
+        {
+            Closed = true;
+            base.Dispose(disposing);
+        }
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken token = default)
+        {
+            Reads++;
+            int size = Math.Min(remaining, Math.Min(buffer.Length, 8191));
+            if (size == 0)
+            {
+                Stalled.TrySetResult();
+                await Task.Delay(Timeout.Infinite, token);
+            }
+            buffer.Span[..size].Fill((byte)' ');
+            remaining -= size;
+            return size;
         }
     }
 
@@ -118,6 +156,32 @@ internal static class HttpChecks
         Array.Resize(ref handler.Bytes, handler.Bytes.Length + 1);
         handler.Bytes[^1] = (byte)' ';
         await Reject(Send());
+
+        var watchdog = TimeSpan.FromSeconds(5);
+        var errorBody = new OpenBody(0);
+        handler.Status = HttpStatusCode.BadGateway;
+        handler.Stream = errorBody;
+        await Reject(Send()).WaitAsync(watchdog);
+        if (!errorBody.Closed || errorBody.Reads != 0) throw new Exception("Error body read or leaked");
+
+        handler.Status = HttpStatusCode.OK;
+        var overflow = new OpenBody(8 * 1024 * 1024 + 1);
+        handler.Stream = overflow;
+        await Reject(Send()).WaitAsync(watchdog);
+        if (!overflow.Closed || overflow.Reads < 2 || overflow.Stalled.Task.IsCompleted)
+            throw new Exception("Overflow failed to stop before EOF");
+
+        var partial = new OpenBody(123);
+        handler.Stream = partial;
+        using var bodyCancellation = new CancellationTokenSource();
+        var reading = Send(token: bodyCancellation.Token);
+        await partial.Stalled.Task.WaitAsync(watchdog);
+        bodyCancellation.Cancel();
+        try { await reading.WaitAsync(watchdog); throw new Exception("Body cancellation ignored"); }
+        catch (OperationCanceledException) when (reading.IsCanceled) { }
+        if (!partial.Closed) throw new Exception("Cancelled body leaked");
+        handler.Stream = null;
+        Console.WriteLine("PASS: stalled error, chunked overflow and mid-body cancellation dispose responses");
 
         handler.Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
         handler.Stall = true;
