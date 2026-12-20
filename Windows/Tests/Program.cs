@@ -7,6 +7,19 @@ if (args is ["--hold-favorites-lock"])
     return;
 }
 
+if (args is ["--verify-publish", var directory])
+{
+    try { PublishChecks.Verify(directory); }
+    catch (Exception e) when (e is IOException or InvalidDataException or BadImageFormatException or JsonException
+                              or KeyNotFoundException or InvalidOperationException or UnauthorizedAccessException)
+    {
+        Console.Error.WriteLine($"Publish check failed: {e.Message}");
+        Environment.ExitCode = 1;
+    }
+    return;
+}
+if (args.Length != 0) throw new ArgumentException("Unknown test mode");
+
 var folder = Directory.CreateTempSubdirectory();
 try
 {

@@ -44,9 +44,10 @@
 ```sh
 dotnet run --project Windows/Tests -c Release
 dotnet publish Windows/App -c Release -r win-x64 --self-contained true -o .build/windows/win-x64
+dotnet run --project Windows/Tests -c Release --no-build -- --verify-publish .build/windows/win-x64
 ```
 
-运行目录是 `.build/windows/win-x64`。跨平台编译无法验证 Windows 桌面行为。
+运行目录是 `.build/windows/win-x64`。最后一步只读取发布目录，检查 x64 图形程序头、运行时配置、依赖清单中的文件和随包文档。跨平台检查无法验证 Windows 桌面行为。
 
 ## Windows 实机验收清单（待执行）
 

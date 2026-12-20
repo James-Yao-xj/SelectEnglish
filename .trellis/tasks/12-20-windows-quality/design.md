@@ -33,3 +33,6 @@ The existing joins create a formatted string per vocabulary and expression row, 
 
 ## Section navigation
 The existing result is one text block and a filter rebind may clear the selection before restoring the same row. Render individual sections directly from structured fields, never by finding heading strings. Default to all for each new result, retain the sample label in every mode, and show the full source in the all-sections detail. Keep save, search and backup on complete data. Skip intermediate selection events during rebind and preserve the exact same row instance without rebuilding its detail. Reset caret and scroll on new content only, never take keyboard focus.
+
+## Portable publish checks
+Windows CI already runs the Release suite and self-contained publish, then checks just four filenames. Replace that check with an explicit test executable mode, using .NET metadata readers only. Validate GUI x64 PE headers, required libraries and declared native/runtime files, self-contained framework metadata and exact public document copies. Detect stale docs before refreshing the local output, exercise broken disposable copies, and keep CI read-only with no artifact upload or launch.
