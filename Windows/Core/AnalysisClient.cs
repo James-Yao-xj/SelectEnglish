@@ -129,7 +129,7 @@ public sealed class AnalysisClient : IDisposable
         static bool Blank(string? s) => string.IsNullOrWhiteSpace(s);
         static string Normalize(string text) => Regex.Replace(text.Trim(), @"\s+", " ").Normalize();
         var original = Normalize(source);
-        bool Missing(string text) => Blank(text) || !original.Contains(Normalize(text), StringComparison.OrdinalIgnoreCase);
+        bool Missing(string text) => Blank(text) || !SourceForm.Contains(original, Normalize(text));
         if (Blank(result.Translation) || Blank(result.SentenceExplanation) ||
             result.Vocabulary is not { Length: <= 8 } || result.Expressions is not { Length: <= 5 } ||
             result.Vocabulary.Any(v => v is null || Missing(v.Word) || Blank(v.PartOfSpeech) || Blank(v.Meaning)) ||

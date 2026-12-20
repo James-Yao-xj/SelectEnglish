@@ -35,3 +35,14 @@ try
 }
 finally { folder.Delete(true); }
 await HttpChecks.RunAsync();
+
+foreach (var (source, term, expected) in new[] {
+    ("coffee", "off", false), ("coffee, off!", "OFF", true), ("go off now", "go off", true),
+    ("well-known", "known", false), ("wasn’t", "wasn", false), ("I’m", "m", false),
+    ("C++", "C", false), ("C#", "C", false), ("a_b", "b", false), ("C++.", "C++", true),
+    ("node.js", "node", false), ("...go", "go", true), ("....NET", "NET", false),
+    ("Use .NET", ".NET", true), ("a𐐀", "a", false), ("𐐀a", "a", false),
+    ("a\u0301", "a", false), ("😀a", "a", true), ("", "", false)
+})
+    if (SourceForm.Contains(source, term) != expected) throw new Exception($"Boundary check failed: {source}");
+Console.WriteLine("PASS: Windows source form boundaries");

@@ -79,6 +79,8 @@ internal static class HttpChecks
         await Reject(Send());
         handler.Bytes = Envelope("{}");
         await Reject(Send());
+        handler.Bytes = Envelope(JsonSerializer.Serialize(analysis with { Vocabulary = [new("off", "adv", "离开")] }));
+        await Reject(Send());
         string validJson = JsonSerializer.Serialize(analysis, JsonSerializerOptions.Web);
         handler.Bytes = Envelope(validJson.Insert(1, "\"translation\":\"contradiction\","));
         await Reject(Send());
