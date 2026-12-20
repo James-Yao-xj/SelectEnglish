@@ -21,8 +21,12 @@ public sealed record ReadingSource(string Text)
         : FormattableString.Invariant($"{Text.Length:N0} / {Limit:N0} UTF-16 单元");
 
     // Display equivalence alone cannot authorize reusing an answer for another raw source.
-    public bool CanRetainAnswer(ReadingSource? previous, string displayed) =>
-        previous?.Text == Text && MatchesDisplay(displayed);
+    public bool MatchesDisplay(string displayed, ReadingSource? previous, out bool canRetainAnswer)
+    {
+        bool matches = MatchesDisplay(displayed);
+        canRetainAnswer = matches && previous?.Text == Text;
+        return matches;
+    }
 
     public bool MatchesDisplay(string displayed)
     {

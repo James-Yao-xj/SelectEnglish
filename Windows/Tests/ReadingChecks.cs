@@ -57,10 +57,11 @@ internal static class ReadingChecks
         Console.WriteLine("PASS: exact captured length, edited CRLF, emoji and oversized drafts");
 
         var rendered = original.Replace("\r\n", "\n");
-        if (!source.CanRetainAnswer(new ReadingSource(original), rendered) ||
-            source.CanRetainAnswer(new ReadingSource(rendered), rendered) ||
-            source.CanRetainAnswer(null, original) || source.CanRetainAnswer(source, original.Trim()) ||
-            source.CanRetainAnswer(new ReadingSource(original.Normalize()), original))
+        if (!source.MatchesDisplay(rendered, new ReadingSource(original), out bool retain) || !retain ||
+            !source.MatchesDisplay(rendered, new ReadingSource(rendered), out retain) || retain ||
+            !source.MatchesDisplay(original, null, out retain) || retain ||
+            source.MatchesDisplay(original.Trim(), source, out retain) || retain ||
+            !source.MatchesDisplay(original, new ReadingSource(original.Normalize()), out retain) || retain)
             throw new Exception("Retry crossed the exact raw-source boundary");
 
         foreach (var draft in new[] { " ", "\r\n", original, ReadingExample.Sentence })
