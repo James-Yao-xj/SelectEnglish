@@ -70,6 +70,23 @@ internal static class SearchChecks
             FavoriteSearch.Adjacent([row], 0, row, true) != null)
             throw new Exception("Detail navigation escaped the filtered view");
         Console.WriteLine("PASS: adjacent visible rows, no wrap or stale-instance navigation");
+        foreach (var section in Enum.GetValues<LearningSection>())
+        foreach (bool forward in new[] { true, false })
+        foreach (bool keep in new[] { true, false })
+        {
+            int index = forward ? 0 : 1;
+            int edge = forward ? 0 : filtered.Length - 1;
+            var origin = filtered[index];
+            var to = filtered[1 - index];
+            if (FavoriteSearch.MoveDetail(filtered, index, origin, forward, section, keep) is not { } move ||
+                !ReferenceEquals(move.Target, to) ||
+                move.SectionFor(to) != (keep ? section : LearningSection.All) ||
+                move.SectionFor(to with { }) != LearningSection.All ||
+                FavoriteSearch.MoveDetail(filtered, index, origin with { }, forward, section, keep) != null ||
+                FavoriteSearch.MoveDetail(filtered, edge, filtered[edge], !forward, section, keep) != null)
+                throw new Exception("Section retention escaped explicit adjacent navigation");
+        }
+        Console.WriteLine("PASS: 24 adjacent section choices, stale destination and boundary stops");
         var search = new FavoriteSearch();
         if (search.RestoreSelection([], third.Id, true) != null ||
             search.RestoreSelection([], null, true) != null ||

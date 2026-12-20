@@ -92,6 +92,20 @@ public sealed class FavoriteSearch
         return (uint)target < (uint)visible.Length ? visible[target] : null;
     }
 
+    // A section choice belongs only to this exact destination, never a later reload or list click.
+    public readonly record struct DetailMove(Favorite Target, LearningSection Section)
+    {
+        public LearningSection SectionFor(Favorite actual) =>
+            ReferenceEquals(Target, actual) ? Section : LearningSection.All;
+    }
+
+    public static DetailMove? MoveDetail(Favorite[] visible, int index, Favorite selected, bool forward,
+                                         LearningSection current, bool keepSection)
+    {
+        var target = Adjacent(visible, index, selected, forward);
+        return target == null ? null : new DetailMove(target, keepSection ? current : LearningSection.All);
+    }
+
     public Favorite? RestoreSelection(Favorite[] matches, Guid? previous, bool hasRows, Neighbors fallback = default)
     {
         // Only published empty filters carry a hint. Never retain the old record.
