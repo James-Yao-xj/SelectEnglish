@@ -14,6 +14,21 @@ internal static class SetupChecks
                 problem.Message.Contains("provider.invalid") || problem.Message.Contains(model))
                 throw new Exception("Setup field targeting or redaction failed");
         }
+        // Every combination of populated valid/invalid fields, including secrets
+        // that must never appear in guidance for an earlier field.
+        foreach (bool validAddress in new[] { false, true })
+        foreach (bool validName in new[] { false, true })
+        foreach (bool validKey in new[] { false, true })
+        {
+            string url = validAddress ? endpoint : endpoint + "?key=" + key;
+            string name = validName ? model : model + "\nextra";
+            string secret = validKey ? key : key + " extra";
+            if (!validAddress) Reject(SetupField.Endpoint, url, name, secret);
+            else if (!validName) Reject(SetupField.Model, url, name, secret);
+            else if (!validKey) Reject(SetupField.Key, url, name, secret);
+            else if (ServiceSetup.Check(url, name, secret, out var target) != null || target != new Uri(endpoint))
+                throw new Exception("Corrected settings still rejected");
+        }
         foreach (var bad in new[] { "", "http://provider.invalid/chat/completions", endpoint + "?key=" + key,
                  endpoint + "#fragment", endpoint.Replace("8443", "0"), endpoint.Replace("v1", "v 1"),
                  endpoint.Replace("v1", "a\\b"), endpoint.Replace("v1", "a\nb"), endpoint.Replace("v1", "\ud800"),
