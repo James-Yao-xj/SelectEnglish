@@ -1,5 +1,7 @@
 # SelectEnglish
 
+[Windows x64 开发预览版](Windows/README.md) 提供独立的桌面客户端，支持 Ctrl+Alt+T 取词、手动翻译和本机收藏。下文介绍 macOS 版。
+
 **在阅读中理解英文，积累表达。**
 
 [![macOS checks](https://github.com/James-Yao-xj/SelectEnglish/actions/workflows/ci.yml/badge.svg)](https://github.com/James-Yao-xj/SelectEnglish/actions/workflows/ci.yml)
