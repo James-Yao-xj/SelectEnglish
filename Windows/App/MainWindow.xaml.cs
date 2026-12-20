@@ -53,6 +53,20 @@ public partial class MainWindow : Window
                 InvalidateWork();
                 return;
             }
+            if (e.Key == Key.OemComma && Keyboard.Modifiers == ModifierKeys.Control)
+            {
+                e.Handled = true;
+                if (!e.IsRepeat)
+                {
+                    Settings.IsSelected = true;
+                    if (CheckSettings())
+                    {
+                        Endpoint.Focus();
+                        Endpoint.BringIntoView();
+                    }
+                }
+                return;
+            }
             if (Library.IsSelected)
             {
                 NavigateLibrary(e);
@@ -206,7 +220,7 @@ public partial class MainWindow : Window
 
     private void Cancel(object sender, RoutedEventArgs e) => InvalidateWork();
 
-    private void ReturnToReading(object sender, RoutedEventArgs e)
+    private bool CheckSettings()
     {
         var issue = ServiceSetup.Check(Endpoint.Text.Trim(), Model.Text.Trim(), KeyBox.Password, out _);
         if (issue != null)
@@ -221,9 +235,15 @@ public partial class MainWindow : Window
             };
             field.Focus();
             field.BringIntoView();
-            return;
+            return false;
         }
         SetupFeedback.Visibility = Visibility.Collapsed;
+        return true;
+    }
+
+    private void ReturnToReading(object sender, RoutedEventArgs e)
+    {
+        if (!CheckSettings()) return;
         Tabs.SelectedIndex = 0;
         Source.Focus();
         if (!work.Busy) Status.Text = "格式检查通过，尚未验证服务。按 Ctrl+Enter 翻译。";

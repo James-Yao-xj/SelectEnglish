@@ -145,3 +145,6 @@ The WPF catch previously trusted every InvalidOperationException, including fram
 
 ## Transport faults
 Distinguish DNS, TLS, proxy tunnel and premature response end only from typed .NET categories. Keep unknown errors generic and never inspect exception text. Inject failures before headers and after partial reads, including cancellation races. Verify fixed UI messages, original caller token, closed streams, one send per attempt and explicit recovery on the same client.
+
+## Explicit keyboard route to settings
+Only the settings page currently offers focus on the first invalid field. Handle Ctrl+comma before tab-specific shortcuts, once per press. Select settings synchronously, reuse the same local format check as the return button, focus the first invalid field or the endpoint on success. Keep valid checks in settings unless the return button was chosen. Do not edit fields, submit, activate another window or redirect on passive errors. Reference XML lists live settings without sufficient runtime behavior evidence, so avoid adding competing UIA announcements.
