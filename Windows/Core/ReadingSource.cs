@@ -28,7 +28,21 @@ public sealed record ReadingSource(string Text)
     {
         if (Text.Contains('\0')) return false;
         if (Text == displayed) return true;
-        static string Lines(string value) => value.Replace("\r\n", "\n").Replace('\r', '\n');
-        return Lines(Text) == Lines(displayed);
+
+        // Compare ordinary text verbatim. Only CR, LF and CRLF are interchangeable.
+        var raw = Text.AsSpan();
+        var editor = displayed.AsSpan();
+        while (true)
+        {
+            int end = raw.IndexOfAny('\r', '\n');
+            if (end < 0) return raw.SequenceEqual(editor);
+            if (end >= editor.Length || editor[end] is not ('\r' or '\n') ||
+                !raw[..end].SequenceEqual(editor[..end])) return false;
+            raw = AfterBreak(raw[end..]);
+            editor = AfterBreak(editor[end..]);
+        }
+
+        static ReadOnlySpan<char> AfterBreak(ReadOnlySpan<char> rest) =>
+            rest.StartsWith("\r\n") ? rest[2..] : rest[1..];
     }
 }

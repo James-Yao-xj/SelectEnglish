@@ -17,6 +17,21 @@ internal static class ReadingChecks
         }
         Console.WriteLine("PASS: 4096 Unicode comparison forms match trim, regex and NFC");
 
+        // Exhaust short combinations, including a CRLF formed across two pieces.
+        string[] parts = ["", "\r", "\n", "\r\n", "a", "A", "\0", "\u0085", "\u2028", "🐈"];
+        var samples = (from a in parts from b in parts from c in parts select a + b + c).Distinct().ToArray();
+        static string Lines(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n');
+        var normalized = samples.Select(Lines).ToArray();
+        foreach (var raw in samples)
+        {
+            var candidate = new ReadingSource(raw);
+            var expected = raw.Contains('\0') ? null : Lines(raw);
+            for (int i = 0; i < samples.Length; i++)
+                if (candidate.MatchesDisplay(samples[i]) != (expected == normalized[i]))
+                    throw new Exception("Display comparison changed a line break or non-break");
+        }
+        Console.WriteLine($"PASS: {samples.Length * samples.Length} raw/editor line comparisons");
+
         const string original = " e\u0301\r\nA\n🐈\r";
         var source = new ReadingSource(original);
         if (!source.MatchesDisplay(original) || !source.MatchesDisplay(" e\u0301\nA\r\n🐈\n") ||

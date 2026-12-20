@@ -117,3 +117,6 @@ A synthetic one-row deletion with 10k words and 10k phrases allocated ~10.35 MB 
 
 ## Shortcut without an external foreground target
 Capture currently calls Begin before checking the HWND, thread and process, cancelling even a pending HTTP request on a shortcut in our own window. Test this ordering with a stalled fake request. Decide admission synchronously before touching controls or UIA. Keep HTTP and its status on an invalid target. Still discard any older capture on target loss so a rapid switch back cannot publish stale text. Give idle guidance without activation. Valid external targets still supersede work before attempting the provider.
+
+## Raw vs displayed line endings
+An LF capture rendered with CRLF creates a 40,024-byte temporary string at the 20k limit, twice on a same-source retry. Compare corresponding line spans without normalizing the full string. Skip CRLF as one break, preserve trailing breaks, NUL rejection and ordinal comparison for all other UTF-16 units. Keep the exact-match shortcut. Compare against Replace and measure dense mixed-line overhead. Share one display decision for retry without letting display equivalence authorize reuse across distinct raw inputs.
