@@ -321,6 +321,14 @@ internal static class HttpChecks
 
     public static async Task RunAsync()
     {
+        // A terminal fake sees 3xx responses directly even if the real handler follows them.
+        // Inspect the production transport separately without starting an HTTP request.
+        using (var transport = AnalysisClient.CreateTransport())
+        {
+            if (transport.AllowAutoRedirect || transport.UseCookies)
+                throw new Exception("Production handler permits redirects or cookie reuse");
+        }
+        Console.WriteLine("PASS: production transport disables redirects and cookies (configuration only)");
         CheckResponseCapacity();
         foreach (var error in new Exception[] { new InvalidOperationException(Key),
                      new ObjectDisposedException(Source), new HttpRequestException(Key), new JsonException(Source) })

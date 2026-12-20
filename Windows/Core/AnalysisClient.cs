@@ -60,7 +60,11 @@ public sealed class AnalysisClient : IDisposable
 
     private readonly HttpClient http;
     private readonly Action<CancellationTokenSource, TimeSpan> scheduleTimeout;
-    public AnalysisClient() : this(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }) { }
+    public AnalysisClient() : this(CreateTransport()) { }
+
+    internal static HttpClientHandler CreateTransport() =>
+        new() { AllowAutoRedirect = false, UseCookies = false };
+
     internal AnalysisClient(HttpMessageHandler handler, Action<CancellationTokenSource, TimeSpan>? scheduleTimeout = null)
     {
         http = new(handler) { Timeout = Timeout.InfiniteTimeSpan };
