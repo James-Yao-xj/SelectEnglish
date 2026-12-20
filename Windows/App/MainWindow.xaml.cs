@@ -16,6 +16,7 @@ public partial class MainWindow : Window
     private ReadingSource? captured;
     private (ReadingSource Source, Analysis Answer)? result;
     private Favorite[] rows = [];
+    private bool libraryFailed;
 
     public MainWindow()
     {
@@ -162,7 +163,7 @@ public partial class MainWindow : Window
 
     private void RemoveFavorite(object sender, RoutedEventArgs e)
     {
-        if (Entries.SelectedItem is Favorite item &&
+        if (!libraryFailed && Entries.SelectedItem is Favorite item &&
             MessageBox.Show(this, "删除选中的收藏？", "我的收藏", MessageBoxButton.YesNo,
                 MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
             RefreshRows(() => favorites.Remove(item));
@@ -175,11 +176,19 @@ public partial class MainWindow : Window
         try
         {
             rows = read();
+            libraryFailed = false;
+            LibraryWarning.Visibility = Visibility.Collapsed;
             Filter(this, null);
             return true;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
         {
+            libraryFailed = true;
+            LibraryWarning.Text = rows.Length == 0
+                ? "无法读取最新收藏。请检查文件和访问权限，再点“重新读取”。"
+                : "操作失败。当前显示上次读取的收藏，可能已过期。请重新读取。";
+            LibraryWarning.Visibility = Visibility.Visible;
+            Filter(this, null);
             Status.Text = "收藏文件正忙、损坏或已变化。请检查文件后重新读取。";
             return false;
         }
@@ -192,12 +201,15 @@ public partial class MainWindow : Window
         var matches = rows.Where(row => row.Matches(query)).ToArray();
         Entries.ItemsSource = matches;
         Entries.SelectedItem = matches.FirstOrDefault(row => row.Id == selected?.Id) ?? matches.FirstOrDefault();
-        if (matches.Length == 0) Detail.Text = rows.Length == 0 ? "还没有收藏。" : "没有匹配项。";
+        DeleteEntry.IsEnabled = !libraryFailed && Entries.SelectedItem is Favorite;
+        if (matches.Length == 0) Detail.Text = rows.Length != 0 ? "没有匹配项。"
+            : libraryFailed ? "收藏暂时不可用。" : "还没有收藏。";
         if (Library.IsSelected) Status.Text = $"找到 {matches.Length} 条，共 {rows.Length} 条收藏。";
     }
 
     private void SelectFavorite(object sender, SelectionChangedEventArgs e)
     {
+        DeleteEntry.IsEnabled = !libraryFailed && Entries.SelectedItem is Favorite;
         if (Entries.SelectedItem is Favorite item) Detail.Text = item.Source + "\n\n" + Format(item.Result);
     }
 
