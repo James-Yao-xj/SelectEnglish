@@ -157,3 +157,6 @@ A terminal fake measured 141,073 HTTP body bytes for 20k common Han characters. 
 
 ## Fenced payload allocations
 A 1.5M-character synthetic translation with outer whitespace and CRLF fences allocated 16.20 MB through the terminal fake, versus 10.20 MB bare. Trim and slice the first string as ReadOnlySpan<char>, compare the entire closing line ordinally, then deserialize from that span. Keep existing line rules, empty-choice rejection, validation of later choices, size and cancellation guards.
+
+## Favorite identifier allocation
+Temporary full v1 reads show 30k valid rows allocate 22.89 MB with gradual set growth and 21.77 MB with known capacity. Reserving immediately also doubles the 30k-null case. Validate all rows first, then reserve once and reject repeated IDs. The second pass may use more work for early duplicates among otherwise valid rows. Keep field validation, order, error type, callbacks and mutation guards unchanged. Exercise corruption through reload, add, remove and backup.

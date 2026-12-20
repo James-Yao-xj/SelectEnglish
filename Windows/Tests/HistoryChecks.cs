@@ -80,6 +80,21 @@ internal static class HistoryChecks
 
     private static IEnumerable<byte[]> Damaged(byte[] original)
     {
+        var decoded = JsonSerializer.Deserialize<Favorite[]>(original)!;
+        var sparse = new Favorite?[4096];
+        sparse[0] = decoded[0];
+        yield return JsonSerializer.SerializeToUtf8Bytes(sparse);
+        yield return JsonSerializer.SerializeToUtf8Bytes(new[] { decoded[0], decoded[1] with { Id = Guid.Empty } });
+        // A duplicate ID is invalid even when source and content belong to different rows.
+        var many = Enumerable.Range(0, 512).Select(_ => decoded[1] with { Id = Guid.NewGuid() }).ToArray();
+        many[0] = decoded[0];
+        foreach (int index in new[] { 1, many.Length - 1 })
+        {
+            var saved = many[index];
+            many[index] = saved with { Id = many[0].Id };
+            yield return JsonSerializer.SerializeToUtf8Bytes(many);
+            many[index] = saved;
+        }
         var rows = JsonNode.Parse(original)!;
         var row = rows[1]!;
         var result = row["Result"]!;
