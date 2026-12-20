@@ -32,7 +32,7 @@ public static class ServiceSetup
         {
             return new(SetupField.Endpoint, "无法识别接口域名，请检查域名中的字符。");
         }
-        if (!Analysis.ValidText(model) || model.Any(char.IsControl))
+        if (!Analysis.ValidText(model) || model.Any(c => char.IsControl(c) || c is '\u2028' or '\u2029'))
             return new(SetupField.Model, "请填写服务商提供的单行模型名称。");
         if (string.IsNullOrEmpty(key) || key.Any(c => c < '!' || c > '~'))
             return new(SetupField.Key, "请填写 API 密钥，仅限可见 ASCII 字符，不能包含空格。");

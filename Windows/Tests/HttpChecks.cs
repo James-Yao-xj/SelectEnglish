@@ -318,7 +318,7 @@ internal static class HttpChecks
                                        "https://@provider.invalid/chat/completions", "https://provider.invalid:/chat/completions",
                                        "https://user@provider.invalid/chat/completions", "https://provider.invalid/" })
             await Reject(Send(url));
-        foreach (var badModel in new[] { "", "  ", "m\0x", "m\nx", "m\ud800" })
+        foreach (var badModel in new[] { "", "  ", "m\0x", "m\nx", "m\u0085x", "m\u2028x", "m\u2029x", "m\ud800" })
             await Reject(client.AnalyzeAsync(Endpoint, badModel, Key, Source, default));
         try { await Send(key: ""); throw new Exception("Accepted empty key"); }
         catch (InvalidOperationException e) when (AnalysisClient.FailureMessage(e) ==
