@@ -155,6 +155,32 @@ internal static class HttpChecks
         handler.Bytes = Envelope(validJson.Insert(1, "\"translation\":\"contradiction\","));
         await Reject(Send());
         string validEnvelope = Encoding.UTF8.GetString(Envelope(validJson));
+        async Task ExpectFormatError(byte[] bytes)
+        {
+            handler.Bytes = bytes;
+            int before = handler.Calls;
+            try { await Send(); }
+            catch (InvalidOperationException e) when (e.Message == "AI 返回格式无效，请重试。" &&
+                                                        e.InnerException is null && handler.Calls == before + 1)
+            {
+                return;
+            }
+            throw new Exception("Unexpected response acceptance, retry or format guidance");
+        }
+
+        foreach (string invalid in new[] { "null", "[]", "{}", """{"choices":null}""",
+                     """{"choices":[{}]}""", """{"choices":[{"message":false}]}""",
+                     """{"choices":[{"message":{"content":123}}]}""",
+                     """{"choices":[{"message":{"content":"\ud800"}}]}""",
+                     validEnvelope[..^2] + """,{"message":{"content":null}}]}""",
+                     validEnvelope.Insert(1, JsonSerializer.Serialize(Key) + ":null,").TrimEnd('}') })
+            await ExpectFormatError(Encoding.UTF8.GetBytes(invalid));
+        await ExpectFormatError([.. "{\"choices\":[{\"message\":{\"content\":\""u8, 0xff, .. "\"}}]}"u8]);
+        await ExpectFormatError(Envelope("""{"translation":"\udc00"}"""));
+        await ExpectFormatError(Envelope("```json\n" + Key));
+        handler.Bytes = [0xef, 0xbb, 0xbf, .. Envelope(validJson)];
+        if ((await Send()).Translation != analysis.Translation) throw new Exception("Lost UTF-8 BOM support");
+        Console.WriteLine("PASS: malformed envelope, trailing choice, encoding, fixed guidance and BOM");
         handler.Bytes = Encoding.UTF8.GetBytes(validEnvelope.Insert(1, "\"choices\":[],"));
         await Reject(Send());
         handler.Bytes = Encoding.UTF8.GetBytes(validEnvelope.Insert(1, "\"extra\":true,"));

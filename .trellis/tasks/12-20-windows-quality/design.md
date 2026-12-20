@@ -24,3 +24,6 @@ The return button bypasses validation and malformed model names can be serialize
 
 ## Reading retries and sample
 An explicit manual retry may keep the prior display and its existing save eligibility only for the exact same raw original still represented by the editor. Only a successful current response replaces it. Clear on edit, mismatch or fresh capture, including CR/LF-equivalent new captures. Never reconstruct a saved candidate. Supply a labeled local example only in an empty, idle editor, without reading settings, sending requests or creating a save candidate. Keep live translation explicit.
+
+## Response decoding
+Exercise fixed parse guidance and absent inner errors on malformed provider structures and encodings. Preserve the stream parser's UTF-8 BOM handling, duplicate rejection, validation of every alternative and first-choice semantics. Measure the extra managed copy when parsing an already buffered 8 MiB body. Consider parsing the occupied memory directly only if measurable. No live HTTP.
