@@ -579,3 +579,47 @@ Native WPF client with UIA selection, HTTPS analysis and local favorites, indepe
 ### Status
 
 [OK] **Completed**
+
+
+## Session 18: Windows seven-hour quality iteration and x64 preview
+<!-- trellis-session: v=2 fp=c08a0d71f17600da -->
+
+**Date**: 2026-12-21
+**Task**: Windows seven-hour quality iteration and x64 preview
+**Branch**: `feat/windows-client`
+
+### Summary
+
+Windows-only work 5d3f954..abff7a4 on feat/windows-client. Hardened capture, transport, saved data, navigation, keyboard and packaging. Local unsigned SelectEnglish-windows-x64-1c0b837.zip. No push, app launch or live API.
+
+### Main Changes
+
+- Archive 2026-12/12-20-windows-quality includes handoff, progress and SHA-256.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `dbd96e2` | docs: plan seven-hour Windows quality iteration and verification |
+| `718472a` | fix(windows): preserve pending translations on shortcuts without an external target |
+| `83e2dea` | perf(windows): preserve common Han text in nested analysis requests |
+| `b2269b5` | feat(windows): add cancellable favorite reads with shared snapshot validation |
+| `5b02a6e` | refactor(windows): pair each search hint with its validated learning section |
+| `49695e8` | perf(windows): build bounded favorite labels in a fixed character span |
+| `413c632` | fix(windows): align translation help with available controls |
+| `46b8287` | test(windows): reject ambiguous runtime and dependency manifests |
+| `324c077` | docs(windows): cover cancellation priority and locked-library recovery on desktop |
+| `1c0b837` | docs(trellis): record independent Windows archive verification rehearsal |
+| `abff7a4` | docs(trellis): record final Windows preview checksum and offline results |
+
+### Testing
+
+- [OK] Offline Release passed with two Windows-only skips. Eight package tests, x64 publish validation, 402 ZIP members, independent checksum and CRC passed.
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- Run Windows-native acceptance including no-delete sharing, competing backup publication, UI Automation, WPF and Narrator.
