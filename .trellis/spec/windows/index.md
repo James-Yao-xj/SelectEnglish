@@ -18,6 +18,8 @@ A blocked path is not a first-run empty library. Keep stale results labeled afte
 
 Search the saved text fields independently using OrdinalIgnoreCase with trimmed query only. Keep the input array immutable while filtering. Search owns separate operations from reading. Only current results may publish, retain the selected UUID when present and disable deletion while filtering. Tab departure or close cancels pending searches. Backup remains whole-library.
 
+Serialize tab and manual reloads off the dispatcher. Superseded reads must not publish errors or results. Disable delete and new backups during refresh. On completion apply the latest query, retaining old records only with a visible failure notice. Invalidate pending reads before writes, tab departure and close. Recheck selection after modal confirmation and validate again against disk.
+
 ## Quality Check
 
 Run from the repository root with .NET 10 SDK.
