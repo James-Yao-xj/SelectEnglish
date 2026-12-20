@@ -7,18 +7,46 @@ import tempfile
 from zipfile import ZipFile, ZIP_DEFLATED
 
 
+# Apply Windows leaf rules on the macOS packaging host, including nested folders.
+DEVICES = {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"} | {
+    prefix + number for prefix in ("COM", "LPT") for number in "123456789¹²³"
+}
+
+
+def check_component(part):
+    if (not part or part.endswith((" ", ".")) or
+            any(ord(c) < 32 or c in '<>:"/\\|?*' for c in part) or
+            part.partition(".")[0].rstrip(" ").upper() in DEVICES or
+            len(part.encode("utf-16-le")) > 510):
+        raise ValueError("Invalid Windows path component")
+
+
+def manifest_names(root, lines):
+    names = set()
+    files = set()
+    folders = set()
+    for line in lines:
+        member = Path(line).relative_to(root)
+        if not member.parts:
+            raise ValueError("Expected a manifest file")
+        for part in member.parts:
+            check_component(part)
+        name = member.as_posix()
+        key = name.casefold()
+        if key in files:
+            raise ValueError("Duplicate manifest member")
+        files.add(key)
+        names.add(name)
+        folders.update(parent.as_posix().casefold() for parent in member.parents)
+    if files & folders:
+        raise ValueError("Windows file and directory names overlap")
+    return names
+
+
 def inventory(root, manifest):
     if root.is_symlink() or not root.is_dir():
         raise ValueError("Expected a publish directory")
-    names = set()
-    portable = set()
-    for line in manifest.read_text(encoding="utf-8-sig").splitlines():
-        member = Path(line).relative_to(root)
-        name = member.as_posix()
-        if ".." in member.parts or "\\" in name or ":" in name or name.casefold() in portable:
-            raise ValueError("Unsafe or duplicate manifest member")
-        names.add(name)
-        portable.add(name.casefold())
+    names = manifest_names(root, manifest.read_text(encoding="utf-8-sig").splitlines())
     actual = set()
     for path in root.rglob("*"):
         if path.is_symlink():
@@ -44,6 +72,8 @@ def package(root, manifest, output):
         raise ValueError("Choose a ZIP outside the publish tree")
     names = inventory(root, manifest)
     sidecar = output.with_suffix(".zip.sha256")
+    check_component(output.name)
+    check_component(sidecar.name)
     if os.path.lexists(output) or os.path.lexists(sidecar):
         raise FileExistsError("Choose a new preview name")
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:

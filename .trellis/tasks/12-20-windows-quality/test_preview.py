@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
-from preview import inventory, package
+from preview import inventory, manifest_names, package
 
 
 class PreviewTests(unittest.TestCase):
@@ -72,6 +72,23 @@ class PreviewTests(unittest.TestCase):
         (self.root / "LICENSE").unlink()
         self.assertRaises(ValueError, self.build)
         self.assertFalse(self.zip.exists())
+
+    def test_windows_components(self):
+        # Test names before disk access, even where the host cannot create them.
+        for part in ("a.", "a ", "NUL", "aUx.txt", "com1 .bin", "LPT².dll", "CONIN$.data",
+                     "a\x01b", "x?", "b|c", 'a"b', "foo*", "🐈" * 128):
+            for name in (part, f"de/{part}/file.dll"):
+                with self.subTest(name=name):
+                    self.assertRaises(ValueError, manifest_names, self.root, [self.root / name])
+        valid = ["LPT10.txt", "AUXiliary.dll", "zh-Hans/中文 文件.dll", "🐈" * 127 + "a"]
+        self.assertEqual(manifest_names(self.root, [self.root / n for n in valid]), set(valid))
+
+    def test_windows_conflicts(self):
+        paths = [self.root / "Lib", self.root / "lib" / "nested" / "file.dll"]
+        self.assertRaises(ValueError, manifest_names, self.root, paths)
+        self.assertRaises(ValueError, manifest_names, self.root, reversed(paths))
+        for output in ("CON.zip", "bad\nname.zip", "x" * 250 + ".zip"):
+            self.assertRaises(ValueError, package, self.root, self.manifest, self.zip.with_name(output))
 
     def test_manifest(self):
         original = self.manifest.read_text()
