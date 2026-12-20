@@ -160,3 +160,6 @@ A 1.5M-character synthetic translation with outer whitespace and CRLF fences all
 
 ## Favorite identifier allocation
 Temporary full v1 reads show 30k valid rows allocate 22.89 MB with gradual set growth and 21.77 MB with known capacity. Reserving immediately also doubles the 30k-null case. Validate all rows first, then reserve once and reject repeated IDs. The second pass may use more work for early duplicates among otherwise valid rows. Keep field validation, order, error type, callbacks and mutation guards unchanged. Exercise corruption through reload, add, remove and backup.
+
+## Removing one validated favorite
+The locked update already rejects duplicate IDs. Find the selected ID once in the freshly validated disk order, verify the exact row snapshot, and copy the prefix and suffix into one array. Never use the old visible index. Temporary full 30k deletion allocated 22.54 MB using FindAll versus 22.02 MB using span spreads, with similar durable write time. Check boundaries and reordered on-disk neighbors with identical display fields.

@@ -110,10 +110,10 @@ public sealed class Favorites(string directory)
 
     public Favorite[] Remove(Favorite selected) => Update(rows =>
     {
-        var current = Array.Find(rows, row => row.Id == selected.Id);
-        if (current is null || !current.SameSnapshot(selected))
+        int index = Array.FindIndex(rows, row => row.Id == selected.Id);
+        if (index < 0 || !rows[index].SameSnapshot(selected))
             throw new InvalidDataException();
-        return Array.FindAll(rows, row => row.Id != selected.Id);
+        return [.. rows.AsSpan(0, index), .. rows.AsSpan(index + 1)];
     });
 
     private Favorite[] Update(Func<Favorite[], Favorite[]> change)

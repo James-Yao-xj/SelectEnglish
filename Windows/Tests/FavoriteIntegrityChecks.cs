@@ -128,6 +128,21 @@ internal static class FavoriteIntegrityChecks
             Reject(saved with { Result = analysis with { Expressions = [changed, analysis.Expressions[1]] } });
         Reject(saved with { Source = "cafe\u0301\ud800" });
         if (store.Remove(store.Read().Single()).Length != 0) throw new Exception("Rejected equal independent arrays");
+        // The same selection can move when another writer inserts or reorders rows.
+        var left = saved with { Id = Guid.NewGuid() };
+        var right = saved with { Id = Guid.NewGuid() };
+        var expected = JsonSerializer.SerializeToUtf8Bytes(new[] { left, right });
+        foreach (int index in new[] { 0, 1, 2 })
+        {
+            var fresh = new List<Favorite> { left, right };
+            fresh.Insert(index, saved);
+            File.WriteAllBytes(file, JsonSerializer.SerializeToUtf8Bytes(fresh));
+            var remaining = store.Remove(saved);
+            if (!JsonSerializer.SerializeToUtf8Bytes(remaining).SequenceEqual(expected) ||
+                !File.ReadAllBytes(file).SequenceEqual(expected))
+                throw new Exception("Deletion changed the order or contents of adjacent favorites");
+        }
+        Console.WriteLine("PASS: first, middle and last deletion preserve same-content neighbors");
         Console.WriteLine("PASS: exact delete fields, offset, ordered rows and Unicode");
     }
 }
