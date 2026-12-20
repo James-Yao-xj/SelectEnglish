@@ -1,0 +1,73 @@
+<Window x:Class="SelectEnglish.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="SelectEnglish" Width="920" Height="700" MinWidth="730" MinHeight="540"
+    WindowStartupLocation="CenterScreen" FontFamily="Microsoft YaHei UI" FontSize="15"
+    Background="#FCF9F3" Foreground="{StaticResource Ink}">
+    <DockPanel Margin="28,22">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,20">
+            <TextBlock Text="SelectEnglish" FontFamily="Georgia" FontWeight="Bold" FontSize="30"/>
+            <TextBlock x:Name="Shortcut" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+        </DockPanel>
+        <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Margin="0,14,0,0" TextWrapping="Wrap"
+                   AutomationProperties.LiveSetting="Polite" Foreground="{StaticResource Accent}"
+                   Text="先在 AI 设置填写服务信息。仅在本次运行期间保留。"/>
+        <TabControl x:Name="Tabs" Background="#FFFDF9" Padding="18" BorderBrush="#C7C6C0">
+            <TabItem Header="阅读">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="ENGLISH    /    英文原文" FontWeight="Bold" Foreground="{StaticResource Accent}"/>
+                    <TextBox x:Name="Source" DockPanel.Dock="Top" Margin="0,10" Height="118"
+                             FontFamily="Georgia" FontSize="21" TextWrapping="Wrap" AcceptsReturn="True"
+                             AutomationProperties.Name="英文原文" TextChanged="SourceChanged"/>
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,14">
+                        <Button Content="翻译   Ctrl + Enter" Click="Translate"/>
+                        <Button x:Name="Stop" Content="取消" Click="Cancel" IsEnabled="False"/>
+                        <Button x:Name="Save" Content="收藏" Click="SaveFavorite" IsEnabled="False"/>
+                        <Button Content="试读例句" Click="Example"/>
+                    </StackPanel>
+                    <TextBox x:Name="Output" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0,1,0,0"
+                             Background="Transparent" FontSize="17" AutomationProperties.Name="学习结果"
+                             Text="在上方输入英文，或在其他应用选中文字后按 Ctrl+Alt+T。"/>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="我的收藏" x:Name="Library">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+                        <Button DockPanel.Dock="Right" Content="删除所选" Click="RemoveFavorite"/>
+                        <Button DockPanel.Dock="Right" Content="重新读取" Click="Reload"/>
+                        <TextBox x:Name="Query" Margin="0,0,10,0" TextChanged="Filter" AutomationProperties.Name="搜索收藏" ToolTip="搜索原文、译文或讲解"/>
+                    </DockPanel>
+                    <ListBox DockPanel.Dock="Left" x:Name="Entries" Width="258" SelectionChanged="SelectFavorite"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="收藏列表">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="6,7" Width="210">
+                                    <TextBlock Text="{Binding Source}" TextTrimming="CharacterEllipsis" FontWeight="Bold"/>
+                                    <TextBlock Text="{Binding Result.Translation}" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding Saved, StringFormat={}{0:yyyy-MM-dd HH:mm} UTC}" FontSize="12"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBox x:Name="Detail" Margin="12,0,0,0" IsReadOnly="True" TextWrapping="Wrap" AutomationProperties.Name="收藏详情"/>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="AI 设置" x:Name="Settings">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="650" HorizontalAlignment="Left">
+                        <TextBlock Text="连接你的 AI 服务" FontSize="23" Margin="0,0,0,14"/>
+                        <TextBlock TextWrapping="Wrap" Text="请填写可信的 HTTPS Chat Completions 接口。点击翻译或使用全局快捷键时，原文和密钥将发送到该地址，可能产生费用。关闭应用后需重新填写。"/>
+                        <Label Target="{Binding ElementName=Endpoint}" Content="完整接口地址" Margin="0,12,0,0"/>
+                        <TextBox x:Name="Endpoint" TextChanged="EndpointChanged"/>
+                        <Label Target="{Binding ElementName=Model}" Content="模型名称"/>
+                        <TextBox x:Name="Model"/>
+                        <Label Target="{Binding ElementName=KeyBox}" Content="API 密钥"/>
+                        <PasswordBox x:Name="KeyBox" Padding="9"/>
+                        <TextBlock Margin="0,10" Text="修改接口地址将清空密钥。收藏以明文保存在本机，不自动同步。" TextWrapping="Wrap"/>
+                        <Button Content="返回阅读" HorizontalAlignment="Left" Click="ReturnToReading"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>
