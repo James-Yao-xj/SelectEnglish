@@ -1,3 +1,4 @@
+using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Text.Json;
 
@@ -80,7 +81,31 @@ internal static class PublishChecks
             if (!expected.SetEquals(resources.Select(f => f.Name)) ||
                 resources.Any(f => f.LinkTarget != null || f.Length == 0))
                 throw new InvalidDataException($"Incomplete resources in {folder.Name}");
+            foreach (var file in resources) VerifySatellite(file, folder.Name);
         }
         return folders.Length;
+    }
+
+    private static void VerifySatellite(FileInfo file, string culture)
+    {
+        try
+        {
+            using var pe = new PEReader(file.OpenRead());
+            if (pe.HasMetadata && pe.PEHeaders.IsDll)
+            {
+                var metadata = pe.GetMetadataReader();
+                if (metadata.IsAssembly && metadata.ManifestResources.Count > 0)
+                {
+                    var identity = metadata.GetAssemblyDefinition();
+                    if (metadata.GetString(identity.Name) == Path.GetFileNameWithoutExtension(file.Name) &&
+                        metadata.GetString(identity.Culture) == culture) return;
+                }
+            }
+        }
+        catch (BadImageFormatException error)
+        {
+            throw new InvalidDataException($"Invalid satellite image: {culture}/{file.Name}", error);
+        }
+        throw new InvalidDataException($"Unexpected satellite metadata: {culture}/{file.Name}");
     }
 }

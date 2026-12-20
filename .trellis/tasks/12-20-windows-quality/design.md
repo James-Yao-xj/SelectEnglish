@@ -178,3 +178,6 @@ The list preview is bounded and All is the only detail containing the source. Gi
 
 ## Search location in the section picker
 The status hint and the control it refers to are separated. Pair the fixed label with its typed LearningSection at the existing ownership check. Mark just that selector with a triangle inside its existing six-unit padding, using the current foreground so checked and keyboard focus styles remain distinct. Supply a fixed automation status. Clear it on invalidation and before new work. Refresh the marker before the same-instance detail shortcut without changing the checked radio, scroll, focus, raw text or filter order. No new command, query scan or horizontal space.
+
+## Satellite identity validation
+A disposable copy of the current publish still passed after substituting the German PresentationFramework satellite for Simplified Chinese and after substituting five bytes of junk. Metadata inspection found matching assembly names and cultures plus at least one manifest resource for all 156 original satellites. Use PEReader on each unlinked satellite without loading the assembly. Exercise valid, misplaced, empty-manifest and malformed cases with portable synthetic metadata. This verifies structure and declared identity only, not resource content, integrity or provenance.
