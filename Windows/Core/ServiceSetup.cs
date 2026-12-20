@@ -25,7 +25,7 @@ public static class ServiceSetup
             !Uri.TryCreate(endpoint, UriKind.Absolute, out var url) || url.Scheme != "https" ||
             !HasValidAuthority(endpoint) || url.UserInfo.Length != 0 || url.Query.Length != 0 || url.Fragment.Length != 0 || url.Port < 1 ||
             !url.AbsolutePath.EndsWith("/chat/completions", StringComparison.Ordinal))
-            return new(SetupField.Endpoint, "请填写以 /chat/completions 结尾的 HTTPS 地址，不含账号、空格、查询参数或片段。端口号不可留空。");
+            return new(SetupField.Endpoint, "请填写以 /chat/completions 结尾的 HTTPS 地址，不含账号、空格、查询参数或片段。如指定端口，请在冒号后填写端口号。");
         if (!Analysis.ValidText(model) || model.Any(char.IsControl))
             return new(SetupField.Model, "请填写服务商提供的单行模型名称。");
         if (string.IsNullOrEmpty(key) || key.Any(c => c < '!' || c > '~'))
