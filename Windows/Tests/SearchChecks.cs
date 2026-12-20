@@ -114,6 +114,22 @@ internal static class SearchChecks
             return bound;
         }
 
+        // Exercise the same published section and body used by keyboard navigation.
+        foreach (var (query, expected) in new[] {
+            ("🐈", LearningSection.Original), ("译文", LearningSection.Translation),
+            ("EXPLANATION", LearningSection.Explanation), ("abu", LearningSection.Vocabulary),
+            ("noun", LearningSection.Vocabulary), ("生词含义", LearningSection.Vocabulary),
+            ("fixed ph", LearningSection.Expressions), ("短语含义", LearningSection.Expressions),
+            ("USAGE", LearningSection.Expressions), ("last example", LearningSection.Expressions)
+        })
+        {
+            var result = (await Find([row], query, false))!;
+            if (search.MatchHint(result, 0, row) is not { } hint || hint.Section != expected ||
+                !LearningText.Section(row.Result, hint.Section, row.Source).Contains(query, StringComparison.OrdinalIgnoreCase))
+                throw new Exception("Matched section did not contain the searched field");
+        }
+        Console.WriteLine("PASS: all ten searchable fields resolve to readable study sections");
+
         // Identical source text can match in different fields, even after nonmatching rows.
         var nested = third with { Result = third.Result with { Translation = "last example" } };
         var skipped = second with { Result = second.Result with { Expressions = [] } };
