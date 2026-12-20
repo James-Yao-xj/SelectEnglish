@@ -12,6 +12,15 @@ internal static class FavoriteIntegrityChecks
             var store = new Favorites(folder.FullName);
             var file = Path.Combine(folder.FullName, "favorites-v1.json");
             var good = new Analysis("好奇心", "说明", [new("curiosity", "n", "好奇心")], []);
+            var history = new Favorites(Path.Combine(folder.FullName, "history"));
+            history.Add("curiosity", good with
+            {
+                Vocabulary = Enumerable.Repeat(good.Vocabulary[0], 9).ToArray(),
+                Expressions = Enumerable.Repeat(new Expression("x", "y", "z", "a"), 6).ToArray()
+            });
+            var restored = history.Read().Single().Result;
+            if (restored.Vocabulary.Length != 9 || restored.Expressions.Length != 6)
+                throw new Exception("Provider limits affected historical favorites");
             var parent = Path.Combine(folder.FullName, "parent");
             var nested = new Favorites(Path.Combine(parent, "child"));
             if (nested.Read().Length != 0 || Directory.Exists(parent)) throw new Exception("First run touched disk");

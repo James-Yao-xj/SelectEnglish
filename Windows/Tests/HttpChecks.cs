@@ -169,6 +169,23 @@ internal static class HttpChecks
             throw new Exception("Unexpected response acceptance, retry or format guidance");
         }
 
+        var full = analysis with
+        {
+            Vocabulary = Enumerable.Repeat(analysis.Vocabulary[0], 8).ToArray(),
+            Expressions = Enumerable.Repeat(new Expression("enjoy coffee", "含义", "用法", "例句"), 5).ToArray()
+        };
+        handler.Bytes = Envelope(JsonSerializer.Serialize(full));
+        var boundary = await Send();
+        if (!boundary.Vocabulary.SequenceEqual(full.Vocabulary) || !boundary.Expressions.SequenceEqual(full.Expressions))
+            throw new Exception("Rejected or modified a complete provider list");
+        await ExpectFormatError(Envelope(JsonSerializer.Serialize(full with
+            { Vocabulary = [.. full.Vocabulary, full.Vocabulary[0]] })));
+        await ExpectFormatError(Envelope(JsonSerializer.Serialize(full with
+            { Expressions = [.. full.Expressions, full.Expressions[0]] })));
+        await ExpectFormatError(Envelope(validJson.Replace("\"word\":", "\"word\":\"coffee\",\"word\":")));
+        await ExpectFormatError(Envelope(JsonSerializer.Serialize(full with { Expressions = [null!] })));
+        await ExpectFormatError(Envelope(JsonSerializer.Serialize(full with { Vocabulary = null! })));
+
         foreach (string invalid in new[] { "null", "[]", "{}", """{"choices":null}""",
                      """{"choices":[{}]}""", """{"choices":[{"message":false}]}""",
                      """{"choices":[{"message":{"content":123}}]}""",

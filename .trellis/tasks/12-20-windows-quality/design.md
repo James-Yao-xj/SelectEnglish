@@ -57,3 +57,6 @@ Startup currently tries once, forcing a restart and loss of session settings aft
 
 ## In-flight manual submission
 Translate currently cancels any active HTTP request before resending, even if an unchanged submission came from a second click. Gate translations on the dispatcher before changing presentation or reading settings. A new capture still supersedes HTTP and manual translation may replace a pending capture. Edits, cancellation and completed requests allow another submit. No key comparisons, time-based debounce, suppression after completion or billing guarantee.
+
+## Provider array limits
+A 3.63 MB synthetic envelope with 30,000 vocabulary rows allocated 22.42 MB on the calling thread before rejection. Stop at the first excess item using provider-only options. Preserve 8/5 inclusive limits, per-item duplicate rejection, null/missing checks and existing favorites compatibility. Measure typical calls as well as rejected responses.
