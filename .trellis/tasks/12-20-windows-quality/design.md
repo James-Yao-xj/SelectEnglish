@@ -71,3 +71,6 @@ One synthetic v1 row of 100k vocabulary or expression items with a repeated 256-
 
 ## Backup destination names
 The temporary sibling appends 37 characters to a user-chosen leaf. Verify a 245-character ASCII JSON filename using temporary storage. If the sibling cannot be created, use a short independent per-attempt name in the same directory. Keep exclusive creation, durable flush, no replacement, and collision cleanup boundaries.
+
+## Accessible saved rows
+The ListBoxItem name currently includes only the source preview. Use bounded single-line source and translation previews plus the same saved minute and UTC offset as the visible row. Share date formatting, keep UUID selection, search and serialization independent. Labels need not be unique when all three displayed values coincide. No extra record fields in automation names.
