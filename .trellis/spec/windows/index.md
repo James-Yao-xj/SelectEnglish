@@ -10,6 +10,8 @@ Endpoint edits clear the session key. Edits and cancellation invalidate pending 
 
 Use ServiceSetup.Check for both explicit local configuration checks and transport preflight. Show fixed guidance for the first failing field without echoing values. Check only format, never probe the service or imply that credentials work. Clear obsolete feedback on edits. Endpoint and model are trimmed by the UI, keys are not trimmed.
 
+Preserve manual retry results only for identical raw input still represented by the editor. Never reconstruct a saved candidate from the display. Clear on edits or a fresh capture. The labeled offline sample requires an empty idle editor and never calls a provider or creates a candidate.
+
 ## Storage
 
 Use a fully qualified LocalApplicationData path. Acquire the stable exclusive lock, reread and validate, write a flushed sibling, replace and only then publish. Reject duplicate fields, IDs, unknown fields and stale deletes. Search persisted content only.
