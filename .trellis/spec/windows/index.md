@@ -12,6 +12,8 @@ Use ServiceSetup.Check for both explicit local configuration checks and transpor
 
 Preserve manual retry results only for identical raw input still represented by the editor. Never reconstruct a saved candidate from the display. Clear on edits or a fresh capture. The labeled offline sample requires an empty idle editor and never calls a provider or creates a candidate.
 
+Count all delivered response bytes before removing a single leading UTF-8 BOM. Parse only occupied memory and dispose the borrowing document before releasing or changing the buffer. Malformed provider content must yield fixed guidance without nested parser errors or raw payload text.
+
 ## Storage
 
 Use a fully qualified LocalApplicationData path. Acquire the stable exclusive lock, reread and validate, write a flushed sibling, replace and only then publish. Reject duplicate fields, IDs, unknown fields and stale deletes. Search persisted content only.
