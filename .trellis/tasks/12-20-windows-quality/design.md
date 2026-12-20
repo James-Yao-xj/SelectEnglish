@@ -77,3 +77,6 @@ The ListBoxItem name currently includes only the source preview. Use bounded sin
 
 ## Confirm the selected favorite
 The delete dialog currently identifies no record. Display a fixed question and undo warning with bounded source, translation and saved time on separate lines. Collapse control characters and explicit bidirectional formatting controls in label copies without stripping combining marks or emoji joiners. Keep the default No, owner and post-dialog identity check. Same-label changes must still fail the locked full-record comparison.
+
+## Position after deletion
+Successful delete loses the selected UUID and currently reselects the first match. Remember only the next and previous visible IDs from the confirmed row's displayed array, scoped to this write and query. Select from the freshly filtered snapshot by ID, next then previous then first. No fallback hint for failed writes, changed query, saves or reloads. A superseding search owns publication. Never invoke an action or move keyboard focus from this hint.

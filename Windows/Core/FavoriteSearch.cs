@@ -27,6 +27,20 @@ public sealed class FavoriteSearch
     internal static Favorite[] Filter(Favorite[] rows, string query, CancellationToken token) =>
         rows.Where(row => row.Matches(query, token)).ToArray();
 
-    public static Favorite? Select(Favorite[] matches, Guid? previous) =>
-        (previous is Guid id ? Array.Find(matches, row => row.Id == id) : null) ?? matches.FirstOrDefault();
+    public readonly record struct Neighbors(Guid? Next, Guid? Previous);
+
+    // The index is a hint in the old filtered view only. Never apply it to fresh data.
+    public static Neighbors Around(Favorite[] visible, int index, Favorite selected)
+    {
+        if ((uint)index >= (uint)visible.Length || !ReferenceEquals(visible[index], selected))
+            return default;
+        return new(index + 1 < visible.Length ? visible[index + 1].Id : null,
+                   index > 0 ? visible[index - 1].Id : null);
+    }
+
+    public static Favorite? Select(Favorite[] matches, Guid? previous, Neighbors fallback = default)
+    {
+        Favorite? Find(Guid? id) => id is Guid value ? Array.Find(matches, row => row.Id == value) : null;
+        return Find(previous) ?? Find(fallback.Next) ?? Find(fallback.Previous) ?? matches.FirstOrDefault();
+    }
 }

@@ -27,6 +27,24 @@ internal static class SearchChecks
         }
         var second = row with { Id = Guid.NewGuid(), Source = "Another" };
         Favorite[] rows = [row, second];
+        var third = row with { Id = Guid.NewGuid() };
+        var fourth = row with { Id = Guid.NewGuid() };
+        Favorite[] visible = [row, second, third, fourth];
+        var neighbors = FavoriteSearch.Around(visible, 1, second);
+        var revised = third with { Source = "new content" };
+        var last = FavoriteSearch.Around(visible, 3, fourth);
+        if (!ReferenceEquals(FavoriteSearch.Select([fourth, row, revised], second.Id, neighbors), revised) ||
+            FavoriteSearch.Select([fourth, row], second.Id, neighbors) != row ||
+            FavoriteSearch.Select([row, second, third], fourth.Id, last) != third ||
+            FavoriteSearch.Select([fourth], second.Id, neighbors) != fourth ||
+            FavoriteSearch.Select([], second.Id, neighbors) != null ||
+            FavoriteSearch.Select(visible, second.Id, neighbors) != second ||
+            FavoriteSearch.Around(visible, 0, row) != new FavoriteSearch.Neighbors(second.Id, null) ||
+            FavoriteSearch.Around([row], 0, row) != default ||
+            FavoriteSearch.Around(visible, -1, row) != default ||
+            FavoriteSearch.Around(visible, 2, revised) != default)
+            throw new Exception("Neighbor selection used stale positions or objects");
+        Console.WriteLine("PASS: filtered neighbors, stale indices, refreshed identity and empty results");
         var search = new FavoriteSearch();
         var stale = search.FindAsync(rows, "Another", true);
         var cleared = await search.FindAsync(rows, "  ", true);
