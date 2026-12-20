@@ -1,0 +1,3 @@
+# Windows reading client
+Keep the existing Mac product intact. Ship a separate Windows 10/11 x64 desktop first slice. Readers configure their own HTTPS chat completions provider, translate typed text or an explicitly triggered selection, cancel, save and browse local favorites. Chinese UI with straight dividers, ink and vermilion. Preserve quiet privacy defaults. No clipboard fallback, background keyboard recording, telemetry or embedded credentials.
+Acceptance requires offline success/failure tests, Windows build, documented install and native validation checklist. Physical OS checks remain pending until observed. Defer review decks, speech, JSON interchange, tray and signed distribution to follow-up milestones.
