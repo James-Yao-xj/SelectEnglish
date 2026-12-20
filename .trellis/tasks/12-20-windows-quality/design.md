@@ -45,3 +45,6 @@ Exercise replacement with an open snapshot reader and recovery when replacement 
 
 ## Capture wait lifetime
 The existing wait does not observe operation cancellation until the provider returns or two seconds elapse. Separate the single worker gate from the native adapter. Cancellation and timeout end the wait without releasing the worker until the actual synchronous read exits. A fresh shortcut still supersedes old work, never reuse old text, queue another worker or lower target/password checks. Only fake gated delegates in tests.
+
+## Selection diagnostics
+Keep same-process, explicit non-password and focused-element guards. Classify only after safety checks. Give separate fixed guidance for missing text support, empty/multiple ranges, excessive length and unusable text. Never route rejected strings into the editor, disclose sensitive control status or include exception details. Recheck current operation, time and foreground before publication. Test with pure data and fake workers only.
