@@ -270,7 +270,11 @@ public partial class MainWindow : Window
             MessageBox.Show(this, FavoritePreview.DeletePrompt(item), "删除收藏", MessageBoxButton.YesNo,
                 MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes &&
             CanDelete && ReferenceEquals(Entries.SelectedItem, item))
-            await WriteRowsAsync(() => favorites.Remove(item), null);
+        {
+            var neighbors = Entries.ItemsSource is Favorite[] visible
+                ? FavoriteSearch.Around(visible, Entries.SelectedIndex, item) : default;
+            await WriteRowsAsync(() => favorites.Remove(item), null, neighbors);
+        }
     }
 
     private async void ExportBackup(object sender, RoutedEventArgs e)
@@ -314,11 +318,13 @@ public partial class MainWindow : Window
         search.Cancel();
         Entries.IsEnabled = DeleteEntry.IsEnabled = Backup.IsEnabled = false;
         SearchStatus.Text = "正在读取收藏…";
-        await loader.ReloadAsync(ApplyRows);
+        await loader.ReloadAsync(snapshot => ApplyRows(snapshot, default));
     }
 
-    private async Task WriteRowsAsync(Func<Favorite[]> write, FavoriteWriter.Candidate? saving)
+    private async Task WriteRowsAsync(Func<Favorite[]> write, FavoriteWriter.Candidate? saving,
+                                      FavoriteSearch.Neighbors neighbors = default)
     {
+        var deletionQuery = saving == null ? Query.Text : null;
         loader.Cancel();
         search.Cancel();
         Save.IsEnabled = Entries.IsEnabled = DeleteEntry.IsEnabled = false;
@@ -333,11 +339,11 @@ public partial class MainWindow : Window
             Save.IsEnabled = writer.CanSave;
             StorageStatus.Text = updated == null ? "收藏未更新。请检查文件或稍后重试。"
                 : saving != null ? "已保存一条收藏。" : "已删除一条收藏。";
-            ApplyRows(updated);
+            ApplyRows(updated, updated != null && deletionQuery == Query.Text ? neighbors : default);
         });
     }
 
-    private void ApplyRows(Favorite[]? snapshot)
+    private void ApplyRows(Favorite[]? snapshot, FavoriteSearch.Neighbors neighbors)
     {
         libraryFailed = snapshot is null;
         if (snapshot != null)
@@ -352,23 +358,25 @@ public partial class MainWindow : Window
                 : "操作失败。当前显示上次读取的收藏，可能已过期。请重新读取。";
             LibraryWarning.Visibility = Visibility.Visible;
         }
-        Filter(this, null);
+        RefreshMatches(false, neighbors);
     }
 
-    private async void Filter(object sender, TextChangedEventArgs? e)
+    private void Filter(object sender, TextChangedEventArgs e) => RefreshMatches(true, default);
+
+    private async void RefreshMatches(bool typing, FavoriteSearch.Neighbors neighbors)
     {
         if (!Library.IsSelected || loader.Busy || writer.Busy) return;
         Backup.IsEnabled = CanBackup;
         var selected = (Entries.SelectedItem as Favorite)?.Id;
         Entries.IsEnabled = DeleteEntry.IsEnabled = false;
         SearchStatus.Text = "正在筛选…";
-        var matches = await search.FindAsync(rows, Query.Text, typing: e != null);
+        var matches = await search.FindAsync(rows, Query.Text, typing);
         if (matches is null) return;
         rebinding = true;
         try
         {
             Entries.ItemsSource = matches;
-            Entries.SelectedItem = FavoriteSearch.Select(matches, selected);
+            Entries.SelectedItem = FavoriteSearch.Select(matches, selected, neighbors);
         }
         finally { rebinding = false; }
         Entries.IsEnabled = true;
