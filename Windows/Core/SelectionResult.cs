@@ -3,7 +3,7 @@ namespace SelectEnglish;
 // Never retain text on failure or include it in generated diagnostic strings.
 public sealed class SelectionResult
 {
-    public const int Limit = 20_000;
+    public const int Limit = ReadingSource.Limit;
     public string? Text { get; }
     public string? Guidance { get; }
 

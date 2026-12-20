@@ -92,3 +92,6 @@ Local synthetic endpoints with a leading combining mark or fullwidth slash in th
 
 ## Request shape and settings feedback
 Exercise the provider option with a terminal in-memory handler. Compare the exact selected string after both JSON layers and ensure user content cannot add a message. Lock current host/model behavior without asserting provider acceptance. Source review also finds that changing settings hides field errors but leaves an earlier format success in the footer. Update stale feedback without extra key reads, service checks or changes to active cancellation.
+
+## Source length
+The reading header has no indicator before submit. Use one UTF-16 limit for UIA, HTTP and the counter. Format the current submission candidate's raw string length, including CR/LF and surrogate pairs. Refresh on initialization, edits and after assigning a captured source even if the displayed text did not change. No per-edit normalization or text scanning, MaxLength, truncation or submission side effects.

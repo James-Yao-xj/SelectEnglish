@@ -62,7 +62,7 @@ public sealed class AnalysisClient : IDisposable
     public async Task<Analysis> AnalyzeAsync(string endpoint, string model, string key, string source, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (string.IsNullOrWhiteSpace(source) || source.Length > 20_000)
+        if (source is { Length: > ReadingSource.Limit } || string.IsNullOrWhiteSpace(source))
             throw new InvalidOperationException("请选中非空英文，长度上限为 20,000 个 UTF-16 单元。");
         if (!Analysis.ValidText(source))
             throw new InvalidOperationException("原文包含空字符或不完整的字符，请重新选取。");

@@ -12,6 +12,17 @@ internal static class ReadingChecks
             source.Text != original || new ReadingSource("a\0b").MatchesDisplay("a\0b"))
             throw new Exception("Raw source identity or display check failed");
 
+        var exact = new ReadingSource(new string('x', 19997) + "\n🐈");
+        var displayed = exact.Text.Replace("\n", "\r\n");
+        if (!exact.MatchesDisplay(displayed) ||
+            exact.LengthHint() != "20,000 / 20,000 UTF-16 单元" ||
+            new ReadingSource(displayed).LengthHint() != "超出 1 个 UTF-16 单元，请缩短原文" ||
+            new ReadingSource("").LengthHint() != "0 / 20,000 UTF-16 单元" ||
+            new ReadingSource(" e\u0301🐈 ").LengthHint() != "6 / 20,000 UTF-16 单元" ||
+            new ReadingSource(new string(' ', 22000)).LengthHint() != "超出 2,000 个 UTF-16 单元，请缩短原文")
+            throw new Exception("Length hint changed the raw UTF-16 budget");
+        Console.WriteLine("PASS: exact captured length, edited CRLF, emoji and oversized drafts");
+
         var rendered = original.Replace("\r\n", "\n");
         if (!source.CanRetainAnswer(new ReadingSource(original), rendered) ||
             source.CanRetainAnswer(new ReadingSource(rendered), rendered) ||
