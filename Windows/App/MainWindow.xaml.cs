@@ -161,7 +161,7 @@ public partial class MainWindow : Window
         var demo = ReadingExample.ForEmptyEditor(Source.Text, work.Busy);
         if (demo is null) return;
         Source.Text = ReadingExample.Sentence;
-        Output.Text = "离线示例  /  预设讲解\n\n" + Format(demo);
+        Output.Text = LearningText.Format(demo, "离线示例  /  预设讲解");
         Status.Text = "试读未联网。点击翻译或按 Ctrl+Enter 会发送例句并可能产生费用。";
     }
 
@@ -223,17 +223,9 @@ public partial class MainWindow : Window
         Stop.IsEnabled = false;
         displayedSource = source;
         writer.Current = new(source, answer);
-        Output.Text = Format(answer);
+        Output.Text = LearningText.Format(answer);
         Save.IsEnabled = writer.CanSave;
         Status.Text = "分析完成，可收藏本次结果。";
-    }
-
-    private static string Format(Analysis a)
-    {
-        var words = a.Vocabulary.Select(v => $"{v.Word}   {v.PartOfSpeech}   {v.Meaning}");
-        var phrases = a.Expressions.Select(x => $"{x.Phrase}   {x.Meaning}\n{x.Usage}\n{x.Example}");
-        return $"译文\n{a.Translation}\n\n生词\n{string.Join("\n", words.DefaultIfEmpty("无"))}" +
-               $"\n\n整句解释\n{a.SentenceExplanation}\n\n固定表达\n{string.Join("\n\n", phrases.DefaultIfEmpty("无"))}";
     }
 
     private async void SaveFavorite(object sender, RoutedEventArgs e)
@@ -359,7 +351,7 @@ public partial class MainWindow : Window
     private void SelectFavorite(object sender, SelectionChangedEventArgs e)
     {
         DeleteEntry.IsEnabled = CanDelete;
-        Detail.Text = Entries.SelectedItem is Favorite item ? item.Source + "\n\n" + Format(item.Result) : "";
+        Detail.Text = Entries.SelectedItem is Favorite item ? LearningText.Format(item.Result, item.Source) : "";
     }
 
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
