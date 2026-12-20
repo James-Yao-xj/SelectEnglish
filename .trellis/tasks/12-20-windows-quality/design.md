@@ -139,3 +139,6 @@ Simultaneous publication is a Windows acceptance check. A local .NET macOS race 
 
 ## Service response guidance
 An HTTP 413 currently suggests checking the model, and 404, 408 and 503 give the same generic message. Map only known status groups to short fixed actions. Separate service timeouts from the local deadline and oversize requests from the response cap. Do not infer a particular account balance or outage, display provider headers, consume an error body or retry. Use the intercepted handler with a never-ending stream to assert guidance, disposal, cancellation precedence and recovery.
+
+## Analysis error display boundary
+The WPF catch previously trusted every InvalidOperationException, including framework errors. Restrict display to the private sealed ServiceError from fixed client messages. Keep existing exception base type and exact guidance, including timeout, preflight and malformed responses. Test synthetic unexpected errors directly at the presentation boundary and retain the existing retry suffix in WPF. No observed live data leak claimed.

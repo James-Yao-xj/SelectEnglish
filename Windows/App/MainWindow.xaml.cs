@@ -256,7 +256,7 @@ public partial class MainWindow : Window
         {
             if (!request.TryFinish()) return;
             UpdateReadingControls();
-            var message = error is InvalidOperationException ? error.Message : "分析失败，请检查服务设置。";
+            var message = AnalysisClient.FailureMessage(error);
             Status.Text = retry ? message + " 已保留上次结果。" : message;
             return;
         }

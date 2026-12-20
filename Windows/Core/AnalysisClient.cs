@@ -62,9 +62,9 @@ public sealed class AnalysisClient : IDisposable
     {
         token.ThrowIfCancellationRequested();
         if (ReadingSource.InputProblem(source) is { } problem)
-            throw new InvalidOperationException(problem);
+            throw new ServiceError(problem);
         if (ServiceSetup.Check(endpoint, model, key, out var target) is { } issue)
-            throw new InvalidOperationException(issue.Message);
+            throw new ServiceError(issue.Message);
         var url = target!;
 
         var body = new Dictionary<string, object>
@@ -120,17 +120,22 @@ public sealed class AnalysisClient : IDisposable
             return result;
         }
         catch (Exception) when (token.IsCancellationRequested) { throw new OperationCanceledException(token); }
-        catch (Exception) when (ct.IsCancellationRequested) { throw new InvalidOperationException("分析超时，请重试。"); }
+        catch (Exception) when (ct.IsCancellationRequested) { throw new ServiceError("分析超时，请重试。"); }
         catch (ServiceError) { throw; }
         catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException)
         {
-            throw new InvalidOperationException("无法连接 AI 服务，请检查接口或网络。");
+            throw new ServiceError("无法连接 AI 服务，请检查接口或网络。");
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException or ArgumentException)
         {
-            throw new InvalidOperationException("AI 返回格式无效，请重试。");
+            throw new ServiceError("AI 返回格式无效，请重试。");
         }
     }
+
+    // Framework exceptions can also be InvalidOperationException. Their messages
+    // are not approved for display, even when they have no inner exception.
+    public static string FailureMessage(Exception error) =>
+        error is ServiceError ? error.Message : "分析失败，请检查服务设置。";
 
     private sealed class ServiceError(string message) : InvalidOperationException(message) { }
 

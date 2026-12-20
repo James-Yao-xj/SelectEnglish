@@ -153,7 +153,7 @@ internal static class HttpChecks
             try { await Send(); throw new Exception($"Accepted HTTP {code}"); }
             catch (InvalidOperationException e)
             {
-                if (e.Message != guidance || e.InnerException != null)
+                if (e.Message != guidance || AnalysisClient.FailureMessage(e) != guidance || e.InnerException != null)
                     throw new Exception($"Unexpected guidance for HTTP {code}");
             }
             if (!body.Closed || body.Reads != 0 || handler.Calls != before + 1)
@@ -191,7 +191,7 @@ internal static class HttpChecks
             await (body?.Stalled ?? handler.Started).Task.WaitAsync(watchdog);
             deadline!.Cancel();
             try { await pending.WaitAsync(watchdog); throw new Exception("Ignored analysis deadline"); }
-            catch (InvalidOperationException e) when (e.Message == "分析超时，请重试。" && e.InnerException == null) { }
+            catch (InvalidOperationException e) when (AnalysisClient.FailureMessage(e) == "分析超时，请重试。" && e.InnerException == null) { }
             if (caller.IsCancellationRequested || body is { Closed: false } || handler.Calls != before + 1)
                 throw new Exception("Deadline canceled caller, leaked body or retried");
         }
@@ -215,7 +215,7 @@ internal static class HttpChecks
             int before = handler.Calls;
             try { await Send(stop.Token).WaitAsync(watchdog); throw new Exception("Canceled response published"); }
             catch (OperationCanceledException e) when (cancelCaller && e.CancellationToken == stop.Token) { }
-            catch (InvalidOperationException e) when (!cancelCaller && e.Message == "分析超时，请重试。") { }
+            catch (InvalidOperationException e) when (!cancelCaller && AnalysisClient.FailureMessage(e) == "分析超时，请重试。") { }
             if (!body.Closed || body.Reads != 0 || handler.Calls != before + 1)
                 throw new Exception("Canceled response consumed, leaked or retried");
         }
@@ -229,6 +229,11 @@ internal static class HttpChecks
 
     public static async Task RunAsync()
     {
+        foreach (var error in new Exception[] { new InvalidOperationException(Key),
+                     new ObjectDisposedException(Source), new HttpRequestException(Key), new JsonException(Source) })
+            if (AnalysisClient.FailureMessage(error) != "分析失败，请检查服务设置。")
+                throw new Exception("Untrusted exception reached the status message");
+
         var handler = new FakeHandler();
         using var client = new AnalysisClient(handler);
         Task<Analysis> Send(string endpoint = Endpoint, string key = Key, string source = Source,
@@ -249,6 +254,9 @@ internal static class HttpChecks
             await Reject(Send(url));
         foreach (var badModel in new[] { "", "  ", "m\0x", "m\nx", "m\ud800" })
             await Reject(client.AnalyzeAsync(Endpoint, badModel, Key, Source, default));
+        try { await Send(key: ""); throw new Exception("Accepted empty key"); }
+        catch (InvalidOperationException e) when (AnalysisClient.FailureMessage(e) ==
+            ServiceSetup.Check(Endpoint, "deepseek-flash", "", out _)?.Message) { }
         await Reject(Send(key: Key + "\r\nInjected"));
         await Reject(Send(source: "  "));
         await Reject(Send(source: new string('x', 19999) + "😀"));
@@ -313,7 +321,7 @@ internal static class HttpChecks
             handler.Bytes = bytes;
             int before = handler.Calls;
             try { await Send(source: source); }
-            catch (InvalidOperationException e) when (e.Message == "AI 返回格式无效，请重试。" &&
+            catch (InvalidOperationException e) when (AnalysisClient.FailureMessage(e) == "AI 返回格式无效，请重试。" &&
                                                         e.InnerException is null && handler.Calls == before + 1)
             {
                 return;
