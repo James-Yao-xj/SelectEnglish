@@ -7,6 +7,8 @@ internal enum FavoriteMatch : byte { None, Source, Translation, Explanation, Voc
 
 public sealed record Favorite(Guid Id, DateTimeOffset Saved, string Source, Analysis Result)
 {
+    public override string ToString() => nameof(Favorite);
+
     // Match all v1 fields. DateTimeOffset equality ignores offsets and record
     // equality alone compares arrays by reference. Never normalize saved text.
     internal bool SameSnapshot(Favorite other) =>

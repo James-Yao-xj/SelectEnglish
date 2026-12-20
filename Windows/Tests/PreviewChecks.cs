@@ -4,8 +4,30 @@ namespace SelectEnglish;
 
 internal static class PreviewChecks
 {
+    private static void CheckImplicitFormatting()
+    {
+        const string marker = "private-synthetic-🐈";
+        var source = new ReadingSource(marker);
+        var word = new Vocabulary(marker, marker, marker);
+        var phrase = new Expression(marker, marker, marker, marker);
+        var answer = new Analysis(marker, marker, [word], [phrase]);
+        var row = new Favorite(Guid.NewGuid(), DateTimeOffset.UnixEpoch, marker, answer);
+        var saving = new FavoriteWriter.Candidate(source, answer);
+        object[] values = [source, word, phrase, answer, row, saving];
+        var exposed = values.Where(value => $"{value}" != value.GetType().Name)
+                            .Select(value => value.GetType().Name).ToArray();
+        if (exposed.Length != 0) throw new Exception("Implicit text exposure in " + string.Join(", ", exposed));
+
+        var restored = JsonSerializer.Deserialize<Favorite>(JsonSerializer.SerializeToUtf8Bytes(row));
+        if (restored == null || !row.SameSnapshot(restored) || !restored.Matches(marker) ||
+            !FavoritePreview.AccessibleName(row).Contains(marker) || !LearningText.Format(answer).Contains(marker))
+            throw new Exception("Implicit formatting affected explicit data use");
+        Console.WriteLine("PASS: private record formatting, explicit display, search and storage");
+    }
+
     public static void Run()
     {
+        CheckImplicitFormatting();
         var prefix = new string('a', 79);
         foreach (var (input, expected) in new[] {
             ("\r\n  A\u00a0\t B\u2028\u2029C\r", "A B C"),

@@ -127,7 +127,8 @@
                     <TextBlock x:Name="BackupStatus" DockPanel.Dock="Bottom" Margin="0,8,0,0" Visibility="Collapsed"
                                TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
                     <ListBox DockPanel.Dock="Left" x:Name="Entries" Width="258" SelectionChanged="SelectFavorite"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="收藏列表">
+                             TextSearch.TextPath="Source" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             AutomationProperties.Name="收藏列表">
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem">
                                 <Setter Property="AutomationProperties.Name" Value="{Binding Path=., Converter={StaticResource Preview}}"/>

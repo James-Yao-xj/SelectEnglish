@@ -5,7 +5,10 @@ namespace SelectEnglish;
 // Dispatcher-owned. Once admitted, a disk mutation must run to completion.
 public sealed class FavoriteWriter
 {
-    public sealed record Candidate(ReadingSource Source, Analysis Answer);
+    public sealed record Candidate(ReadingSource Source, Analysis Answer)
+    {
+        public override string ToString() => nameof(Candidate);
+    }
     public Candidate? Current { get; set; }
     public bool Busy { get; private set; }
     public bool CanSave => !Busy && Current != null;

@@ -4,6 +4,8 @@ namespace SelectEnglish;
 /// for translation and saving, but only while the editor still shows that source.
 public sealed record ReadingSource(string Text)
 {
+    public override string ToString() => nameof(ReadingSource);
+
     public const int Limit = 20_000;
 
     // U+FFFE survives UTF-8 encoding but fails .NET normalization during source matching.
