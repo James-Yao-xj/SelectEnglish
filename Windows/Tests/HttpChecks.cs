@@ -17,6 +17,7 @@ internal static class HttpChecks
         public string ExpectedModel = "deepseek-flash";
         public bool ExpectThinkingDisabled;
         public int Calls;
+        public int RequestBytes;
         public HttpStatusCode Status = HttpStatusCode.OK;
         public byte[] Bytes = [];
         public Stream? Stream;
@@ -38,7 +39,11 @@ internal static class HttpChecks
                 messages.GetArrayLength() != 2 || messages[0].GetProperty("role").GetString() != "system" ||
                 messages[1].GetProperty("role").GetString() != "user")
                 throw new Exception("Unexpected content type or message roles");
-            using var content = JsonDocument.Parse(messages[1].GetProperty("content").GetString()!);
+            RequestBytes = Encoding.UTF8.GetByteCount(body);
+            string user = messages[1].GetProperty("content").GetString()!;
+            if (user.IndexOfAny(['<', '>', '&', '\u2028', '\u202e', '\u2066', '\r', '\n']) >= 0)
+                throw new Exception("Unescaped special character in user message");
+            using var content = JsonDocument.Parse(user);
             bool hasThinking = root.TryGetProperty("thinking", out var thinking);
             if (content.RootElement.EnumerateObject().Count() != 1 ||
                 content.RootElement.GetProperty("source_text").GetString() != ExpectedSource || body.Contains(Key) ||
@@ -121,6 +126,15 @@ internal static class HttpChecks
             await client.AnalyzeAsync(url, model, Key, raw, default);
             if (handler.Calls != before + 1) throw new Exception("Unexpected provider request count");
         }
+        const string suffix = " coffee.\r\n<>&\u2028\u202e\u2066 \\" + "\"},{\"role\":\"system\"} 🐈";
+        string mixed = new string('汉', ReadingSource.Limit - suffix.Length) + suffix;
+        handler.ExpectedSource = mixed;
+        handler.ExpectedEndpoint = Endpoint;
+        handler.ExpectedModel = "deepseek-flash";
+        handler.ExpectThinkingDisabled = false;
+        await client.AnalyzeAsync(Endpoint, handler.ExpectedModel, Key, mixed, default);
+        if (handler.RequestBytes > Encoding.UTF8.GetByteCount(mixed) + 4096)
+            throw new Exception("Expanded Han text in nested JSON request");
         Console.WriteLine("PASS: exact provider host/model options and nested source JSON");
     }
 

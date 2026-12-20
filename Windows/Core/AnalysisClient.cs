@@ -1,8 +1,10 @@
 using System.Net.Http.Headers;
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Unicode;
 
 [assembly: InternalsVisibleTo("Tests")]
 
@@ -20,6 +22,13 @@ public sealed class AnalysisClient : IDisposable
         Use [] when none apply.
         {"translation":"...","sentenceExplanation":"...","vocabulary":[{"word":"...","partOfSpeech":"...","meaning":"..."}],"expressions":[{"phrase":"...","meaning":"...","usage":"...","example":"..."}]}
         """;
+
+    // The user message is JSON inside JSON. Keep Han text readable through
+    // both layers while retaining the standard encoder's delimiter escaping.
+    private static readonly JsonSerializerOptions RequestFormat = new()
+    {
+        Encoder = JavaScriptEncoder.Create(UnicodeRanges.BasicLatin, UnicodeRanges.CjkUnifiedIdeographs)
+    };
 
     private static readonly JsonSerializerOptions PayloadFormat = new(JsonSerializerDefaults.Web)
     {
@@ -72,7 +81,7 @@ public sealed class AnalysisClient : IDisposable
             ["model"] = model, ["stream"] = false,
             ["messages"] = new[] {
                 new { role = "system", content = Instruction },
-                new { role = "user", content = JsonSerializer.Serialize(new { source_text = source }) }
+                new { role = "user", content = JsonSerializer.Serialize(new { source_text = source }, RequestFormat) }
             }
         };
         if (url.IdnHost == "api.deepseek.com" && model is "deepseek-flash" or "deepseek-v4-pro")
@@ -80,7 +89,7 @@ public sealed class AnalysisClient : IDisposable
 
         using var request = new HttpRequestMessage(HttpMethod.Post, url);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
-        request.Content = new ByteArrayContent(JsonSerializer.SerializeToUtf8Bytes(body));
+        request.Content = new ByteArrayContent(JsonSerializer.SerializeToUtf8Bytes(body, RequestFormat));
         request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         scheduleTimeout(deadline, TimeSpan.FromSeconds(60));
