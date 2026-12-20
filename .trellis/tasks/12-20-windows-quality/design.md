@@ -30,3 +30,6 @@ Exercise fixed parse guidance and absent inner errors on malformed provider stru
 
 ## Learning text
 The existing joins create a formatted string per vocabulary and expression row, then copy the result again for details. A disposable benchmark shows reduced allocations for populated lists with a single builder. Use one portable formatter for live, sample and saved presentations. Preserve all whitespace including the exact prefix and separators. Do not alter stored data, introduce truncation or infer WPF layout speed from string timings.
+
+## Section navigation
+The existing result is one text block and a filter rebind may clear the selection before restoring the same row. Render individual sections directly from structured fields, never by finding heading strings. Default to all for each new result, retain the sample label in every mode, and show the full source in the all-sections detail. Keep save, search and backup on complete data. Skip intermediate selection events during rebind and preserve the exact same row instance without rebuilding its detail. Reset caret and scroll on new content only, never take keyboard focus.

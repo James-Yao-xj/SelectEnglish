@@ -2,6 +2,8 @@ using System.Text;
 
 namespace SelectEnglish;
 
+public enum LearningSection { All, Translation, Vocabulary, Explanation, Expressions }
+
 public static class LearningText
 {
     public static string Format(Analysis answer, string? introduction = null)
@@ -21,6 +23,26 @@ public static class LearningText
         var text = new StringBuilder(128);
         if (introduction != null) text.Append(introduction).Append("\n\n");
         text.Append(translation).Append(answer.Translation).Append(words);
+        AppendWords(text, answer);
+        text.Append(explanation).Append(answer.SentenceExplanation).Append(phrases);
+        AppendExpressions(text, answer);
+        return text.ToString();
+    }
+
+    public static string Section(Analysis answer, LearningSection section)
+    {
+        if (section == LearningSection.All) return Format(answer);
+        if (section == LearningSection.Translation) return "译文\n" + answer.Translation;
+        if (section == LearningSection.Explanation) return "整句解释\n" + answer.SentenceExplanation;
+        var text = new StringBuilder();
+        if (section == LearningSection.Vocabulary) AppendWords(text.Append("生词\n"), answer);
+        else if (section == LearningSection.Expressions) AppendExpressions(text.Append("固定表达\n"), answer);
+        else throw new ArgumentOutOfRangeException(nameof(section));
+        return text.ToString();
+    }
+
+    private static void AppendWords(StringBuilder text, Analysis answer)
+    {
         if (answer.Vocabulary.Length == 0) text.Append('无');
         for (int i = 0; i < answer.Vocabulary.Length; i++)
         {
@@ -28,7 +50,10 @@ public static class LearningText
             if (i > 0) text.Append('\n');
             text.Append($"{word.Word}   {word.PartOfSpeech}   {word.Meaning}");
         }
-        text.Append(explanation).Append(answer.SentenceExplanation).Append(phrases);
+    }
+
+    private static void AppendExpressions(StringBuilder text, Analysis answer)
+    {
         if (answer.Expressions.Length == 0) text.Append('无');
         for (int i = 0; i < answer.Expressions.Length; i++)
         {
@@ -36,6 +61,5 @@ public static class LearningText
             if (i > 0) text.Append("\n\n");
             text.Append($"{phrase.Phrase}   {phrase.Meaning}\n{phrase.Usage}\n{phrase.Example}");
         }
-        return text.ToString();
     }
 }

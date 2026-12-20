@@ -16,9 +16,17 @@ internal static class LearningTextChecks
                 Enumerable.Range(0, phrases).Select(i => new Expression(field, field + i, "用法", field)).ToArray());
             var expected = (prefix == null ? "" : prefix + "\n\n") + Reference(data);
             if (LearningText.Format(data, prefix) != expected) throw new Exception("Changed learning text");
+            var expectedWords = data.Vocabulary.Select(v => $"{v.Word}   {v.PartOfSpeech}   {v.Meaning}");
+            var expectedPhrases = data.Expressions.Select(x => $"{x.Phrase}   {x.Meaning}\n{x.Usage}\n{x.Example}");
+            if (LearningText.Section(data, LearningSection.All) != Reference(data) ||
+                LearningText.Section(data, LearningSection.Translation) != "译文\n" + data.Translation ||
+                LearningText.Section(data, LearningSection.Explanation) != "整句解释\n" + data.SentenceExplanation ||
+                LearningText.Section(data, LearningSection.Vocabulary) != "生词\n" + string.Join("\n", expectedWords.DefaultIfEmpty("无")) ||
+                LearningText.Section(data, LearningSection.Expressions) != "固定表达\n" + string.Join("\n\n", expectedPhrases.DefaultIfEmpty("无")))
+                throw new Exception("Section display mixed fields or changed text");
             count++;
         }
-        Console.WriteLine($"PASS: {count} learning text comparisons including exact raw separators");
+        Console.WriteLine($"PASS: {count} full and section comparisons including exact raw separators");
     }
 
     // Original join-based presentation is the compatibility oracle.
