@@ -18,7 +18,7 @@ internal sealed class SelectionHotkey : IDisposable
     private readonly Action<string> selected;
     private readonly Action<string, bool> failed;
     private readonly Func<ReadingWork.Operation> beginCapture;
-    private int busy;
+    private readonly SelectionWorker worker = new();
     private bool disposed;
 
     public bool Registered { get; private set; }
@@ -71,26 +71,19 @@ internal sealed class SelectionHotkey : IDisposable
             return;
         }
 
-        // A UIA provider can block indefinitely. Expire publication, but do not
-        // queue more calls or release the worker slot until the call returns.
-        if (Interlocked.Exchange(ref busy, 1) != 0)
+        var start = Stopwatch.GetTimestamp();
+        bool Current() => !token.IsCancellationRequested &&
+                          Stopwatch.GetElapsedTime(start) < Timeout && target == Target.Current();
+        var pending = worker.TryRead(() => ReadSelection(target, Current), Timeout, token);
+        if (pending == null)
         {
             if (operation.TryFinish()) Fail("上次取词仍在处理中，请稍后重试或手动输入。");
             return;
         }
 
-        var start = Stopwatch.GetTimestamp();
-        bool Current() => !token.IsCancellationRequested &&
-                          Stopwatch.GetElapsedTime(start) < Timeout && target == Target.Current();
-        var work = Task.Run(() =>
-        {
-            try { return ReadSelection(target, Current); }
-            catch (Exception) { return null; } // Never surface provider details or text.
-            finally { Volatile.Write(ref busy, 0); }
-        });
-
         string? text;
-        try { text = await work.WaitAsync(Timeout); }
+        try { text = await pending; }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
         catch (TimeoutException) { text = null; }
         if (disposed || !operation.TryFinish()) return;
         if (!Current()) Fail("取词超时或窗口已切换，请重新选中后重试。");
