@@ -13,8 +13,10 @@ public sealed record ReadingSource(string Text)
 
     public static string? InputProblem(string text)
     {
-        if (text is { Length: > Limit } || string.IsNullOrWhiteSpace(text))
-            return "请选中非空英文，长度上限为 20,000 个 UTF-16 单元。";
+        if (text is { Length: > Limit })
+            return "原文超过 20,000 个 UTF-16 单元，请缩短后重试。";
+        if (string.IsNullOrWhiteSpace(text))
+            return "请先输入英文，或在其他应用中选中英文后按 Ctrl+Alt+T。";
         return CanCompare(text) ? null : "原文包含无法处理的字符，请重新选取。";
     }
 

@@ -54,6 +54,13 @@ internal static class ReadingChecks
         foreach (var invalid in new[] { "", " \r\n", displayed, "private\0text", "private\ud800", "private\ufffe" })
             if (ReadingSource.InputProblem(invalid) is not { Length: > 0 } problem || problem.Contains("private"))
                 throw new Exception("Missing or unredacted input guidance");
+        var blank = ReadingSource.InputProblem(" \t\u3000\n");
+        var excess = ReadingSource.InputProblem(displayed);
+        if (blank == null || !blank.Contains("输入") || blank.Contains("20,000") ||
+            excess == null || !excess.Contains("20,000") || !excess.Contains("缩短") ||
+            ReadingSource.InputProblem("") != blank || ReadingSource.InputProblem(new string(' ', 22000)) != excess ||
+            ReadingSource.InputProblem("private\0") is not { } malformed || malformed == blank || malformed == excess)
+            throw new Exception("Missing distinct blank, excessive or malformed draft guidance");
         Console.WriteLine("PASS: exact captured length, edited CRLF, emoji and oversized drafts");
 
         var rendered = original.Replace("\r\n", "\n");

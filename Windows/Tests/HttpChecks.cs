@@ -359,13 +359,19 @@ internal static class HttpChecks
         catch (InvalidOperationException e) when (AnalysisClient.FailureMessage(e) ==
             ServiceSetup.Check(Endpoint, "deepseek-flash", "", out _)?.Message) { }
         await Reject(Send(key: Key + "\r\nInjected"));
-        await Reject(Send(source: "  "));
-        await Reject(Send(source: new string('x', 19999) + "😀"));
-        await Reject(Send(source: "x\uD800"));
-        await Reject(Send(source: "\uDC00abc"));
-        await Reject(Send(source: "x\0y"));
-        await Reject(Send(source: "x\ufffey"));
+        foreach (var invalid in new[] { "", "  ", new string('x', 19999) + "😀", new string(' ', 22000),
+                                       "x\uD800", "\uDC00abc", "x\0y", "x\ufffey" })
+        {
+            var problem = ReadingSource.InputProblem(invalid) ?? throw new Exception("Accepted invalid input");
+            // Invalid settings must not mask an earlier source error.
+            foreach (var key in new[] { Key, "" })
+            {
+                try { await Send(source: invalid, key: key); throw new Exception("Sent invalid input"); }
+                catch (InvalidOperationException e) when (AnalysisClient.FailureMessage(e) == problem) { }
+            }
+        }
         if (handler.Calls != 0) throw new Exception("Invalid request reached HTTP");
+        Console.WriteLine("PASS: invalid input precedes settings checks without reaching HTTP");
 
         handler.Bytes = Encoding.UTF8.GetBytes(Key);
         handler.Status = HttpStatusCode.TemporaryRedirect;
