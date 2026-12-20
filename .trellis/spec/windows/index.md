@@ -30,6 +30,8 @@ Keep list summaries display-only and bound input before scanning text elements. 
 
 Admit only one favorite mutation at a time. Run the complete locked transaction off dispatcher. Keep the submitted translation by object identity, clear it only on successful save of that very candidate and retain retries after failure. Prevent ordinary close during writes/backups, keep storage feedback independent from HTTP, and never cancel a committed mutation.
 
+Use LearningText.Format for full analysis displays. Keep optional source or sample prefixes, headings, field whitespace and blank-list placeholders exact. Test formatting separately from serialized records and native layout.
+
 ## Quality Check
 
 Run from the repository root with .NET 10 SDK.
