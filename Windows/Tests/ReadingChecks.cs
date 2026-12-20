@@ -19,6 +19,16 @@ internal static class ReadingChecks
             source.CanRetainAnswer(new ReadingSource(original.Normalize()), original))
             throw new Exception("Retry crossed the exact raw-source boundary");
 
+        foreach (var draft in new[] { " ", "\r\n", original, ReadingExample.Sentence })
+            if (ReadingExample.ForEmptyEditor(draft, false) != null) throw new Exception("Overwrote draft");
+        if (ReadingExample.ForEmptyEditor("", true) != null) throw new Exception("Interrupted capture");
+        var demo = ReadingExample.ForEmptyEditor("", false);
+        if (demo is null || !demo.HasCompleteText() ||
+            !SourceForm.Contains(ReadingExample.Sentence, demo.Vocabulary.Single().Word) ||
+            !SourceForm.Contains(ReadingExample.Sentence, demo.Expressions.Single().Phrase))
+            throw new Exception("Example does not explain its own source");
+        Console.WriteLine("PASS: exact retry source, idle-only offline example and preserved drafts");
+
         var work = new ReadingWork();
         using var old = work.Begin();
         using var capture = work.Begin();

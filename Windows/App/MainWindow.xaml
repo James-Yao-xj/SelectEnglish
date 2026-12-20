@@ -35,11 +35,27 @@
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,14">
                         <Button Content="翻译   Ctrl + Enter" Click="Translate"/>
                         <Button x:Name="Save" Content="收藏" Click="SaveFavorite" IsEnabled="False"/>
-                        <Button Content="试读例句" Click="Example"/>
+                        <Button Content="离线试读" Click="Example" ToolTipService.ShowOnDisabled="True"
+                                ToolTip="原文为空且没有取词或分析任务时，可查看预设例句和讲解。">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                    <Setter Property="IsEnabled" Value="False"/>
+                                    <Style.Triggers>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding Text.Length, ElementName=Source}" Value="0"/>
+                                                <Condition Binding="{Binding IsEnabled, ElementName=Stop}" Value="False"/>
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="IsEnabled" Value="True"/>
+                                        </MultiDataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
                     </StackPanel>
                     <TextBox x:Name="Output" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0,1,0,0"
                              Background="Transparent" FontSize="17" AutomationProperties.Name="学习结果"
-                             Text="在上方输入英文，或在其他应用选中文字后按 Ctrl+Alt+T。"/>
+                             Text="无需密钥即可离线试读。配置 AI 服务后，可输入英文翻译，或选中外部文字按 Ctrl+Alt+T 直接分析。"/>
                 </DockPanel>
             </TabItem>
             <TabItem Header="我的收藏" x:Name="Library">

@@ -156,8 +156,14 @@ public partial class MainWindow : Window
         KeyBox.Clear();
     }
 
-    private void Example(object sender, RoutedEventArgs e) =>
-        Source.Text = "A little curiosity can open doors.";
+    private void Example(object sender, RoutedEventArgs e)
+    {
+        var demo = ReadingExample.ForEmptyEditor(Source.Text, work.Busy);
+        if (demo is null) return;
+        Source.Text = ReadingExample.Sentence;
+        Output.Text = "离线示例  /  预设讲解\n\n" + Format(demo);
+        Status.Text = "试读未联网。点击翻译或按 Ctrl+Enter 会发送例句并可能产生费用。";
+    }
 
     private void Cancel(object sender, RoutedEventArgs e) => InvalidateWork();
 
