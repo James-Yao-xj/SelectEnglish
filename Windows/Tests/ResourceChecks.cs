@@ -33,6 +33,22 @@ internal static class ResourceChecks
         var root = Directory.CreateTempSubdirectory();
         try
         {
+            string[] declared = ["SelectEnglish.dll", "Core.dll", "PresentationFramework.dll",
+                                 "UIAutomationClient.dll", "coreclr.dll", "hostfxr.dll", "hostpolicy.dll"];
+            string[] files = [.. declared, "SelectEnglish.exe", "Core.pdb", "LICENSE"];
+            PublishChecks.VerifyInventory(files, declared);
+            void RejectInventory(string[] published, string[] dependencies)
+            {
+                try { PublishChecks.VerifyInventory(published, dependencies); }
+                catch (InvalidDataException) { return; }
+                throw new Exception("Accepted inconsistent dependency manifest");
+            }
+            RejectInventory(files, [.. declared, "CORE.dll"]);
+            RejectInventory([.. files, "Old.DLL"], declared);
+            RejectInventory([.. files, "Old.EXE"], declared);
+            RejectInventory(declared[..^1], declared[..^1]);
+            Console.WriteLine("PASS: duplicate, undeclared and missing Windows dependencies");
+
             var core = Path.Combine(root.FullName, "Core.dll");
             var valid = ManagedImage("Core", "", false);
             File.WriteAllBytes(core, valid);

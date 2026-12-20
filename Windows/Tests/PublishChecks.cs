@@ -25,10 +25,6 @@ internal static class PublishChecks
             headers.PEHeader is not { Magic: PEMagic.PE32Plus, Subsystem: Subsystem.WindowsGui })
             throw new InvalidDataException("Expected a Windows x64 GUI executable");
 
-        foreach (var name in new[] { "SelectEnglish.dll", "Core.dll", "PresentationFramework.dll",
-                     "UIAutomationClient.dll", "coreclr.dll", "hostfxr.dll", "hostpolicy.dll" })
-            Require(name);
-
         using var config = JsonDocument.Parse(File.ReadAllBytes(Require("SelectEnglish.runtimeconfig.json")));
         var options = config.RootElement.GetProperty("runtimeOptions");
         var frameworks = options.GetProperty("includedFrameworks").EnumerateArray()
@@ -41,7 +37,7 @@ internal static class PublishChecks
         const string target = ".NETCoreApp,Version=v10.0/win-x64";
         if (deps.RootElement.GetProperty("runtimeTarget").GetProperty("name").GetString() != target)
             throw new InvalidDataException("Unexpected publish target");
-        var assets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var assets = new List<string>();
         foreach (var library in deps.RootElement.GetProperty("targets").GetProperty(target).EnumerateObject())
         foreach (var group in library.Value.EnumerateObject())
         {
@@ -52,14 +48,30 @@ internal static class PublishChecks
                 assets.Add(asset.Name);
             }
         }
-        if (!assets.IsSupersetOf(["SelectEnglish.dll", "Core.dll", "PresentationFramework.dll", "coreclr.dll"]))
-            throw new InvalidDataException("Incomplete dependency manifest");
+        VerifyInventory(files.Keys, assets);
 
         foreach (var (name, source) in new[] { ("Windows-README.md", "Windows/README.md"), ("LICENSE", "LICENSE") })
             if (!File.ReadAllBytes(Require(name)).SequenceEqual(File.ReadAllBytes(source)))
                 throw new InvalidDataException($"Outdated bundled document: {name}");
         var locales = VerifyResources(new DirectoryInfo(directory));
         Console.WriteLine($"PASS: Windows x64 GUI, .NET desktop, {assets.Count} declared assets, {locales} locales and public documents");
+    }
+
+    internal static void VerifyInventory(IEnumerable<string> files, IEnumerable<string> assets)
+    {
+        var declared = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var asset in assets)
+            if (!declared.Add(asset)) throw new InvalidDataException($"Duplicate dependency: {asset}");
+
+        foreach (var name in new[] { "SelectEnglish.dll", "Core.dll", "PresentationFramework.dll",
+                     "UIAutomationClient.dll", "coreclr.dll", "hostfxr.dll", "hostpolicy.dll" })
+            if (!declared.Contains(name)) throw new InvalidDataException($"Missing dependency declaration: {name}");
+
+        foreach (var name in files)
+            if ((name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ||
+                 name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) &&
+                !name.Equals("SelectEnglish.exe", StringComparison.OrdinalIgnoreCase) && !declared.Contains(name))
+                throw new InvalidDataException($"Undeclared publish image: {name}");
     }
 
     internal static void VerifyAsset(string path, bool native)
