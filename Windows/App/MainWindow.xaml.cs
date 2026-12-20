@@ -30,6 +30,7 @@ public partial class MainWindow : Window
     {
         loader = new FavoriteLoader(favorites.Read);
         InitializeComponent();
+        UpdateSourceLength();
         readingPane = new LearningPane(ReadingSection, Output);
         detailPane = new LearningPane(DetailSection, Detail);
         Model.TextChanged += (_, _) => SetupChanged();
@@ -118,6 +119,7 @@ public partial class MainWindow : Window
             ClearAnswer();
             Source.Text = text;
             captured = new ReadingSource(text);
+            UpdateSourceLength();
             Translate(this, new RoutedEventArgs());
         }, (message, present) =>
         {
@@ -162,10 +164,15 @@ public partial class MainWindow : Window
         UpdateReadingControls();
     }
 
+    private ReadingSource CurrentSource => captured ?? new ReadingSource(Source.Text);
+
+    private void UpdateSourceLength() => SourceLength.Text = CurrentSource.LengthHint();
+
     private void SourceChanged(object sender, TextChangedEventArgs e)
     {
         InvalidateWork("输入英文后按 Ctrl+Enter 翻译。");
         captured = null;
+        UpdateSourceLength();
         ClearAnswer();
     }
 
@@ -228,7 +235,7 @@ public partial class MainWindow : Window
     {
         using var request = work.TryBeginTranslation();
         if (request == null) return;
-        var source = captured ?? new ReadingSource(Source.Text);
+        var source = CurrentSource;
         bool retry = source.CanRetainAnswer(displayedSource, Source.Text);
         if (!retry) ClearAnswer();
         if (!source.MatchesDisplay(Source.Text))
