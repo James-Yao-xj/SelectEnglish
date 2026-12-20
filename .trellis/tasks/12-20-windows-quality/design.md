@@ -15,3 +15,6 @@ Synthetic 10k nested v1 reads took ~88 ms median on the dispatcher path. Run tab
 
 ## List navigation
 Bind source and translation labels via a one-way converter, leaving the v1 record contract and full detail untouched. Inspect at most 1,024 UTF-16 units, drop the final potentially incomplete text element at a cut, collapse whitespace on the preview and truncate at complete text elements. Add local Ctrl+F and an explicit way from results into detail. Do not override ongoing operation cancellation, trigger translation, delete or steal focus on asynchronous completion.
+
+## Background mutations
+10k temporary nested v1 records took ~98 ms to add and ~84 ms to remove. Run one explicit add/delete at a time off dispatcher, retaining the existing disk lock and atomic update. Reject repeated attempts while pending, never cancel an admitted write. Invalidate reload/search, pause new reloads/backup and use current query on completion. Track the exact candidate instance so an old save cannot consume a new translation, including identical text. Keep write feedback separate. Defer normal close during local write/backup without blocking the dispatcher, allow retry after errors. No guarantee during forced termination.
