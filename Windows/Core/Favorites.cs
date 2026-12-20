@@ -87,11 +87,26 @@ public sealed class Favorites(string directory)
         Directory.CreateDirectory(directory);
         using var guard = File.Open(file + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         var next = change(Read());
-        SaveSnapshot(file, next, Guid.NewGuid());
+        SaveSnapshot(file, next, Guid.NewGuid(), overwrite: true);
         return next;
     }
 
-    internal static void SaveSnapshot(string file, Favorite[] next, Guid attempt)
+    public int ExportBackup(string destination)
+    {
+        if (!Path.IsPathFullyQualified(destination) ||
+            !Path.GetExtension(destination).Equals(".json", StringComparison.OrdinalIgnoreCase) ||
+            Path.GetFileName(destination).Contains(':') ||
+            Path.GetFileName(destination).Equals("favorites-v1.json", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException();
+
+        // Read the complete current snapshot, independent of any UI filter or stale selection.
+        var snapshot = Read();
+        if (snapshot.Length == 0) throw new InvalidDataException();
+        SaveSnapshot(destination, snapshot, Guid.NewGuid(), overwrite: false);
+        return snapshot.Length;
+    }
+
+    internal static void SaveSnapshot(string file, Favorite[] next, Guid attempt, bool overwrite)
     {
         var temp = file + "." + attempt.ToString("N") + ".tmp";
         // Only a successful exclusive create gives this attempt a sibling to clean up.
@@ -103,7 +118,7 @@ public sealed class Favorites(string directory)
                 JsonSerializer.Serialize(output, next, Format);
                 output.Flush(true);
             }
-            File.Move(temp, file, overwrite: true);
+            File.Move(temp, file, overwrite);
         }
         catch
         {

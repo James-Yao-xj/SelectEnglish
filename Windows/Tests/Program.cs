@@ -55,3 +55,4 @@ Console.WriteLine("PASS: Windows source form boundaries");
 ReadingChecks.Run();
 FavoriteIntegrityChecks.Run();
 await FavoriteProcessChecks.RunAsync();
+BackupChecks.Run();

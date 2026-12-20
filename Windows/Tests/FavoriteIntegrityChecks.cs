@@ -47,14 +47,14 @@ internal static class FavoriteIntegrityChecks
             var attempt = Guid.NewGuid();
             var sibling = file + "." + attempt.ToString("N") + ".tmp";
             File.WriteAllText(sibling, "interrupted");
-            try { Favorites.SaveSnapshot(file, [], attempt); throw new Exception("Reused occupied sibling"); }
+            try { Favorites.SaveSnapshot(file, [], attempt, overwrite: true); throw new Exception("Reused occupied sibling"); }
             catch (IOException) { }
             if (!original.SequenceEqual(File.ReadAllBytes(file)) || File.ReadAllText(sibling) != "interrupted")
                 throw new Exception("Collision discarded another writer's bytes");
 
             var blocked = Path.Combine(folder.FullName, "blocked");
             Directory.CreateDirectory(blocked);
-            try { Favorites.SaveSnapshot(blocked, [saved], Guid.NewGuid()); throw new Exception("Replaced directory"); }
+            try { Favorites.SaveSnapshot(blocked, [saved], Guid.NewGuid(), overwrite: true); throw new Exception("Replaced directory"); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             if (!Directory.Exists(blocked) || Directory.EnumerateFiles(folder.FullName, "blocked.*.tmp").Any())
                 throw new Exception("Failed move left an owned sibling");
