@@ -93,9 +93,13 @@ public sealed class AnalysisClient : IDisposable
             if (!response.IsSuccessStatusCode)
                 throw new ServiceError((int)response.StatusCode switch
                 {
-                    >= 300 and < 400 => "已阻止重定向，请填写最终 HTTPS 地址。",
+                    >= 300 and < 400 => "收到 3xx 响应，未跟随跳转。请检查最终 HTTPS 地址。",
                     401 or 403 => "请检查密钥及模型访问权限。",
-                    429 => "请求过多或额度不足，请稍后重试。",
+                    404 or 405 => "请检查完整接口地址、模型名称及服务是否支持 Chat Completions。",
+                    408 or 504 => "服务返回超时，请稍后重试。",
+                    413 => "服务拒绝了过大的请求，请缩短选文后重试。",
+                    429 => "请求受限，请稍后重试或检查服务额度。",
+                    500 or 502 or 503 => "服务端处理失败，请稍后重试。",
                     _ => "AI 服务请求失败，请检查接口和模型。"
                 });
 

@@ -51,6 +51,7 @@ internal static class HttpChecks
             BeforeResponse?.Invoke();
             return new HttpResponseMessage(Status)
             {
+                ReasonPhrase = "synthetic-private-reason",
                 Content = new StreamContent(Stream ?? new MemoryStream(Bytes)),
                 Headers = { Location = new Uri("https://redirect.invalid/") }
             };
@@ -120,6 +121,49 @@ internal static class HttpChecks
             if (handler.Calls != before + 1) throw new Exception("Unexpected provider request count");
         }
         Console.WriteLine("PASS: exact provider host/model options and nested source JSON");
+    }
+
+    private static async Task CheckStatusAsync(byte[] valid)
+    {
+        var handler = new FakeHandler { Bytes = valid };
+        using var client = new AnalysisClient(handler);
+        var watchdog = TimeSpan.FromSeconds(5);
+        Task<Analysis> Send(CancellationToken token = default) =>
+            client.AnalyzeAsync(Endpoint, "deepseek-flash", Key, Source, token).WaitAsync(watchdog);
+
+        const string generic = "AI 服务请求失败，请检查接口和模型。";
+        (int[] Codes, string Guidance)[] cases =
+        [
+            ([413], "服务拒绝了过大的请求，请缩短选文后重试。"),
+            ([404, 405], "请检查完整接口地址、模型名称及服务是否支持 Chat Completions。"),
+            ([408, 504], "服务返回超时，请稍后重试。"),
+            ([500, 502, 503], "服务端处理失败，请稍后重试。"),
+            ([429], "请求受限，请稍后重试或检查服务额度。"),
+            ([401, 403], "请检查密钥及模型访问权限。"),
+            ([300, 304, 307, 399], "收到 3xx 响应，未跟随跳转。请检查最终 HTTPS 地址。"),
+            ([400, 402, 412, 414, 499, 501, 505, 599], generic)
+        ];
+        foreach (var (codes, guidance) in cases)
+        foreach (int code in codes)
+        {
+            int before = handler.Calls;
+            var body = new OpenBody(0);
+            handler.Stream = body;
+            handler.Status = (HttpStatusCode)code;
+            try { await Send(); throw new Exception($"Accepted HTTP {code}"); }
+            catch (InvalidOperationException e)
+            {
+                if (e.Message != guidance || e.InnerException != null)
+                    throw new Exception($"Unexpected guidance for HTTP {code}");
+            }
+            if (!body.Closed || body.Reads != 0 || handler.Calls != before + 1)
+                throw new Exception($"HTTP {code} retried, consumed or leaked the body");
+        }
+        handler.Stream = null;
+        handler.Status = HttpStatusCode.OK;
+        await Send();
+        if (handler.Calls != cases.Sum(c => c.Codes.Length) + 1) throw new Exception("Recovery retried");
+        Console.WriteLine($"PASS: {handler.Calls - 1} HTTP failures, fixed guidance, unread bodies and recovery");
     }
 
     private static async Task CheckDeadlinesAsync(byte[] valid)
@@ -243,6 +287,7 @@ internal static class HttpChecks
         await Reject(Send());
         await CheckProviderOptionsAsync(Envelope(validJson));
         await CheckDeadlinesAsync(Envelope(validJson));
+        await CheckStatusAsync(Envelope(validJson));
         string validEnvelope = Encoding.UTF8.GetString(Envelope(validJson));
         async Task ExpectFormatError(byte[] bytes, string source = Source)
         {
@@ -341,13 +386,6 @@ internal static class HttpChecks
         await Reject(Send());
 
         var watchdog = TimeSpan.FromSeconds(5);
-        var errorBody = new OpenBody(0);
-        handler.Status = HttpStatusCode.BadGateway;
-        handler.Stream = errorBody;
-        await Reject(Send()).WaitAsync(watchdog);
-        if (!errorBody.Closed || errorBody.Reads != 0) throw new Exception("Error body read or leaked");
-
-        handler.Status = HttpStatusCode.OK;
         var overflow = new OpenBody(8 * 1024 * 1024 + 1);
         handler.Stream = overflow;
         await Reject(Send()).WaitAsync(watchdog);
@@ -364,7 +402,7 @@ internal static class HttpChecks
         catch (OperationCanceledException) when (reading.IsCanceled) { }
         if (!partial.Closed) throw new Exception("Cancelled body leaked");
         handler.Stream = null;
-        Console.WriteLine("PASS: stalled error, chunked overflow and mid-body cancellation dispose responses");
+        Console.WriteLine("PASS: chunked overflow and mid-body cancellation dispose responses");
 
         handler.Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
         handler.Stall = true;
