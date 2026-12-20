@@ -9,9 +9,13 @@
             <TextBlock Text="SelectEnglish" FontFamily="Georgia" FontWeight="Bold" FontSize="30"/>
             <TextBlock x:Name="Shortcut" HorizontalAlignment="Right" VerticalAlignment="Center"/>
         </DockPanel>
-        <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Margin="0,14,0,0" TextWrapping="Wrap"
-                   AutomationProperties.LiveSetting="Polite" Foreground="{StaticResource Accent}"
-                   Text="先在 AI 设置填写服务信息。仅在本次运行期间保留。"/>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+            <Button x:Name="Stop" DockPanel.Dock="Right" Content="取消任务" Click="Cancel"
+                    Margin="12,0,0,0" ToolTip="取消当前取词或分析 (Esc)" IsEnabled="False"/>
+            <TextBlock x:Name="Status" VerticalAlignment="Center" TextWrapping="Wrap"
+                       AutomationProperties.LiveSetting="Polite" Foreground="{StaticResource Accent}"
+                       Text="先在 AI 设置填写服务信息。仅在本次运行期间保留。"/>
+        </DockPanel>
         <TabControl x:Name="Tabs" Background="#FFFDF9" Padding="18" BorderBrush="#C7C6C0">
             <TabItem Header="阅读">
                 <DockPanel>
@@ -21,7 +25,6 @@
                              AutomationProperties.Name="英文原文" TextChanged="SourceChanged"/>
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,14">
                         <Button Content="翻译   Ctrl + Enter" Click="Translate"/>
-                        <Button x:Name="Stop" Content="取消" Click="Cancel" IsEnabled="False"/>
                         <Button x:Name="Save" Content="收藏" Click="SaveFavorite" IsEnabled="False"/>
                         <Button Content="试读例句" Click="Example"/>
                     </StackPanel>

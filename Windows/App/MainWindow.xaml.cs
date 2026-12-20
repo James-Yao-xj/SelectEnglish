@@ -27,6 +27,12 @@ public partial class MainWindow : Window
         };
         PreviewKeyDown += (_, e) =>
         {
+            if (work.Busy && e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None)
+            {
+                e.Handled = true;
+                InvalidateWork();
+                return;
+            }
             if (Tabs.SelectedIndex != 0 || e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.Control) return;
             e.Handled = true;
             if (!e.IsRepeat) Translate(this, e);
@@ -47,10 +53,10 @@ public partial class MainWindow : Window
             Present();
             Source.Text = text;
             Translate(this, new RoutedEventArgs());
-        }, message =>
+        }, (message, present) =>
         {
             Stop.IsEnabled = false;
-            Present();
+            if (present) Present();
             Status.Text = message;
         });
         Shortcut.Text = hotkey.Registered ? "选中英文后按 Ctrl+Alt+T 自动分析" : "快捷键不可用，请手动输入";
