@@ -59,7 +59,7 @@
         </DockPanel>
         <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
             <Button x:Name="Stop" DockPanel.Dock="Right" Content="取消任务" Click="Cancel"
-                    Margin="12,0,0,0" ToolTip="取消当前取词或分析 (Esc)" IsEnabled="False"/>
+                    Margin="12,0,0,0" AutomationProperties.AcceleratorKey="Esc" ToolTip="取消当前取词或分析 (Esc)" IsEnabled="False"/>
             <TextBlock x:Name="Status" VerticalAlignment="Center" TextWrapping="Wrap"
                        AutomationProperties.LiveSetting="Polite" Foreground="{StaticResource Accent}"
                        Text="按 Ctrl+, 打开 AI 设置，填写服务信息。仅在本次运行期间保留。"/>
@@ -84,7 +84,19 @@
                              AutomationProperties.HelpText="{Binding Text, ElementName=SourceLength}"/>
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,14">
                         <Button x:Name="SubmitTranslation" Content="翻译   Ctrl + Enter" Click="Translate"
-                                ToolTipService.ShowOnDisabled="True" ToolTip="分析期间如需重试，请先取消当前任务。"/>
+                                AutomationProperties.AcceleratorKey="Ctrl+Enter" ToolTipService.ShowOnDisabled="True"
+                                AutomationProperties.HelpText="{Binding ToolTip, RelativeSource={RelativeSource Self}}">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                    <Setter Property="ToolTip" Value="将原文发送到已配置的 AI 服务，可能产生费用。"/>
+                                    <Style.Triggers>
+                                        <Trigger Property="IsEnabled" Value="False">
+                                            <Setter Property="ToolTip" Value="正在分析。如需重试，请先按 Esc 取消当前任务。"/>
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
                         <Button x:Name="Save" Content="收藏" Click="SaveFavorite" IsEnabled="False"/>
                         <Button Content="离线试读" Click="Example" ToolTipService.ShowOnDisabled="True"
                                 ToolTip="原文为空且没有取词或分析任务时，可查看预设例句和讲解。">

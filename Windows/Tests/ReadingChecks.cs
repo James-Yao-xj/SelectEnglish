@@ -56,7 +56,7 @@ internal static class ReadingChecks
                 throw new Exception("Missing or unredacted input guidance");
         var blank = ReadingSource.InputProblem(" \t\u3000\n");
         var excess = ReadingSource.InputProblem(displayed);
-        if (blank == null || !blank.Contains("输入") || blank.Contains("20,000") ||
+        if (blank == null || !blank.Contains("输入") || blank.Contains("20,000") || blank.Contains("Ctrl+Alt+T") ||
             excess == null || !excess.Contains("20,000") || !excess.Contains("缩短") ||
             ReadingSource.InputProblem("") != blank || ReadingSource.InputProblem(new string(' ', 22000)) != excess ||
             ReadingSource.InputProblem("private\0") is not { } malformed || malformed == blank || malformed == excess)

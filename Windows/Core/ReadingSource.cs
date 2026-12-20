@@ -16,7 +16,7 @@ public sealed record ReadingSource(string Text)
         if (text is { Length: > Limit })
             return "原文超过 20,000 个 UTF-16 单元，请缩短后重试。";
         if (string.IsNullOrWhiteSpace(text))
-            return "请先输入英文，或在其他应用中选中英文后按 Ctrl+Alt+T。";
+            return "请在原文框中输入英文，不能只输入空格或换行。";
         return CanCompare(text) ? null : "原文包含无法处理的字符，请重新选取。";
     }
 
