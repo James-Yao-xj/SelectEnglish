@@ -25,11 +25,7 @@ public sealed class FavoriteSearch
     }
 
     internal static Favorite[] Filter(Favorite[] rows, string query, CancellationToken token) =>
-        rows.Where(row =>
-        {
-            token.ThrowIfCancellationRequested();
-            return row.Matches(query);
-        }).ToArray();
+        rows.Where(row => row.Matches(query, token)).ToArray();
 
     public static Favorite? Select(Favorite[] matches, Guid? previous) =>
         (previous is Guid id ? Array.Find(matches, row => row.Id == id) : null) ?? matches.FirstOrDefault();

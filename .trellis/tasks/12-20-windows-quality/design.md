@@ -65,3 +65,6 @@ The 64 KiB read scratch array dominates a 309-byte fixture. Compare 8 KiB per re
 
 ## Damaged history
 Exercise real v1 deserialization through the portable loader with one valid row followed by a malformed one. Cover absent and null constructor fields, null array items, unmatched surrogate escapes and invalid UTF-8. Require a failed refresh rather than a partial snapshot. Verify no mutation or backup, then repair and reuse the same loader. Keep historical blank optional study details readable.
+
+## Superseded nested searches
+One synthetic v1 row of 100k vocabulary or expression items with a repeated 256-character Chinese field kept scanning for 39–46 ms after requesting cancellation at 1 ms. Check the existing request token periodically in both item loops. Keep literal per-field matching, no input truncation or additional queued work. No guaranteed deadline inside a single string comparison.

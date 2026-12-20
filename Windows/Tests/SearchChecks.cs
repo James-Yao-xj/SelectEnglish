@@ -12,6 +12,19 @@ internal static class SearchChecks
             if (!row.Matches(query)) throw new Exception("Lost searchable field");
         foreach (var query in new[] { "café", "🐈译文", "fixed  phrase", row.Id.ToString() })
             if (row.Matches(query)) throw new Exception("Search changed field or comparison boundaries");
+        // Cancellation checkpoints must not truncate larger historical lists.
+        using var active = new CancellationTokenSource();
+        foreach (int count in new[] { 63, 64, 65, 129 })
+        {
+            var words = Enumerable.Repeat(row.Result.Vocabulary[0], count).ToArray();
+            var phrases = Enumerable.Repeat(row.Result.Expressions[0], count).ToArray();
+            words[^1] = words[^1] with { PartOfSpeech = "tail-word" };
+            phrases[^1] = phrases[^1] with { Example = "tail-example" };
+            var large = row with { Result = row.Result with { Vocabulary = words, Expressions = phrases } };
+            foreach (string query in new[] { "TAIL-WORD", "tail-example" })
+                if (!large.Matches(query) || FavoriteSearch.Filter([large], query, active.Token).Single() != large)
+                    throw new Exception("Search skipped the tail of a historical list");
+        }
         var second = row with { Id = Guid.NewGuid(), Source = "Another" };
         Favorite[] rows = [row, second];
         var search = new FavoriteSearch();

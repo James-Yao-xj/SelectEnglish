@@ -5,15 +5,26 @@ namespace SelectEnglish;
 
 public sealed record Favorite(Guid Id, DateTimeOffset Saved, string Source, Analysis Result)
 {
-    public bool Matches(string query)
+    public bool Matches(string query) => Matches(query, default);
+
+    internal bool Matches(string query, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
         bool Hit(string value) => value.Contains(query, StringComparison.OrdinalIgnoreCase);
         if (query.Length == 0 || Hit(Source) || Hit(Result.Translation) || Hit(Result.SentenceExplanation))
             return true;
+        // A single saved row can exceed the provider's current 8/5 limits.
+        int scanned = 0;
         foreach (var word in Result.Vocabulary)
+        {
+            if ((++scanned & 63) == 0) token.ThrowIfCancellationRequested();
             if (Hit(word.Word) || Hit(word.Meaning) || Hit(word.PartOfSpeech)) return true;
+        }
         foreach (var phrase in Result.Expressions)
+        {
+            if ((++scanned & 63) == 0) token.ThrowIfCancellationRequested();
             if (Hit(phrase.Phrase) || Hit(phrase.Meaning) || Hit(phrase.Usage) || Hit(phrase.Example)) return true;
+        }
         return false;
     }
 }
