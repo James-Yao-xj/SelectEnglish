@@ -2,7 +2,7 @@ using System.Text;
 
 namespace SelectEnglish;
 
-public enum LearningSection { All, Translation, Vocabulary, Explanation, Expressions }
+public enum LearningSection { All, Translation, Vocabulary, Explanation, Expressions, Original }
 
 public static class LearningText
 {
@@ -33,9 +33,10 @@ public static class LearningText
         return text.ToString();
     }
 
-    public static string Section(Analysis answer, LearningSection section)
+    public static string Section(Analysis answer, LearningSection section, string? original = null)
     {
-        if (section == LearningSection.All) return Format(answer);
+        if (section == LearningSection.All) return Format(answer, original);
+        if (section == LearningSection.Original) return original ?? string.Empty;
         if (section == LearningSection.Translation) return "译文\n" + answer.Translation;
         if (section == LearningSection.Explanation) return "整句解释\n" + answer.SentenceExplanation;
         var text = new StringBuilder();
