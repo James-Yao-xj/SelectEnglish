@@ -14,6 +14,8 @@ Use a fully qualified LocalApplicationData path. Acquire the stable exclusive lo
 
 Validate new sources and all analysis fields before saving. Reject blanks, NUL and malformed UTF-16 without retroactively applying new text rules to existing files. Snapshot caller-owned arrays before validation. Create the temporary sibling exclusively and clean up only if creation succeeded and replacement failed. Never sweep other attempts. Test contention with the separate lock holder in Windows/Tests.
 
+A blocked path is not a first-run empty library. Keep stale results labeled after failed reloads and disable deletion and backup until a fresh read succeeds. Backups require a new user-selected JSON path, a fresh validated nonempty disk snapshot of all records, and a non-overwriting final move. Never export only filtered rows, service settings or the session key. Report completion separately from translation status.
+
 ## Quality Check
 
 Run from the repository root with .NET 10 SDK.
