@@ -103,6 +103,7 @@ internal static class HttpChecks
         await Reject(Send(source: new string('x', 19999) + "😀"));
         await Reject(Send(source: "x\uD800"));
         await Reject(Send(source: "\uDC00abc"));
+        await Reject(Send(source: "x\0y"));
         if (handler.Calls != 0) throw new Exception("Invalid request reached HTTP");
 
         handler.Bytes = Encoding.UTF8.GetBytes(Key);
@@ -121,6 +122,10 @@ internal static class HttpChecks
         handler.Bytes = Envelope("{}");
         await Reject(Send());
         handler.Bytes = Envelope(JsonSerializer.Serialize(analysis with { Vocabulary = [new("off", "adv", "离开")] }));
+        await Reject(Send());
+        handler.Bytes = Envelope(JsonSerializer.Serialize(analysis with { Translation = "a\0b" }));
+        await Reject(Send());
+        handler.Bytes = Envelope(JsonSerializer.Serialize(analysis with { Vocabulary = [new("coffee", "n", "a\0b")] }));
         await Reject(Send());
         byte[] noWords = Envelope(JsonSerializer.Serialize(analysis with { Vocabulary = [] }));
         foreach (var (input, term) in new[] {
