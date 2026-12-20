@@ -89,3 +89,6 @@ Existing waits test caller cancellation only. Inject just the scheduling of the 
 
 ## Deferred URI validation
 Local synthetic endpoints with a leading combining mark or fullwidth slash in the host passed format checks but Uri.IdnHost threw during request construction. Access the same host representation during offline setup to return fixed field guidance on conversion failure. Do not resolve DNS, change valid international names or claim general hostname verification.
+
+## Request shape and settings feedback
+Exercise the provider option with a terminal in-memory handler. Compare the exact selected string after both JSON layers and ensure user content cannot add a message. Lock current host/model behavior without asserting provider acceptance. Source review also finds that changing settings hides field errors but leaves an earlier format success in the footer. Update stale feedback without extra key reads, service checks or changes to active cancellation.
