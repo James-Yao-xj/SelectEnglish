@@ -70,6 +70,9 @@ internal static class HistoryChecks
             var copy = Path.Combine(folder.FullName, "legacy.json");
             if (store.ExportBackup(copy) != 1 || !File.ReadAllBytes(copy).SequenceEqual(legacyBytes))
                 throw new Exception("Backup changed historical fields");
+            if (store.Remove(old).Length != 0 || store.Read().Length != 0 ||
+                !File.ReadAllBytes(copy).SequenceEqual(legacyBytes))
+                throw new Exception("Legacy deletion failed or changed the independent backup");
             Console.WriteLine($"PASS: {failures} damaged histories blocked reload, writes and backup, then recovered");
         }
         finally { folder.Delete(true); }
