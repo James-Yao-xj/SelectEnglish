@@ -154,16 +154,17 @@ public partial class MainWindow : Window
         SubmitTranslation.IsEnabled = !work.Translating;
     }
 
-    private void InvalidateWork()
+    private void InvalidateWork(string? idleMessage = null)
     {
         if (work.Busy) Status.Text = "已取消取词或分析。";
+        else if (idleMessage != null) Status.Text = idleMessage;
         work.Cancel();
         UpdateReadingControls();
     }
 
     private void SourceChanged(object sender, TextChangedEventArgs e)
     {
-        InvalidateWork();
+        InvalidateWork("输入英文后按 Ctrl+Enter 翻译。");
         captured = null;
         ClearAnswer();
     }
@@ -178,8 +179,9 @@ public partial class MainWindow : Window
 
     private void SetupChanged()
     {
-        InvalidateWork();
+        InvalidateWork("服务设置已更改，请重新检查格式。");
         SetupFeedback.Visibility = Visibility.Collapsed;
+        SetupFeedback.Text = string.Empty;
     }
 
     private void EndpointChanged(object sender, TextChangedEventArgs e)
