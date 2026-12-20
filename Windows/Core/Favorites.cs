@@ -172,10 +172,9 @@ public sealed class Favorites(string directory)
     }
 
     // Use Windows leaf rules even when exercising Core on another host.
-    internal static bool ValidBackupName(string name)
+    private static bool ValidBackupName(string name)
     {
         if (name.Length > 255 || !name.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ||
-            name.Equals("favorites-v1.json", StringComparison.OrdinalIgnoreCase) ||
             name.Any(c => c < ' ' || "<>:\"/\\|?*".Contains(c))) return false;
 
         // Device names stay reserved with extensions, including multiple suffixes.
@@ -184,10 +183,19 @@ public sealed class Favorites(string directory)
         return !(stem.Length == 4 && stem[..3] is "COM" or "LPT" && "123456789¹²³".Contains(stem[3]));
     }
 
+    // No disk access. The dialog and writer share the same fixed, path-free guidance.
+    public static string? BackupPathProblem(string destination)
+    {
+        var name = Path.GetFileName(destination);
+        if (name.Equals("favorites-v1.json", StringComparison.OrdinalIgnoreCase))
+            return "此名称已为收藏库保留，请换一个新的 JSON 文件名。";
+        return Path.IsPathFullyQualified(destination) && ValidBackupName(name) ? null
+            : "备份名称无效，请选择较短的 JSON 文件名，避开特殊字符和设备名。";
+    }
+
     public int ExportBackup(string destination)
     {
-        if (!Path.IsPathFullyQualified(destination) || !ValidBackupName(Path.GetFileName(destination)))
-            throw new InvalidDataException();
+        if (BackupPathProblem(destination) != null) throw new InvalidDataException();
 
         // Avoid creating a plaintext sibling for a known collision. Only the
         // non-overwriting move below decides whether publication succeeds.

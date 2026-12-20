@@ -331,9 +331,14 @@ public partial class MainWindow : Window
         };
         if (dialog.ShowDialog(this) != true || !CanBackup) return;
         string path = dialog.FileName;
+        BackupStatus.Visibility = Visibility.Visible;
+        if (Favorites.BackupPathProblem(path) is { } issue)
+        {
+            BackupStatus.Text = issue;
+            return;
+        }
         backingUp = true;
         Backup.IsEnabled = false;
-        BackupStatus.Visibility = Visibility.Visible;
         BackupStatus.Text = "正在备份全部收藏…";
         try
         {

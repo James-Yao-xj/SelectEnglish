@@ -6,13 +6,19 @@ internal static class BackupChecks
 {
     public static async Task RunAsync()
     {
+        string PathFor(string name) => Path.Combine(Path.GetTempPath(), "private-synthetic", name);
         foreach (string name in new[] { "NuL.json", "PRN .data.json", "CONIN$.json", "conout$.json", "AUX.json",
                  "CON.json", "COM1.json", "Lpt9.json", "COM¹.json", "lpt².json", "com³.old.JSON", "a:b.json",
-                 "bad?.json", "a/b.json", "a\\b.json", "favorites-v1.JSON", new string('x', 249) + "🐈.json" })
-            if (Favorites.ValidBackupName(name)) throw new Exception("Accepted invalid backup leaf");
+                 "bad?.json", "favorites-v1.JSON", new string('x', 249) + "🐈.json" })
+        {
+            var issue = Favorites.BackupPathProblem(PathFor(name));
+            if (string.IsNullOrWhiteSpace(issue) || issue.Contains("private-synthetic") || issue.Contains(name) ||
+                issue.Contains("保留") != (name == "favorites-v1.JSON"))
+                throw new Exception("Invalid backup guidance or exposed path");
+        }
         foreach (string name in new[] { "COM10.json", "LPT0.JSON", "auxiliary.json", "cons.old.json",
-                 "中文 备份.json", new string('x', 248) + "🐈.json" })
-            if (!Favorites.ValidBackupName(name)) throw new Exception("Rejected ordinary backup leaf");
+                 "中文 备份.json", Path.Combine("nested", "b.json"), new string('x', 248) + "🐈.json" })
+            if (Favorites.BackupPathProblem(PathFor(name)) != null) throw new Exception("Rejected ordinary backup leaf");
         Console.WriteLine("PASS: Windows backup leaf names and UTF-16 boundaries");
 
         var folder = Directory.CreateTempSubdirectory();
