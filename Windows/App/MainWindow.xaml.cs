@@ -267,7 +267,7 @@ public partial class MainWindow : Window
     private async void RemoveFavorite(object sender, RoutedEventArgs e)
     {
         if (CanDelete && Entries.SelectedItem is Favorite item &&
-            MessageBox.Show(this, "删除选中的收藏？", "我的收藏", MessageBoxButton.YesNo,
+            MessageBox.Show(this, FavoritePreview.DeletePrompt(item), "删除收藏", MessageBoxButton.YesNo,
                 MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes &&
             CanDelete && ReferenceEquals(Entries.SelectedItem, item))
             await WriteRowsAsync(() => favorites.Remove(item), null);
