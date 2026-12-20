@@ -134,3 +134,5 @@ A portable queue with distinct synchronization contexts for successive callbacks
 
 ## Occupied backup destination
 An existing destination costs a full disk read, serialization and durable temporary write before failure (~122 ms, ~27.7 MB thread allocations for 5k rows). Reject visibly occupied names after path validation and before reading history. Distinguish this case for retry guidance. Keep the non-overwriting move as the final authority, including when existence cannot be determined. Test independent source damage and a destination occupied after preflight via SaveSnapshot.
+
+Simultaneous publication is a Windows acceptance check. A local .NET macOS race sometimes produced two successful moves to the same path, reproduced without application code. The product is Windows-only. Keep the deterministic occupied-target test portable, require a single complete winner on Windows CI, and avoid adding a non-shipping native adapter or treating a process-local lock as cross-process protection.

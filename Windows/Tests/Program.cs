@@ -73,7 +73,7 @@ ReadingChecks.Run();
 FavoriteIntegrityChecks.Run();
 await HistoryChecks.RunAsync();
 await FavoriteProcessChecks.RunAsync();
-BackupChecks.Run();
+await BackupChecks.RunAsync();
 await SearchChecks.RunAsync();
 SearchPublicationChecks.Run();
 await LoadChecks.RunAsync();

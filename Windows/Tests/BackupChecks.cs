@@ -4,7 +4,7 @@ namespace SelectEnglish;
 
 internal static class BackupChecks
 {
-    public static void Run()
+    public static async Task RunAsync()
     {
         var folder = Directory.CreateTempSubdirectory();
         try
@@ -58,6 +58,10 @@ internal static class BackupChecks
             if (!File.ReadAllBytes(output).SequenceEqual(original) || folder.EnumerateFiles("*.tmp").Any())
                 throw new Exception("Late collision changed existing data or leaked a sibling");
 
+            // The macOS runtime can report two successful File.Move(false) calls
+            // in a simultaneous race. Exercise the shipping filesystem API on Windows.
+            if (OperatingSystem.IsWindows()) await RacePublishAsync(folder, current);
+            else Console.WriteLine("SKIP: Windows-only concurrent backup publication");
             File.WriteAllText(file, "{");
             var occupiedFolder = Path.Combine(folder.FullName, "directory.json");
             Directory.CreateDirectory(occupiedFolder);
@@ -82,5 +86,30 @@ internal static class BackupChecks
             Console.WriteLine("PASS: complete v1 backup, fresh read, Unicode, invalid targets and no overwrite");
         }
         finally { folder.Delete(true); }
+    }
+
+    // Both writers have already passed the destination check. Neither may
+    // replace the winner or remove a sibling belonging to the other attempt.
+    private static async Task RacePublishAsync(DirectoryInfo folder, Favorite[] rows)
+    {
+        var target = Path.Combine(folder.FullName, "shared.json");
+        using var start = new Barrier(2);
+        Task<bool> Publish(Favorite row) => Task.Run(() =>
+        {
+            if (!start.SignalAndWait(TimeSpan.FromSeconds(10))) throw new TimeoutException("Backup barrier");
+            try
+            {
+                Favorites.SaveSnapshot(target, [row], Guid.NewGuid(), overwrite: false);
+                return true;
+            }
+            catch (IOException) { return false; }
+        });
+
+        var results = await Task.WhenAll(Publish(rows[0]), Publish(rows[1]));
+        if (results[0] == results[1]) throw new Exception("Expected exactly one published backup");
+        var winner = rows[results[0] ? 0 : 1];
+        if (!File.ReadAllBytes(target).SequenceEqual(JsonSerializer.SerializeToUtf8Bytes(new[] { winner })) ||
+            folder.EnumerateFiles("*.tmp").Any()) throw new Exception("Concurrent backup incomplete or leaked");
+        Console.WriteLine("PASS: two competing backup publications, one complete winner and no temporary files");
     }
 }
