@@ -333,7 +333,19 @@ public partial class MainWindow : Window
             CreateTestFile = false, // Validate the chosen leaf before any attempt to write.
             Filter = "JSON 备份 (*.json)|*.json", DefaultExt = ".json", OverwritePrompt = false
         };
-        if (dialog.ShowDialog(this) != true || !CanBackup) return;
+        // WPF activates the shell dialog inside ShowDialog, before any file work.
+        try
+        {
+            if (dialog.ShowDialog(this) != true) return;
+        }
+        catch (Exception error) when (error is System.Runtime.InteropServices.COMException
+                                      or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
+        {
+            BackupStatus.Text = "无法打开或使用保存窗口。请稍后重试，备份尚未开始。";
+            BackupStatus.Visibility = Visibility.Visible;
+            return;
+        }
+        if (!CanBackup) return;
         string path = dialog.FileName;
         BackupStatus.Visibility = Visibility.Visible;
         if (Favorites.BackupPathProblem(path) is { } issue)
