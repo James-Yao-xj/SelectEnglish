@@ -22,6 +22,8 @@ Serialize tab and manual reloads off the dispatcher. Superseded reads must not p
 
 Keep list summaries display-only and bound input before scanning text elements. Bind full data for search and detail. Restrict library keyboard navigation to that tab, prioritize Esc cancellation of active reading work, and never transfer keyboard focus from a background completion.
 
+Admit only one favorite mutation at a time. Run the complete locked transaction off dispatcher. Keep the submitted translation by object identity, clear it only on successful save of that very candidate and retain retries after failure. Prevent ordinary close during writes/backups, keep storage feedback independent from HTTP, and never cancel a committed mutation.
+
 ## Quality Check
 
 Run from the repository root with .NET 10 SDK.
