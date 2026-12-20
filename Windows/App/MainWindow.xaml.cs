@@ -329,6 +329,7 @@ public partial class MainWindow : Window
         {
             Title = "备份全部收藏（明文，请使用新文件名）",
             FileName = Favorites.SuggestedBackupName(DateTime.Now),
+            AddToRecent = false,
             Filter = "JSON 备份 (*.json)|*.json", DefaultExt = ".json", OverwritePrompt = false
         };
         if (dialog.ShowDialog(this) != true || !CanBackup) return;
