@@ -114,10 +114,12 @@
                         <Button x:Name="ClearQuery" DockPanel.Dock="Right" Content="清空搜索" Click="ClearFilter"
                                 IsEnabled="False" Padding="10,5" ToolTip="清空搜索并显示全部收藏，不会删除记录"/>
                         <TextBox x:Name="Query" Margin="0,0,10,0" TextChanged="Filter" AutomationProperties.Name="搜索收藏" AutomationProperties.AcceleratorKey="Ctrl+F"
-                                 ToolTip="搜索原文、译文或讲解 (Ctrl+F) · ↓ 进入结果 · Esc 清空"/>
+                                 ToolTip="搜索原文、译文或讲解 (Ctrl+F) · ↓ 进入结果 · Esc 优先取消取词或分析，空闲时清空搜索"/>
                     </DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" FontSize="13" TextWrapping="Wrap"
-                               Text="Ctrl+F 搜索　 ↓ 进入列表　 Enter 阅读详情　 F3 打开匹配板块　 Esc 返回列表或清空搜索"/>
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" FontSize="13" TextWrapping="Wrap">
+                        <Run Text="Ctrl+F 搜索　 ↓ 进入列表　 Enter 阅读详情　 F3 打开匹配板块"/>
+                        <Run x:Name="LibraryEscapeHint" Text="Esc 返回列表或清空搜索"/>
+                    </TextBlock>
                     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"
                                     IsEnabled="{Binding IsEnabled, ElementName=Entries}">
@@ -159,7 +161,7 @@
                         <WrapPanel DockPanel.Dock="Top" x:Name="DetailSection" Margin="0,0,0,8"
                                    AutomationProperties.Name="收藏详情板块"/>
                         <TextBox x:Name="Detail" IsReadOnly="True" TextWrapping="Wrap" AutomationProperties.Name="收藏详情"
-                                 AutomationProperties.HelpText="F3 打开当前收藏的匹配板块，F8 下一条，Shift+F8 上一条，Esc 返回列表"/>
+                                 AutomationProperties.HelpText="F3 打开当前收藏的匹配板块，F8 下一条，Shift+F8 上一条，Esc 优先取消取词或分析，空闲时返回列表"/>
                     </DockPanel>
                 </DockPanel>
             </TabItem>

@@ -173,6 +173,7 @@ public partial class MainWindow : Window
     private void UpdateReadingControls()
     {
         Stop.IsEnabled = work.Busy;
+        LibraryEscapeHint.Text = work.Busy ? "Esc 取消取词或分析" : "Esc 返回列表或清空搜索";
         SubmitTranslation.IsEnabled = !work.Translating;
     }
 
