@@ -396,6 +396,21 @@ internal static class HttpChecks
             throw new Exception("Unexpected response acceptance, retry or format guidance");
         }
 
+        // Only the first content is analysis JSON, but every later string must decode strictly.
+        var extraPrefix = Encoding.UTF8.GetBytes(validEnvelope[..^2] + ",{\"message\":{\"content\":\"");
+        byte[] WithExtra(byte[] raw) => [.. extraPrefix, .. raw, .. "\"}}]}"u8];
+        foreach (var raw in new[] { "", "猫🐈", @"\ud83d\udc08", new string('x', 100000),
+                                    @"\n" + new string('a', 1020), @"\n" + new string('a', 1021) })
+        {
+            handler.Bytes = WithExtra(Encoding.UTF8.GetBytes(raw));
+            if ((await Send()).Translation != analysis.Translation)
+                throw new Exception("Later choices replaced the first result");
+        }
+        foreach (var raw in new byte[][] { [0xff], [0xed, 0xa0, 0x80], [.. "\\n"u8, 0xff],
+                     "\\udc00"u8.ToArray(), "\\ud800"u8.ToArray(), [.. Enumerable.Repeat((byte)'a', 2048), .. "\\ud800"u8] })
+            await ExpectFormatError(WithExtra(raw));
+        Console.WriteLine("PASS: later content, raw UTF-8, escapes, surrogate pairs and malformed tails");
+
         handler.ExpectedSource = "  We enjoy\tcafe\u0301. \r\n";
         var rawWord = new Vocabulary(" café ", "n", "咖啡");
         var rawPhrase = new Expression("enjoy\u00a0 \r\ncafé", "喜欢咖啡", "示例", "I enjoy coffee.");
