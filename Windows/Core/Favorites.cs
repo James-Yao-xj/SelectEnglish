@@ -60,6 +60,10 @@ public sealed class Favorites(string directory)
         RespectRequiredConstructorParameters = true
     };
 
+    // Larger batches reduce async read overhead while keeping cancellation
+    // checkpoints throughout a large refresh. Writers retain their original buffer.
+    private static readonly JsonSerializerOptions RefreshFormat = new(Format) { DefaultBufferSize = 64 * 1024 };
+
     public Favorite[] Read()
     {
         using var stream = OpenSnapshot(asynchronous: false);
@@ -75,7 +79,7 @@ public sealed class Favorites(string directory)
 
     internal static async Task<Favorite[]> DecodeAsync(Stream stream, CancellationToken token)
     {
-        var rows = await JsonSerializer.DeserializeAsync<Favorite[]>(stream, Format, token).ConfigureAwait(false);
+        var rows = await JsonSerializer.DeserializeAsync<Favorite[]>(stream, RefreshFormat, token).ConfigureAwait(false);
         return Validate(rows, token);
     }
 

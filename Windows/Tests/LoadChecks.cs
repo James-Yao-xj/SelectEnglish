@@ -2,22 +2,62 @@ namespace SelectEnglish;
 
 internal static class LoadChecks
 {
+    private sealed class StalledSnapshot(TimeSpan timeout) : MemoryStream("["u8.ToArray())
+    {
+        public TaskCompletionSource Waiting { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken token = default)
+        {
+            if (Position < Length) return Read(buffer.Span);
+            Waiting.TrySetResult();
+            await Task.Delay(timeout, token);
+            throw new TimeoutException("Superseded read did not observe cancellation");
+        }
+    }
+
+    private static async Task CheckInterruptedRead(TimeSpan timeout)
+    {
+        using var stalled = new StalledSnapshot(timeout);
+        int attempts = 0;
+        var loader = new FavoriteLoader(async token =>
+        {
+            if (Interlocked.Increment(ref attempts) == 1)
+            {
+                using (stalled) return await Favorites.DecodeAsync(stalled, token);
+            }
+            if (stalled.CanRead) throw new Exception("Replacement overlapped a retiring stream");
+            token.ThrowIfCancellationRequested();
+            return [];
+        });
+        var old = loader.ReloadAsync(_ => throw new Exception("Published interrupted JSON"));
+        await stalled.Waiting.Task.WaitAsync(timeout);
+        int published = 0;
+        var latest = loader.ReloadAsync(rows =>
+        {
+            if (rows is not { Length: 0 } || loader.Busy) throw new Exception("Incorrect replacement");
+            published++;
+        });
+        await Task.WhenAll(old, latest).WaitAsync(timeout);
+        if (attempts != 2 || published != 1 || stalled.CanRead) throw new Exception("Invalid refresh lifecycle");
+        Console.WriteLine("PASS: stalled JSON read canceled and disposed before replacement");
+    }
+
     public static async Task RunAsync()
     {
         var timeout = TimeSpan.FromSeconds(10);
+        await CheckInterruptedRead(timeout);
         foreach (var fail in new[] { false, true })
         {
             var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             using var release = new ManualResetEventSlim();
             int reads = 0, published = 0;
             Favorite[] newest = [new(Guid.NewGuid(), DateTimeOffset.UtcNow, "new", new("译", "说明", [], []))];
-            var loader = new FavoriteLoader(() =>
+            var loader = new FavoriteLoader(_ =>
             {
-                if (Interlocked.Increment(ref reads) != 1) return newest;
+                if (Interlocked.Increment(ref reads) != 1) return Task.FromResult(newest);
                 entered.SetResult();
                 if (!release.Wait(timeout)) throw new TimeoutException();
                 if (fail) throw new IOException();
-                return [];
+                return Task.FromResult<Favorite[]>([]);
             });
             void Stale(Favorite[]? _) => throw new Exception("Stale load published");
             var old = loader.ReloadAsync(Stale);
@@ -34,18 +74,18 @@ internal static class LoadChecks
             if (reads != 2 || published != 1 || loader.Busy) throw new Exception("Wrong request count");
         }
 
-        var broken = new FavoriteLoader(() => throw new InvalidDataException());
+        var broken = new FavoriteLoader(_ => throw new InvalidDataException());
         bool failed = false;
         await broken.ReloadAsync(snapshot => failed = snapshot is null);
         if (!failed || broken.Busy) throw new Exception("Failed load mistaken for empty history");
 
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var finish = new ManualResetEventSlim();
-        var closing = new FavoriteLoader(() =>
+        var closing = new FavoriteLoader(_ =>
         {
             started.SetResult();
             if (!finish.Wait(timeout)) throw new TimeoutException();
-            return [];
+            return Task.FromResult<Favorite[]>([]);
         });
         var pending = closing.ReloadAsync(_ => throw new Exception("Published after cancellation"));
         await started.Task.WaitAsync(timeout);

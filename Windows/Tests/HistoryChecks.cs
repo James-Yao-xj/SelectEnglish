@@ -35,7 +35,7 @@ internal static class HistoryChecks
                 !asyncRows.Zip(store.Read()).All(pair => pair.First.SameSnapshot(pair.Second)))
                 throw new Exception("Async history differed from the disk snapshot");
             Console.WriteLine("PASS: async history path errors, cancellation and multi-buffer snapshot parity");
-            var loader = new FavoriteLoader(store.Read);
+            var loader = new FavoriteLoader(store.ReadAsync);
             var writer = new FavoriteWriter { Current = new(new("three"), answer) };
             int failures = 0;
             foreach (var damaged in Damaged(original))

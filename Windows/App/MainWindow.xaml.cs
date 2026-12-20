@@ -28,7 +28,7 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
-        loader = new FavoriteLoader(favorites.Read);
+        loader = new FavoriteLoader(favorites.ReadAsync);
         InitializeComponent();
         UpdateSourceLength();
         readingPane = new LearningPane(ReadingSection, Output);

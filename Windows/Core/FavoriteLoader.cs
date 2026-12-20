@@ -2,8 +2,8 @@ using System.Text.Json;
 
 namespace SelectEnglish;
 
-// Owned by the dispatcher. Only one synchronous disk decode may run at a time.
-public sealed class FavoriteLoader(Func<Favorite[]> read)
+// Owned by the dispatcher. Keep the slot until the previous reader has actually exited.
+public sealed class FavoriteLoader(Func<CancellationToken, Task<Favorite[]>> read)
 {
     private readonly ReadingWork requests = new();
     private readonly SemaphoreSlim slot = new(1, 1);
@@ -13,7 +13,7 @@ public sealed class FavoriteLoader(Func<Favorite[]> read)
     private async Task<Favorite[]> ReadAsync(CancellationToken token)
     {
         await slot.WaitAsync(token).ConfigureAwait(false);
-        try { return await Task.Run(read, token).ConfigureAwait(false); }
+        try { return await Task.Run(() => read(token), token).ConfigureAwait(false); }
         finally { slot.Release(); }
     }
 
