@@ -142,3 +142,6 @@ An HTTP 413 currently suggests checking the model, and 404, 408 and 503 give the
 
 ## Analysis error display boundary
 The WPF catch previously trusted every InvalidOperationException, including framework errors. Restrict display to the private sealed ServiceError from fixed client messages. Keep existing exception base type and exact guidance, including timeout, preflight and malformed responses. Test synthetic unexpected errors directly at the presentation boundary and retain the existing retry suffix in WPF. No observed live data leak claimed.
+
+## Transport faults
+Distinguish DNS, TLS, proxy tunnel and premature response end only from typed .NET categories. Keep unknown errors generic and never inspect exception text. Inject failures before headers and after partial reads, including cancellation races. Verify fixed UI messages, original caller token, closed streams, one send per attempt and explicit recovery on the same client.

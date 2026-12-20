@@ -124,7 +124,20 @@ public sealed class AnalysisClient : IDisposable
         catch (ServiceError) { throw; }
         catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException)
         {
-            throw new ServiceError("无法连接 AI 服务，请检查接口或网络。");
+            var reason = e switch
+            {
+                HttpRequestException requestError => requestError.HttpRequestError,
+                HttpIOException readError => readError.HttpRequestError,
+                _ => HttpRequestError.Unknown
+            };
+            throw new ServiceError(reason switch
+            {
+                HttpRequestError.NameResolutionError => "无法解析服务域名，请检查接口地址和 DNS 设置。",
+                HttpRequestError.SecureConnectionError => "无法建立安全连接，请检查系统时间和服务证书。",
+                HttpRequestError.ProxyTunnelError => "无法建立代理隧道，请检查代理设置。",
+                HttpRequestError.ResponseEnded => "服务响应中途结束，请稍后重试。",
+                _ => "无法连接 AI 服务，请检查接口或网络。"
+            });
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException or ArgumentException)
         {

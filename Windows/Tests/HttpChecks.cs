@@ -59,7 +59,7 @@ internal static class HttpChecks
     }
 
     // Unknown-length body that stalls instead of returning EOF after the given bytes.
-    private sealed class OpenBody(int remaining) : Stream
+    private sealed class OpenBody(int remaining, Action? beforeStall = null) : Stream
     {
         public readonly TaskCompletionSource Stalled = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public bool Closed { get; private set; }
@@ -86,6 +86,7 @@ internal static class HttpChecks
             int size = Math.Min(remaining, Math.Min(buffer.Length, 8191));
             if (size == 0)
             {
+                beforeStall?.Invoke();
                 Stalled.TrySetResult();
                 await Task.Delay(Timeout.Infinite, token);
             }
@@ -164,6 +165,57 @@ internal static class HttpChecks
         await Send();
         if (handler.Calls != cases.Sum(c => c.Codes.Length) + 1) throw new Exception("Recovery retried");
         Console.WriteLine($"PASS: {handler.Calls - 1} HTTP failures, fixed guidance, unread bodies and recovery");
+    }
+
+    private static async Task CheckTransportAsync(byte[] valid)
+    {
+        var handler = new FakeHandler { Bytes = valid };
+        using var client = new AnalysisClient(handler);
+        Task<Analysis> Send(CancellationToken token = default) =>
+            client.AnalyzeAsync(Endpoint, "deepseek-flash", Key, Source, token).WaitAsync(TimeSpan.FromSeconds(5));
+
+        const string generic = "无法连接 AI 服务，请检查接口或网络。";
+        var cases = new (Exception Fault, bool DuringRead, string Guidance)[]
+        {
+            (new HttpRequestException(HttpRequestError.NameResolutionError, Key, new IOException(Source)),
+                false, "无法解析服务域名，请检查接口地址和 DNS 设置。"),
+            (new HttpRequestException(HttpRequestError.SecureConnectionError, Key),
+                false, "无法建立安全连接，请检查系统时间和服务证书。"),
+            (new HttpRequestException(HttpRequestError.ProxyTunnelError, Key),
+                false, "无法建立代理隧道，请检查代理设置。"),
+            (new HttpRequestException(Key), false, generic),
+            (new OperationCanceledException(Source), false, generic),
+            (new IOException(Source, new Exception(Key)), true, generic),
+            (new HttpIOException(HttpRequestError.ResponseEnded, Source), true, "服务响应中途结束，请稍后重试。")
+        };
+        foreach (var (fault, duringRead, guidance) in cases)
+        foreach (bool cancel in new[] { false, true })
+        {
+            using var stop = new CancellationTokenSource();
+            void Fail()
+            {
+                if (cancel) stop.Cancel();
+                throw fault;
+            }
+            int before = handler.Calls;
+            handler.BeforeResponse = duringRead ? null : Fail;
+            var body = duringRead ? new OpenBody(42, Fail) : null;
+            handler.Stream = body;
+            try { await Send(stop.Token); throw new Exception("Transport fault published"); }
+            catch (OperationCanceledException e) when (cancel && e.CancellationToken == stop.Token) { }
+            catch (InvalidOperationException e) when (!cancel)
+            {
+                if (AnalysisClient.FailureMessage(e) != guidance || e.Message != guidance || e.InnerException != null)
+                    throw new Exception($"Unexpected transport guidance for {fault.GetType().Name}");
+            }
+            if (handler.Calls != before + 1 || (duringRead && body is not { Closed: true, Reads: 2 }))
+                throw new Exception("Transport fault retried or partial body leaked");
+        }
+        handler.BeforeResponse = null;
+        handler.Stream = null;
+        await Send();
+        if (handler.Calls != cases.Length * 2 + 1) throw new Exception("Transport recovery retried");
+        Console.WriteLine("PASS: transport guidance, partial reads, redaction, caller priority and recovery");
     }
 
     private static async Task CheckDeadlinesAsync(byte[] valid)
@@ -315,6 +367,7 @@ internal static class HttpChecks
         await CheckProviderOptionsAsync(Envelope(validJson));
         await CheckDeadlinesAsync(Envelope(validJson));
         await CheckStatusAsync(Envelope(validJson));
+        await CheckTransportAsync(Envelope(validJson));
         string validEnvelope = Encoding.UTF8.GetString(Envelope(validJson));
         async Task ExpectFormatError(byte[] bytes, string source = Source)
         {
