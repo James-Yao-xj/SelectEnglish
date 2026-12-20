@@ -35,6 +35,21 @@ internal static class FavoriteIntegrityChecks
             Reject("x", good with { Expressions = [null!] });
             Reject("x", good with { Expressions = [new("go on", "继续", "描述", "\0")] });
 
+            var attempt = Guid.NewGuid();
+            var sibling = file + "." + attempt.ToString("N") + ".tmp";
+            File.WriteAllText(sibling, "interrupted");
+            try { Favorites.SaveSnapshot(file, [], attempt); throw new Exception("Reused occupied sibling"); }
+            catch (IOException) { }
+            if (!original.SequenceEqual(File.ReadAllBytes(file)) || File.ReadAllText(sibling) != "interrupted")
+                throw new Exception("Collision discarded another writer's bytes");
+
+            var blocked = Path.Combine(folder.FullName, "blocked");
+            Directory.CreateDirectory(blocked);
+            try { Favorites.SaveSnapshot(blocked, [saved], Guid.NewGuid()); throw new Exception("Replaced directory"); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            if (!Directory.Exists(blocked) || Directory.EnumerateFiles(folder.FullName, "blocked.*.tmp").Any())
+                throw new Exception("Failed move left an owned sibling");
+
             // A previous display selection cannot authorize deleting a changed row with the same UUID.
             var changed = saved with { Result = good with { Translation = "求知欲" } };
             var edited = JsonSerializer.SerializeToUtf8Bytes(new[] { changed });
@@ -43,7 +58,8 @@ internal static class FavoriteIntegrityChecks
             catch (InvalidDataException) { }
             if (!edited.SequenceEqual(File.ReadAllBytes(file))) throw new Exception("Stale delete changed bytes");
             if (store.Add("curiosity", good).Length != 2) throw new Exception("Duplicate sources must remain valid");
-            Console.WriteLine("PASS: rejected writes preserve readable bytes, same-ID stale delete and duplicate sources");
+            if (File.ReadAllText(sibling) != "interrupted") throw new Exception("Swept unrelated temp");
+            Console.WriteLine("PASS: owned sibling cleanup, rejected writes preserve readable bytes, same-ID stale delete and duplicate sources");
         }
         finally { folder.Delete(true); }
     }

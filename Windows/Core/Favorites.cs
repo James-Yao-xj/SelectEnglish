@@ -72,17 +72,28 @@ public sealed class Favorites(string directory)
         Directory.CreateDirectory(directory);
         using var guard = File.Open(file + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
         var next = change(Read());
-        var temp = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        SaveSnapshot(file, next, Guid.NewGuid());
+        return next;
+    }
+
+    internal static void SaveSnapshot(string file, Favorite[] next, Guid attempt)
+    {
+        var temp = file + "." + attempt.ToString("N") + ".tmp";
+        // Only a successful exclusive create gives this attempt a sibling to clean up.
+        var output = File.Open(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None);
         try
         {
-            using (var output = File.Open(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (output)
             {
                 JsonSerializer.Serialize(output, next, Format);
                 output.Flush(true);
             }
             File.Move(temp, file, overwrite: true);
-            return next;
         }
-        finally { File.Delete(temp); }
+        catch
+        {
+            File.Delete(temp);
+            throw;
+        }
     }
 }
