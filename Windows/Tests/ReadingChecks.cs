@@ -12,6 +12,13 @@ internal static class ReadingChecks
             source.Text != original || new ReadingSource("a\0b").MatchesDisplay("a\0b"))
             throw new Exception("Raw source identity or display check failed");
 
+        var rendered = original.Replace("\r\n", "\n");
+        if (!source.CanRetainAnswer(new ReadingSource(original), rendered) ||
+            source.CanRetainAnswer(new ReadingSource(rendered), rendered) ||
+            source.CanRetainAnswer(null, original) || source.CanRetainAnswer(source, original.Trim()) ||
+            source.CanRetainAnswer(new ReadingSource(original.Normalize()), original))
+            throw new Exception("Retry crossed the exact raw-source boundary");
+
         var work = new ReadingWork();
         using var old = work.Begin();
         using var capture = work.Begin();

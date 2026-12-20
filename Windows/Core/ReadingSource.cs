@@ -4,6 +4,10 @@ namespace SelectEnglish;
 /// for translation and saving, but only while the editor still shows that source.
 public sealed record ReadingSource(string Text)
 {
+    // Display equivalence alone cannot authorize reusing an answer for another raw source.
+    public bool CanRetainAnswer(ReadingSource? previous, string displayed) =>
+        previous?.Text == Text && MatchesDisplay(displayed);
+
     public bool MatchesDisplay(string displayed)
     {
         if (Text.Contains('\0')) return false;

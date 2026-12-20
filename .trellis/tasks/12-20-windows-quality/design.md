@@ -21,3 +21,6 @@ Bind source and translation labels via a one-way converter, leaving the v1 recor
 
 ## Service setup
 The return button bypasses validation and malformed model names can be serialized with replacements. Share one pure format check between the explicit settings action and transport preflight. Preserve source-first rejection, current HTTPS path and key rules and ordinary model names. Reject embedded controls, malformed Unicode, literal whitespace or backslashes in URLs. Feedback names only the first offending field, never includes submitted values or implies connectivity. No automatic request, key storage or change to direct selection analysis.
+
+## Reading retries and sample
+An explicit manual retry may keep the prior display and its existing save eligibility only for the exact same raw original still represented by the editor. Only a successful current response replaces it. Clear on edit, mismatch or fresh capture, including CR/LF-equivalent new captures. Never reconstruct a saved candidate. Supply a labeled local example only in an empty, idle editor, without reading settings, sending requests or creating a save candidate. Keep live translation explicit.

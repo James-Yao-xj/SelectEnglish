@@ -14,6 +14,7 @@ public partial class MainWindow : Window
     private SelectionHotkey? hotkey;
     private readonly ReadingWork work = new();
     private ReadingSource? captured;
+    private ReadingSource? displayedSource;
     private readonly FavoriteWriter writer = new();
     private readonly FavoriteLoader loader;
     private readonly FavoriteSearch search = new();
@@ -101,6 +102,7 @@ public partial class MainWindow : Window
         }, text =>
         {
             Present();
+            ClearAnswer();
             Source.Text = text;
             captured = new ReadingSource(text);
             Translate(this, new RoutedEventArgs());
@@ -130,8 +132,14 @@ public partial class MainWindow : Window
     private void SourceChanged(object sender, TextChangedEventArgs e)
     {
         InvalidateWork();
-        Output.Clear();
         captured = null;
+        ClearAnswer();
+    }
+
+    private void ClearAnswer()
+    {
+        displayedSource = null;
+        Output.Clear();
         writer.Current = null;
         Save.IsEnabled = false;
     }
@@ -179,10 +187,9 @@ public partial class MainWindow : Window
     private async void Translate(object sender, RoutedEventArgs e)
     {
         InvalidateWork();
-        writer.Current = null;
-        Save.IsEnabled = false;
-        Output.Clear();
         var source = captured ?? new ReadingSource(Source.Text);
+        bool retry = source.CanRetainAnswer(displayedSource, Source.Text);
+        if (!retry) ClearAnswer();
         if (!source.MatchesDisplay(Source.Text))
         {
             Status.Text = "无法完整显示原文，已停止发送。请重新选取或手动输入。";
@@ -190,7 +197,7 @@ public partial class MainWindow : Window
         }
         using var request = work.Begin();
         Stop.IsEnabled = true;
-        Status.Text = "正在分析…";
+        Status.Text = retry ? "正在重新分析，当前显示上次结果。" : "正在分析…";
         Analysis answer;
         try
         {
@@ -201,12 +208,14 @@ public partial class MainWindow : Window
         {
             if (!request.TryFinish()) return;
             Stop.IsEnabled = false;
-            Status.Text = error is InvalidOperationException ? error.Message : "分析失败，请检查服务设置。";
+            var message = error is InvalidOperationException ? error.Message : "分析失败，请检查服务设置。";
+            Status.Text = retry ? message + " 已保留上次结果。" : message;
             return;
         }
 
         if (!request.TryFinish()) return;
         Stop.IsEnabled = false;
+        displayedSource = source;
         writer.Current = new(source, answer);
         Output.Text = Format(answer);
         Save.IsEnabled = writer.CanSave;
