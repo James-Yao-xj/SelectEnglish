@@ -15,6 +15,7 @@ public partial class MainWindow : Window
     private readonly ReadingWork work = new();
     private ReadingSource? captured;
     private (ReadingSource Source, Analysis Answer)? result;
+    private readonly FavoriteLoader loader;
     private readonly FavoriteSearch search = new();
     private Favorite[] rows = [];
     private bool libraryFailed;
@@ -22,6 +23,7 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        loader = new FavoriteLoader(favorites.Read);
         InitializeComponent();
         Model.TextChanged += (_, _) => InvalidateWork();
         KeyBox.PasswordChanged += (_, _) => InvalidateWork();
@@ -29,7 +31,11 @@ public partial class MainWindow : Window
         {
             if (e.OriginalSource != Tabs) return;
             if (Library.IsSelected) Reload(sender, e);
-            else search.Cancel();
+            else
+            {
+                loader.Cancel();
+                search.Cancel();
+            }
         };
         PreviewKeyDown += (_, e) =>
         {
@@ -158,31 +164,35 @@ public partial class MainWindow : Window
     private void SaveFavorite(object sender, RoutedEventArgs e)
     {
         if (result is { } saved && saved.Source.MatchesDisplay(Source.Text) &&
-            RefreshRows(() => favorites.Add(saved.Source.Text, saved.Answer)))
+            WriteRows(() => favorites.Add(saved.Source.Text, saved.Answer)))
         {
             Save.IsEnabled = false;
             Status.Text = "已保存到本机收藏。";
         }
     }
 
+    private bool CanDelete => Library.IsSelected && !libraryFailed && !loader.Busy && !search.Busy &&
+                              Entries.SelectedItem is Favorite;
+
     private void RemoveFavorite(object sender, RoutedEventArgs e)
     {
-        if (!libraryFailed && !search.Busy && Entries.SelectedItem is Favorite item &&
+        if (CanDelete && Entries.SelectedItem is Favorite item &&
             MessageBox.Show(this, "删除选中的收藏？", "我的收藏", MessageBoxButton.YesNo,
-                MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
-            RefreshRows(() => favorites.Remove(item));
+                MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes &&
+            CanDelete && ReferenceEquals(Entries.SelectedItem, item))
+            WriteRows(() => favorites.Remove(item));
     }
 
     private async void ExportBackup(object sender, RoutedEventArgs e)
     {
-        if (libraryFailed || backingUp || rows.Length == 0) return;
+        if (!CanBackup) return;
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
             Title = "备份全部收藏（明文，请使用新文件名）",
             FileName = $"SelectEnglish-{DateTime.Now:yyyyMMdd-HHmmss}.json",
             Filter = "JSON 备份 (*.json)|*.json", DefaultExt = ".json", OverwritePrompt = false
         };
-        if (dialog.ShowDialog(this) != true || libraryFailed) return;
+        if (dialog.ShowDialog(this) != true || !CanBackup) return;
         string path = dialog.FileName;
         backingUp = true;
         Backup.IsEnabled = false;
@@ -201,39 +211,56 @@ public partial class MainWindow : Window
         finally
         {
             backingUp = false;
-            Backup.IsEnabled = !libraryFailed && rows.Length > 0;
+            Backup.IsEnabled = CanBackup;
         }
     }
 
-    private void Reload(object sender, RoutedEventArgs e) => RefreshRows(favorites.Read);
+    private bool CanBackup => !libraryFailed && !loader.Busy && !backingUp && rows.Length > 0;
 
-    private bool RefreshRows(Func<Favorite[]> read)
+    private async void Reload(object sender, RoutedEventArgs e)
     {
-        try
-        {
-            rows = read();
-            libraryFailed = false;
-            LibraryWarning.Visibility = Visibility.Collapsed;
-            Filter(this, null);
-            return true;
-        }
+        search.Cancel();
+        Entries.IsEnabled = DeleteEntry.IsEnabled = Backup.IsEnabled = false;
+        SearchStatus.Text = "正在读取收藏…";
+        await loader.ReloadAsync(ApplyRows);
+    }
+
+    private bool WriteRows(Func<Favorite[]> write)
+    {
+        loader.Cancel();
+        Favorite[]? updated;
+        try { updated = write(); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
         {
-            libraryFailed = true;
+            updated = null;
+        }
+        ApplyRows(updated);
+        return updated != null;
+    }
+
+    private void ApplyRows(Favorite[]? snapshot)
+    {
+        libraryFailed = snapshot is null;
+        if (snapshot != null)
+        {
+            rows = snapshot;
+            LibraryWarning.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
             LibraryWarning.Text = rows.Length == 0
                 ? "无法读取最新收藏。请检查文件和访问权限，再点“重新读取”。"
                 : "操作失败。当前显示上次读取的收藏，可能已过期。请重新读取。";
             LibraryWarning.Visibility = Visibility.Visible;
-            Filter(this, null);
             if (!Library.IsSelected) Status.Text = "收藏文件正忙、损坏或已变化。请检查文件后重新读取。";
-            return false;
         }
+        Filter(this, null);
     }
 
     private async void Filter(object sender, TextChangedEventArgs? e)
     {
-        if (!Library.IsSelected) return;
-        Backup.IsEnabled = !libraryFailed && !backingUp && rows.Length > 0;
+        if (!Library.IsSelected || loader.Busy) return;
+        Backup.IsEnabled = CanBackup;
         var selected = (Entries.SelectedItem as Favorite)?.Id;
         Entries.IsEnabled = DeleteEntry.IsEnabled = false;
         SearchStatus.Text = "正在筛选…";
@@ -242,7 +269,7 @@ public partial class MainWindow : Window
         Entries.ItemsSource = matches;
         Entries.SelectedItem = FavoriteSearch.Select(matches, selected);
         Entries.IsEnabled = true;
-        DeleteEntry.IsEnabled = !libraryFailed && !search.Busy && Entries.SelectedItem is Favorite;
+        DeleteEntry.IsEnabled = CanDelete;
         if (matches.Length == 0) Detail.Text = rows.Length != 0 ? "没有匹配项。"
             : libraryFailed ? "收藏暂时不可用。" : "还没有收藏。";
         SearchStatus.Text = libraryFailed && rows.Length == 0 ? "无法读取收藏"
@@ -251,13 +278,14 @@ public partial class MainWindow : Window
 
     private void SelectFavorite(object sender, SelectionChangedEventArgs e)
     {
-        DeleteEntry.IsEnabled = !libraryFailed && !search.Busy && Entries.SelectedItem is Favorite;
+        DeleteEntry.IsEnabled = CanDelete;
         Detail.Text = Entries.SelectedItem is Favorite item ? item.Source + "\n\n" + Format(item.Result) : "";
     }
 
     protected override void OnClosed(EventArgs e)
     {
         InvalidateWork();
+        loader.Cancel();
         search.Cancel();
         hotkey?.Dispose();
         client.Dispose();
