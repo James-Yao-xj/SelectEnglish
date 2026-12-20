@@ -68,3 +68,6 @@ Exercise real v1 deserialization through the portable loader with one valid row 
 
 ## Superseded nested searches
 One synthetic v1 row of 100k vocabulary or expression items with a repeated 256-character Chinese field kept scanning for 39–46 ms after requesting cancellation at 1 ms. Check the existing request token periodically in both item loops. Keep literal per-field matching, no input truncation or additional queued work. No guaranteed deadline inside a single string comparison.
+
+## Backup destination names
+The temporary sibling appends 37 characters to a user-chosen leaf. Verify a 245-character ASCII JSON filename using temporary storage. If the sibling cannot be created, use a short independent per-attempt name in the same directory. Keep exclusive creation, durable flush, no replacement, and collision cleanup boundaries.

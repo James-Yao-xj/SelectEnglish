@@ -123,7 +123,9 @@ public sealed class Favorites(string directory)
 
     internal static void SaveSnapshot(string file, Favorite[] next, Guid attempt, bool overwrite)
     {
-        var temp = file + "." + attempt.ToString("N") + ".tmp";
+        // A valid backup leaf may already be near the filesystem component limit.
+        var temp = overwrite ? file + "." + attempt.ToString("N") + ".tmp"
+            : Path.Combine(Path.GetDirectoryName(file)!, $"SelectEnglish-{attempt:N}.tmp");
         // Only a successful exclusive create gives this attempt a sibling to clean up.
         var output = File.Open(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None);
         try

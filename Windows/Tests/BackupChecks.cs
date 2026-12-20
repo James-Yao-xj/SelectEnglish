@@ -29,7 +29,22 @@ internal static class BackupChecks
                 Reject(invalid);
             if (store.ExportBackup(output) != 2 || !File.ReadAllBytes(output).SequenceEqual(original))
                 throw new Exception("Export lost fields or fresh rows");
+            var longName = Path.Combine(folder.FullName, new string('a', 240) + ".json");
+            if (store.ExportBackup(longName) != 2 || !File.ReadAllBytes(longName).SequenceEqual(original))
+                throw new Exception("Long backup name lost records");
             store.Remove(current[0]);
+            Reject(longName);
+            if (!File.ReadAllBytes(longName).SequenceEqual(original))
+                throw new Exception("Replaced long-name backup");
+            var attempt = Guid.NewGuid();
+            var occupied = Path.Combine(folder.FullName, $"SelectEnglish-{attempt:N}.tmp");
+            var fresh = Path.Combine(folder.FullName, "fresh.json");
+            File.WriteAllText(occupied, "other writer");
+            try { Favorites.SaveSnapshot(fresh, current, attempt, overwrite: false); throw new Exception("Reused sibling"); }
+            catch (IOException) { }
+            if (File.Exists(fresh) || File.ReadAllText(occupied) != "other writer")
+                throw new Exception("Removed another backup's temporary file");
+            File.Delete(occupied);
             Reject(output);
             if (!original.SequenceEqual(File.ReadAllBytes(output)) || store.Read().Length != 1 ||
                 !sidecar.SequenceEqual(File.ReadAllBytes(file + ".lock"))) throw new Exception("Clobbered existing data");
