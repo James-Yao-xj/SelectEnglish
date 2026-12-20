@@ -6,6 +6,10 @@ public enum LearningSection { All, Translation, Vocabulary, Explanation, Express
 
 public static class LearningText
 {
+    // Navigation only. Historical favorites may exceed the current provider limits.
+    public static (string Vocabulary, string Expressions) StudyLabels(Analysis answer) =>
+        ($"生词 {answer.Vocabulary.Length} 个", $"固定表达 {answer.Expressions.Length} 条");
+
     public static string Format(Analysis answer, string? introduction = null)
     {
         const string translation = "译文\n", words = "\n\n生词\n";

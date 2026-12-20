@@ -8,12 +8,14 @@ internal static class LearningTextChecks
         int count = 0;
         foreach (var field in fields)
         foreach (var prefix in new string?[] { null, "", "离线示例  /  预设讲解", field })
-        foreach (int words in new[] { 0, 1, 8 })
-        foreach (int phrases in new[] { 0, 1, 5 })
+        foreach (int words in new[] { 0, 1, 8, 12 })
+        foreach (int phrases in new[] { 0, 1, 5, 11 })
         {
             var data = new Analysis(field, field + "!",
                 Enumerable.Range(0, words).Select(i => new Vocabulary(field + i, "n", field)).ToArray(),
                 Enumerable.Range(0, phrases).Select(i => new Expression(field, field + i, "用法", field)).ToArray());
+            if (LearningText.StudyLabels(data) != ($"生词 {words} 个", $"固定表达 {phrases} 条"))
+                throw new Exception("Study labels disagreed with saved array lengths");
             var expected = (prefix == null ? "" : prefix + "\n\n") + Reference(data);
             if (LearningText.Format(data, prefix) != expected) throw new Exception("Changed learning text");
             var expectedWords = data.Vocabulary.Select(v => $"{v.Word}   {v.PartOfSpeech}   {v.Meaning}");
@@ -26,7 +28,10 @@ internal static class LearningTextChecks
                 throw new Exception("Section display mixed fields or changed text");
             count++;
         }
-        Console.WriteLine($"PASS: {count} full and section comparisons including exact raw separators");
+        var sample = ReadingExample.ForEmptyEditor("", false)!;
+        if (LearningText.StudyLabels(sample) != ("生词 1 个", "固定表达 1 条"))
+            throw new Exception("Example navigation counts changed");
+        Console.WriteLine($"PASS: {count} full and section comparisons, labels, sample and exact separators");
     }
 
     // Original join-based presentation is the compatibility oracle.

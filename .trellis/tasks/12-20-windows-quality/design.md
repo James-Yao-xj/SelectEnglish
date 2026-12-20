@@ -120,3 +120,6 @@ Capture currently calls Begin before checking the HWND, thread and process, canc
 
 ## Raw vs displayed line endings
 An LF capture rendered with CRLF creates a 40,024-byte temporary string at the 20k limit, twice on a same-source retry. Compare corresponding line spans without normalizing the full string. Skip CRLF as one break, preserve trailing breaks, NUL rejection and ordinal comparison for all other UTF-16 units. Keep the exact-match shortcut. Compare against Replace and measure dense mixed-line overhead. Share one display decision for retry without letting display equivalence authorize reuse across distinct raw inputs.
+
+## Study section counts
+Both panes currently require opening each study list to discover that it is empty. Show the actual array lengths, including zero, on their existing section links. Use the same short Chinese label with units for accessibility. Update before revealing a new answer and keep the links selectable. Avoid scanning formatted fields, changing the body headings, adding decorations or capping older saved lists.
