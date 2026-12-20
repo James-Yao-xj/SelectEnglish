@@ -8,7 +8,8 @@ namespace SelectEnglish;
 internal static class ResourceChecks
 {
     // Metadata-only fixtures keep the portable suite independent of WindowsDesktop.
-    private static byte[] Satellite(string name, string culture, bool includeResource = true)
+    private static byte[] ManagedImage(string name, string culture, bool includeResource = true,
+                                       CorFlags flags = CorFlags.ILOnly)
     {
         var metadata = new MetadataBuilder();
         metadata.AddModule(0, metadata.GetOrAddString(name + ".dll"), metadata.GetOrAddGuid(Guid.NewGuid()), default, default);
@@ -23,7 +24,7 @@ internal static class ResourceChecks
         }
         var image = new BlobBuilder();
         new ManagedPEBuilder(PEHeaderBuilder.CreateLibraryHeader(), new MetadataRootBuilder(metadata),
-            new BlobBuilder(), managedResources: resources).Serialize(image);
+            new BlobBuilder(), managedResources: resources, flags: flags).Serialize(image);
         return image.ToArray();
     }
 
@@ -32,6 +33,24 @@ internal static class ResourceChecks
         var root = Directory.CreateTempSubdirectory();
         try
         {
+            var core = Path.Combine(root.FullName, "Core.dll");
+            var valid = ManagedImage("Core", "", false);
+            File.WriteAllBytes(core, valid);
+            PublishChecks.VerifyAsset(core, false);
+            foreach (var (image, native) in new[] {
+                (valid, true), ("junk"u8.ToArray(), true), ("junk"u8.ToArray(), false),
+                (ManagedImage("Wrong", "", false), false),
+                (ManagedImage("Core", "", false, CorFlags.ILOnly | CorFlags.Requires32Bit), false),
+                (ManagedImage("Core", "", false, 0), false)
+            })
+            {
+                File.WriteAllBytes(core, image);
+                try { PublishChecks.VerifyAsset(core, native); }
+                catch (InvalidDataException e) when (e.Message.Contains("Core.dll")) { continue; }
+                throw new Exception("Accepted invalid dependency");
+            }
+            Console.WriteLine("PASS: managed dependency identity, AnyCPU, architecture and image kind");
+
             void Reject()
             {
                 try { PublishChecks.VerifyResources(root); }
@@ -44,18 +63,18 @@ internal static class ResourceChecks
             string[] names = ["PresentationCore", "PresentationFramework", "WindowsBase", "UIAutomationClient"];
             foreach (var name in names)
                 File.WriteAllBytes(Path.Combine(chinese.FullName, name + ".resources.dll"),
-                                   Satellite(name + ".resources", chinese.Name));
+                                   ManagedImage(name + ".resources", chinese.Name));
             var other = root.CreateSubdirectory("de");
             Reject();
             foreach (var name in names)
                 File.WriteAllBytes(Path.Combine(other.FullName, name + ".resources.dll"),
-                                   Satellite(name + ".resources", other.Name));
+                                   ManagedImage(name + ".resources", other.Name));
             if (PublishChecks.VerifyResources(root) != 2) throw new Exception("Lost valid locale");
 
             const string stem = "PresentationCore.resources";
             var file = Path.Combine(other.FullName, stem + ".dll");
-            foreach (var bytes in new byte[][] { [], "dummy"u8.ToArray(), Satellite(stem, chinese.Name),
-                         Satellite("WindowsBase.resources", other.Name), Satellite(stem, other.Name, false) })
+            foreach (var bytes in new byte[][] { [], "dummy"u8.ToArray(), ManagedImage(stem, chinese.Name),
+                         ManagedImage("WindowsBase.resources", other.Name), ManagedImage(stem, other.Name, false) })
             {
                 File.WriteAllBytes(file, bytes);
                 Reject();

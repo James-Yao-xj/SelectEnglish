@@ -48,7 +48,7 @@ internal static class PublishChecks
             if (group.Name is not ("runtime" or "native")) continue;
             foreach (var asset in group.Value.EnumerateObject())
             {
-                Require(asset.Name);
+                VerifyAsset(Require(asset.Name), group.Name == "native");
                 assets.Add(asset.Name);
             }
         }
@@ -60,6 +60,39 @@ internal static class PublishChecks
                 throw new InvalidDataException($"Outdated bundled document: {name}");
         var locales = VerifyResources(new DirectoryInfo(directory));
         Console.WriteLine($"PASS: Windows x64 GUI, .NET desktop, {assets.Count} declared assets, {locales} locales and public documents");
+    }
+
+    internal static void VerifyAsset(string path, bool native)
+    {
+        var name = Path.GetFileName(path);
+        try
+        {
+            using var pe = new PEReader(File.OpenRead(path));
+            var h = pe.PEHeaders;
+            var x64 = h.CoffHeader.Machine == Machine.Amd64 && h.PEHeader?.Magic == PEMagic.PE32Plus;
+            if (native)
+            {
+                if (x64 && h.CorHeader == null && Path.GetExtension(name) == (h.IsDll ? ".dll" : ".exe")) return;
+            }
+            else if (h.CorHeader is { } clr && !clr.Flags.HasFlag(CorFlags.Requires32Bit) && pe.HasMetadata)
+            {
+                var anyCpu = h.CoffHeader.Machine == Machine.I386 && h.PEHeader?.Magic == PEMagic.PE32 &&
+                             clr.Flags.HasFlag(CorFlags.ILOnly);
+                // The managed app has a .dll filename but an executable PE header.
+                var correctKind = name == "SelectEnglish.dll"
+                    ? !h.IsDll && clr.EntryPointTokenOrRelativeVirtualAddress != 0
+                    : h.IsDll;
+                var metadata = pe.GetMetadataReader();
+                if ((x64 || anyCpu) && correctKind && metadata.IsAssembly &&
+                    metadata.GetString(metadata.GetAssemblyDefinition().Name) == Path.GetFileNameWithoutExtension(name))
+                    return;
+            }
+        }
+        catch (BadImageFormatException error)
+        {
+            throw new InvalidDataException($"Invalid dependency image: {name}", error);
+        }
+        throw new InvalidDataException($"Unexpected dependency architecture, kind or assembly name: {name}");
     }
 
     // Desktop satellite assemblies are not listed in the app's deps.json.
