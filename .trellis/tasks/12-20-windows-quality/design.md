@@ -123,3 +123,5 @@ An LF capture rendered with CRLF creates a 40,024-byte temporary string at the 2
 
 ## Study section counts
 Both panes currently require opening each study list to discover that it is empty. Show the actual array lengths, including zero, on their existing section links. Use the same short Chinese label with units for accessibility. Update before revealing a new answer and keep the links selectable. Avoid scanning formatted fields, changing the body headings, adding decorations or capping older saved lists.
+
+The read-only editor currently has the same automation name in every section. Include its selected section label and offline identity when applicable, reset on clear. Never copy provider fields or selected text into that name. Verify the real pane logic against disposable in-memory control substitutes, separately from native acceptance.

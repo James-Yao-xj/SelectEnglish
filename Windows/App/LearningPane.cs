@@ -13,6 +13,7 @@ internal sealed class LearningPane
     private readonly RadioButton vocabulary;
     private readonly RadioButton expressions;
     private readonly TextBox output;
+    private readonly string outputName;
     private Analysis? answer;
     private string? source;
     private bool example;
@@ -21,6 +22,7 @@ internal sealed class LearningPane
     {
         this.picker = picker;
         this.output = output;
+        outputName = AutomationProperties.GetName(output);
         picker.Visibility = Visibility.Collapsed;
         all = Add(LearningSection.All, "全部");
         Add(LearningSection.Translation, "译文");
@@ -33,7 +35,7 @@ internal sealed class LearningPane
     {
         var button = new RadioButton { Content = label };
         button.SetResourceReference(FrameworkElement.StyleProperty, "SectionLink");
-        button.Checked += (_, _) => Render(section);
+        button.Checked += (_, _) => Render(section, button);
         picker.Children.Add(button);
         return button;
     }
@@ -43,6 +45,7 @@ internal sealed class LearningPane
         answer = null;
         source = null;
         picker.Visibility = Visibility.Collapsed;
+        AutomationProperties.SetName(output, outputName);
         output.Text = message;
     }
 
@@ -55,7 +58,7 @@ internal sealed class LearningPane
         SetLabel(vocabulary, labels.Vocabulary);
         SetLabel(expressions, labels.Expressions);
         picker.Visibility = Visibility.Visible;
-        if (all.IsChecked == true) Render(LearningSection.All);
+        if (all.IsChecked == true) Render(LearningSection.All, all);
         else all.IsChecked = true;
     }
 
@@ -65,9 +68,11 @@ internal sealed class LearningPane
         AutomationProperties.SetName(button, label);
     }
 
-    private void Render(LearningSection selected)
+    private void Render(LearningSection selected, RadioButton button)
     {
         if (answer == null) return;
+        var context = example ? outputName + "，离线示例" : outputName;
+        AutomationProperties.SetName(output, $"{context}，{button.Content}");
         if (selected == LearningSection.All)
             output.Text = LearningText.Format(answer, example ? ExampleLabel : source);
         else
