@@ -42,6 +42,8 @@
                                 IsEnabled="False" ToolTip="将全部收藏导出为明文 JSON，不受搜索条件影响，不覆盖已有文件"/>
                         <TextBox x:Name="Query" Margin="0,0,10,0" TextChanged="Filter" AutomationProperties.Name="搜索收藏" ToolTip="搜索原文、译文或讲解"/>
                     </DockPanel>
+                    <TextBlock x:Name="SearchStatus" DockPanel.Dock="Top" Margin="0,0,0,8"
+                               AutomationProperties.LiveSetting="Polite"/>
                     <TextBlock x:Name="LibraryWarning" DockPanel.Dock="Top" Margin="0,0,0,12" Visibility="Collapsed"
                                TextWrapping="Wrap" Foreground="{StaticResource Accent}" AutomationProperties.LiveSetting="Assertive"/>
                     <TextBlock x:Name="BackupStatus" DockPanel.Dock="Bottom" Margin="0,8,0,0" Visibility="Collapsed"
@@ -53,7 +55,7 @@
                                 <StackPanel Margin="6,7" Width="210">
                                     <TextBlock Text="{Binding Source}" TextTrimming="CharacterEllipsis" MaxHeight="24" FontWeight="Bold"/>
                                     <TextBlock Text="{Binding Result.Translation}" TextTrimming="CharacterEllipsis" MaxHeight="24"/>
-                                    <TextBlock Text="{Binding Saved, StringFormat={}{0:yyyy-MM-dd HH:mm} UTC}" FontSize="12"/>
+                                    <TextBlock Text="{Binding Saved, StringFormat={}{0:yyyy-MM-dd HH:mm zzz}}" FontSize="12"/>
                                 </StackPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>

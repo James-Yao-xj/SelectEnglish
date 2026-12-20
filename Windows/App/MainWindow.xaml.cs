@@ -15,6 +15,7 @@ public partial class MainWindow : Window
     private readonly ReadingWork work = new();
     private ReadingSource? captured;
     private (ReadingSource Source, Analysis Answer)? result;
+    private readonly FavoriteSearch search = new();
     private Favorite[] rows = [];
     private bool libraryFailed;
     private bool backingUp;
@@ -26,7 +27,9 @@ public partial class MainWindow : Window
         KeyBox.PasswordChanged += (_, _) => InvalidateWork();
         Tabs.SelectionChanged += (sender, e) =>
         {
-            if (e.OriginalSource == Tabs && Library.IsSelected) Reload(sender, e);
+            if (e.OriginalSource != Tabs) return;
+            if (Library.IsSelected) Reload(sender, e);
+            else search.Cancel();
         };
         PreviewKeyDown += (_, e) =>
         {
@@ -164,7 +167,7 @@ public partial class MainWindow : Window
 
     private void RemoveFavorite(object sender, RoutedEventArgs e)
     {
-        if (!libraryFailed && Entries.SelectedItem is Favorite item &&
+        if (!libraryFailed && !search.Busy && Entries.SelectedItem is Favorite item &&
             MessageBox.Show(this, "删除选中的收藏？", "我的收藏", MessageBoxButton.YesNo,
                 MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes)
             RefreshRows(() => favorites.Remove(item));
@@ -222,34 +225,40 @@ public partial class MainWindow : Window
                 : "操作失败。当前显示上次读取的收藏，可能已过期。请重新读取。";
             LibraryWarning.Visibility = Visibility.Visible;
             Filter(this, null);
-            Status.Text = "收藏文件正忙、损坏或已变化。请检查文件后重新读取。";
+            if (!Library.IsSelected) Status.Text = "收藏文件正忙、损坏或已变化。请检查文件后重新读取。";
             return false;
         }
     }
 
-    private void Filter(object sender, TextChangedEventArgs? e)
+    private async void Filter(object sender, TextChangedEventArgs? e)
     {
+        if (!Library.IsSelected) return;
         Backup.IsEnabled = !libraryFailed && !backingUp && rows.Length > 0;
-        var selected = Entries.SelectedItem as Favorite;
-        var query = Query.Text.Trim();
-        var matches = rows.Where(row => row.Matches(query)).ToArray();
+        var selected = (Entries.SelectedItem as Favorite)?.Id;
+        Entries.IsEnabled = DeleteEntry.IsEnabled = false;
+        SearchStatus.Text = "正在筛选…";
+        var matches = await search.FindAsync(rows, Query.Text, typing: e != null);
+        if (matches is null) return;
         Entries.ItemsSource = matches;
-        Entries.SelectedItem = matches.FirstOrDefault(row => row.Id == selected?.Id) ?? matches.FirstOrDefault();
-        DeleteEntry.IsEnabled = !libraryFailed && Entries.SelectedItem is Favorite;
+        Entries.SelectedItem = FavoriteSearch.Select(matches, selected);
+        Entries.IsEnabled = true;
+        DeleteEntry.IsEnabled = !libraryFailed && !search.Busy && Entries.SelectedItem is Favorite;
         if (matches.Length == 0) Detail.Text = rows.Length != 0 ? "没有匹配项。"
             : libraryFailed ? "收藏暂时不可用。" : "还没有收藏。";
-        if (Library.IsSelected) Status.Text = $"找到 {matches.Length} 条，共 {rows.Length} 条收藏。";
+        SearchStatus.Text = libraryFailed && rows.Length == 0 ? "无法读取收藏"
+            : $"找到 {matches.Length} 条，共 {rows.Length} 条收藏。";
     }
 
     private void SelectFavorite(object sender, SelectionChangedEventArgs e)
     {
-        DeleteEntry.IsEnabled = !libraryFailed && Entries.SelectedItem is Favorite;
-        if (Entries.SelectedItem is Favorite item) Detail.Text = item.Source + "\n\n" + Format(item.Result);
+        DeleteEntry.IsEnabled = !libraryFailed && !search.Busy && Entries.SelectedItem is Favorite;
+        Detail.Text = Entries.SelectedItem is Favorite item ? item.Source + "\n\n" + Format(item.Result) : "";
     }
 
     protected override void OnClosed(EventArgs e)
     {
         InvalidateWork();
+        search.Cancel();
         hotkey?.Dispose();
         client.Dispose();
         base.OnClosed(e);
