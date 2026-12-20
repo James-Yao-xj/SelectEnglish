@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 
 namespace SelectEnglish;
@@ -9,6 +10,8 @@ internal sealed class LearningPane
     private const string ExampleLabel = "离线示例  /  预设讲解";
     private readonly WrapPanel picker;
     private readonly RadioButton all;
+    private readonly RadioButton vocabulary;
+    private readonly RadioButton expressions;
     private readonly TextBox output;
     private Analysis? answer;
     private string? source;
@@ -21,9 +24,9 @@ internal sealed class LearningPane
         picker.Visibility = Visibility.Collapsed;
         all = Add(LearningSection.All, "全部");
         Add(LearningSection.Translation, "译文");
-        Add(LearningSection.Vocabulary, "生词");
+        vocabulary = Add(LearningSection.Vocabulary, "生词");
         Add(LearningSection.Explanation, "整句解释");
-        Add(LearningSection.Expressions, "固定表达");
+        expressions = Add(LearningSection.Expressions, "固定表达");
     }
 
     private RadioButton Add(LearningSection section, string label)
@@ -48,9 +51,18 @@ internal sealed class LearningPane
         answer = value;
         source = original;
         example = isExample;
+        var labels = LearningText.StudyLabels(value);
+        SetLabel(vocabulary, labels.Vocabulary);
+        SetLabel(expressions, labels.Expressions);
         picker.Visibility = Visibility.Visible;
         if (all.IsChecked == true) Render(LearningSection.All);
         else all.IsChecked = true;
+    }
+
+    private static void SetLabel(RadioButton button, string label)
+    {
+        button.Content = label;
+        AutomationProperties.SetName(button, label);
     }
 
     private void Render(LearningSection selected)
