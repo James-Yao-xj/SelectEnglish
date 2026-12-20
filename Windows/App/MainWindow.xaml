@@ -7,6 +7,32 @@
     Background="#FCF9F3" Foreground="{StaticResource Ink}">
     <Window.Resources>
         <local:FavoritePreviewConverter x:Key="Preview"/>
+        <Style x:Key="SectionLink" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Line" BorderBrush="Transparent" BorderThickness="0,0,0,2"
+                                Padding="6,4" Background="Transparent">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Line" Property="Background" Value="#F3E6DB"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Line" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                                <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Line" Property="Background" Value="{StaticResource Ink}"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
     <DockPanel Margin="28,22">
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,20">
@@ -53,6 +79,8 @@
                             </Button.Style>
                         </Button>
                     </StackPanel>
+                    <WrapPanel x:Name="ReadingSection" DockPanel.Dock="Top" Margin="0,0,0,6"
+                               AutomationProperties.Name="学习结果板块"/>
                     <TextBox x:Name="Output" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0,1,0,0"
                              Background="Transparent" FontSize="17" AutomationProperties.Name="学习结果"
                              Text="无需密钥即可离线试读。配置 AI 服务后，可输入英文翻译，或选中外部文字按 Ctrl+Alt+T 直接分析。"/>
@@ -93,7 +121,11 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
-                    <TextBox x:Name="Detail" Margin="12,0,0,0" IsReadOnly="True" TextWrapping="Wrap" AutomationProperties.Name="收藏详情"/>
+                    <DockPanel Margin="12,0,0,0">
+                        <WrapPanel DockPanel.Dock="Top" x:Name="DetailSection" Margin="0,0,0,8"
+                                   AutomationProperties.Name="收藏详情板块"/>
+                        <TextBox x:Name="Detail" IsReadOnly="True" TextWrapping="Wrap" AutomationProperties.Name="收藏详情"/>
+                    </DockPanel>
                 </DockPanel>
             </TabItem>
             <TabItem Header="AI 设置" x:Name="Settings">

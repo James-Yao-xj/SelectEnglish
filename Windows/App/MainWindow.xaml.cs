@@ -15,6 +15,10 @@ public partial class MainWindow : Window
     private readonly ReadingWork work = new();
     private ReadingSource? captured;
     private ReadingSource? displayedSource;
+    private readonly LearningPane readingPane;
+    private readonly LearningPane detailPane;
+    private Favorite? displayedFavorite;
+    private bool rebinding;
     private readonly FavoriteWriter writer = new();
     private readonly FavoriteLoader loader;
     private readonly FavoriteSearch search = new();
@@ -26,6 +30,8 @@ public partial class MainWindow : Window
     {
         loader = new FavoriteLoader(favorites.Read);
         InitializeComponent();
+        readingPane = new LearningPane(ReadingSection, Output);
+        detailPane = new LearningPane(DetailSection, Detail);
         Model.TextChanged += (_, _) => SetupChanged();
         KeyBox.PasswordChanged += (_, _) => SetupChanged();
         Tabs.SelectionChanged += (sender, e) =>
@@ -139,7 +145,7 @@ public partial class MainWindow : Window
     private void ClearAnswer()
     {
         displayedSource = null;
-        Output.Clear();
+        readingPane.Clear();
         writer.Current = null;
         Save.IsEnabled = false;
     }
@@ -161,7 +167,7 @@ public partial class MainWindow : Window
         var demo = ReadingExample.ForEmptyEditor(Source.Text, work.Busy);
         if (demo is null) return;
         Source.Text = ReadingExample.Sentence;
-        Output.Text = LearningText.Format(demo, "离线示例  /  预设讲解");
+        readingPane.Show(demo, isExample: true);
         Status.Text = "试读未联网。点击翻译或按 Ctrl+Enter 会发送例句并可能产生费用。";
     }
 
@@ -223,7 +229,7 @@ public partial class MainWindow : Window
         Stop.IsEnabled = false;
         displayedSource = source;
         writer.Current = new(source, answer);
-        Output.Text = LearningText.Format(answer);
+        readingPane.Show(answer);
         Save.IsEnabled = writer.CanSave;
         Status.Text = "分析完成，可收藏本次结果。";
     }
@@ -337,21 +343,35 @@ public partial class MainWindow : Window
         SearchStatus.Text = "正在筛选…";
         var matches = await search.FindAsync(rows, Query.Text, typing: e != null);
         if (matches is null) return;
-        Entries.ItemsSource = matches;
-        Entries.SelectedItem = FavoriteSearch.Select(matches, selected);
+        rebinding = true;
+        try
+        {
+            Entries.ItemsSource = matches;
+            Entries.SelectedItem = FavoriteSearch.Select(matches, selected);
+        }
+        finally { rebinding = false; }
         Entries.IsEnabled = true;
         if (Entries.SelectedItem is Favorite current) Entries.ScrollIntoView(current);
-        DeleteEntry.IsEnabled = CanDelete;
-        if (matches.Length == 0) Detail.Text = rows.Length != 0 ? "没有匹配项。"
-            : libraryFailed ? "收藏暂时不可用。" : "还没有收藏。";
+        UpdateDetail();
+        if (matches.Length == 0) detailPane.Clear(rows.Length != 0 ? "没有匹配项。"
+            : libraryFailed ? "收藏暂时不可用。" : "还没有收藏。");
         SearchStatus.Text = libraryFailed && rows.Length == 0 ? "无法读取收藏"
             : $"找到 {matches.Length} 条，共 {rows.Length} 条收藏。";
     }
 
     private void SelectFavorite(object sender, SelectionChangedEventArgs e)
     {
+        if (!rebinding) UpdateDetail();
+    }
+
+    private void UpdateDetail()
+    {
         DeleteEntry.IsEnabled = CanDelete;
-        Detail.Text = Entries.SelectedItem is Favorite item ? LearningText.Format(item.Result, item.Source) : "";
+        var item = Entries.SelectedItem as Favorite;
+        if (ReferenceEquals(displayedFavorite, item)) return;
+        displayedFavorite = item;
+        if (item == null) detailPane.Clear();
+        else detailPane.Show(item.Result, item.Source);
     }
 
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
