@@ -546,3 +546,36 @@ Reduced startup work, notebook reload, search and export costs. Added cooperativ
 ### Status
 
 [OK] **Completed**
+
+
+## Session 17: Windows x64 desktop preview
+<!-- trellis-session: v=2 fp=738ede023147e2a2 -->
+
+**Date**: 2026-12-20
+**Task**: Windows x64 desktop preview
+**Branch**: `feat/windows-client`
+
+### Summary
+
+Native WPF client with UIA selection, HTTPS analysis and local favorites, independent Astra review. Portable tests and cross-publish passed. Windows runtime checks pending.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `6cef9dfa04b69353b98589263f09405c0e60ee65` | docs: plan a separate native Windows client with Trellis |
+| `ffc57dee634f75db7a7d39544e2cbf8e3e70ccf7` | build: isolate Windows desktop, portable core and test projects |
+| `f0ba0322f23a5b4442227f00151171c71ec9cd90` | feat: persist Windows favorites with guarded writes and stale delete checks |
+| `233b8be65db3e4f05d78b12c5e6e9b9c1621da65` | feat(windows): capture one focused external selection with a bounded UIA worker |
+| `a22a2340301c649ac45b656b7358c692eb02c53f` | feat(windows): bound and validate one-shot HTTPS analysis |
+| `ad49c9fa607a630e304ff320b63858b74a30871f` | test(windows): exercise transport boundaries with synthetic responses |
+| `4e1610090596487af648393bd665420c94cbc479` | test: include intercepted HTTP checks in the Windows portable suite |
+| `7a7f0727868c9c6483b716908b0ac4b251769b7a` | feat: connect Windows reading, session settings and searchable favorites |
+| `4686f475ee21070f0457aad186a53f5a545b9439` | ci: validate Windows publish output and bundle platform-specific guidance |
+| `77be64400e661c41decde7fe3bb71ca2d3271a31` | fix: reject ambiguous favorite fields and prevent relative storage fallback |
+| `77b979b88f075382a039b52f7883c182bed28b10` | fix: search stored content only and bound multiline list previews |
+| `e04bb384c571a4378ffa2f39fbf7a80bacbe6f6c` | docs: capture Windows engineering contracts and Astra review findings |
+
+### Status
+
+[OK] **Completed**

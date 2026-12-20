@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 16
-- **Last Active**: 2026-12-13
+- **Total Sessions**: 17
+- **Last Active**: 2026-12-20
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~548 | Active |
+| `journal-1.md` | ~581 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 17 | 2026-12-20 | Windows x64 desktop preview | `6cef9dfa04b69353b98589263f09405c0e60ee65`, `ffc57dee634f75db7a7d39544e2cbf8e3e70ccf7`, `f0ba0322f23a5b4442227f00151171c71ec9cd90`, `233b8be65db3e4f05d78b12c5e6e9b9c1621da65`, `a22a2340301c649ac45b656b7358c692eb02c53f`, `ad49c9fa607a630e304ff320b63858b74a30871f`, `4e1610090596487af648393bd665420c94cbc479`, `7a7f0727868c9c6483b716908b0ac4b251769b7a`, `4686f475ee21070f0457aad186a53f5a545b9439`, `77be64400e661c41decde7fe3bb71ca2d3271a31`, `77b979b88f075382a039b52f7883c182bed28b10`, `e04bb384c571a4378ffa2f39fbf7a80bacbe6f6c` | `feat/windows-client` |
 | 16 | 2026-12-13 | SelectEnglish engineering performance and reliability | `b0f3f2c`, `e34719b` | `main` |
 | 15 | 2026-12-12 | Local notebook learning workflows | `eef503dbbdabbd795a738e901d23e2ed9486164a`, `cbb6abe1284f0eccd2b829023e001e4546be5db9` | `main` |
 | 14 | 2026-12-09 | SelectEnglish eight-hour quality improvement | `bdc79cc9c6f0153ff306f8810b132c923e175e3e`, `4dfdfcc9837a2de44072bebba504b88c700b7575` | `main` |
