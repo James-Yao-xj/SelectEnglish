@@ -196,16 +196,35 @@ internal static class HttpChecks
                 throw new Exception("Deadline canceled caller, leaked body or retried");
         }
 
-        handler.Stream = null;
-        using var stop = new CancellationTokenSource();
-        // Both tokens are canceled before control returns to the client.
-        handler.BeforeResponse = () => { deadline!.Cancel(); stop.Cancel(); };
-        try { await Send(stop.Token).WaitAsync(watchdog); throw new Exception("Canceled response published"); }
-        catch (OperationCanceledException e) when (e.CancellationToken == stop.Token) { }
+        // Complete headers after cancellation. Neither the status nor the body
+        // should replace the caller's cancellation or the local timeout.
+        foreach (var (status, cancelCaller) in new[] {
+            (HttpStatusCode.OK, true), (HttpStatusCode.ServiceUnavailable, true),
+            (HttpStatusCode.GatewayTimeout, false)
+        })
+        {
+            using var stop = new CancellationTokenSource();
+            var body = new OpenBody(0);
+            handler.Stream = body;
+            handler.Status = status;
+            handler.BeforeResponse = () =>
+            {
+                deadline!.Cancel();
+                if (cancelCaller) stop.Cancel();
+            };
+            int before = handler.Calls;
+            try { await Send(stop.Token).WaitAsync(watchdog); throw new Exception("Canceled response published"); }
+            catch (OperationCanceledException e) when (cancelCaller && e.CancellationToken == stop.Token) { }
+            catch (InvalidOperationException e) when (!cancelCaller && e.Message == "分析超时，请重试。") { }
+            if (!body.Closed || body.Reads != 0 || handler.Calls != before + 1)
+                throw new Exception("Canceled response consumed, leaked or retried");
+        }
         handler.BeforeResponse = null;
+        handler.Stream = null;
+        handler.Status = HttpStatusCode.OK;
         await Send().WaitAsync(watchdog);
-        if (handler.Calls != 4) throw new Exception("Unexpected request count after recovery");
-        Console.WriteLine("PASS: header and body deadlines, disposal, caller priority and recovery");
+        if (handler.Calls != 6) throw new Exception("Unexpected request count after recovery");
+        Console.WriteLine("PASS: header and body deadlines, caller priority over status, disposal and recovery");
     }
 
     public static async Task RunAsync()
