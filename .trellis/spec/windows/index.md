@@ -12,6 +12,8 @@ Endpoint edits clear the session key. Edits and cancellation invalidate pending 
 
 Use a fully qualified LocalApplicationData path. Acquire the stable exclusive lock, reread and validate, write a flushed sibling, replace and only then publish. Reject duplicate fields, IDs, unknown fields and stale deletes. Search persisted content only.
 
+Validate new sources and all analysis fields before saving. Reject blanks, NUL and malformed UTF-16 without retroactively applying new text rules to existing files. Snapshot caller-owned arrays before validation. Create the temporary sibling exclusively and clean up only if creation succeeded and replacement failed. Never sweep other attempts. Test contention with the separate lock holder in Windows/Tests.
+
 ## Quality Check
 
 Run from the repository root with .NET 10 SDK.
