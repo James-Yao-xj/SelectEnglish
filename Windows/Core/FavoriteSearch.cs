@@ -19,25 +19,30 @@ public sealed class FavoriteSearch
         published = null;
         using var request = requests.Begin();
         var token = request.Token;
-        var query = input.Trim();
-        if (query.Length == 0 || rows.Length == 0)
+        // Keep ordinary clears synchronous without scanning a large paste on the dispatcher.
+        const int immediateBlankLimit = 1024;
+        if (rows.Length == 0 || (input.Length <= immediateBlankLimit && string.IsNullOrWhiteSpace(input)))
         {
             if (request.TryFinish()) publish(rows);
             return;
         }
 
-        Results matches;
+        Results? matches;
         try
         {
             if (typing) await Task.Delay(90, token);
-            matches = await Task.Run(() => Filter(rows, query, token), token);
+            matches = await Task.Run(() =>
+            {
+                var query = input.Trim();
+                return query.Length == 0 ? null : Filter(rows, query, token);
+            }, token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
 
         // A separate caller continuation could run after another query or reload.
         if (!request.TryFinish()) return;
         published = matches;
-        publish(matches.Rows);
+        publish(matches?.Rows ?? rows);
     }
 
     internal static Results Filter(Favorite[] rows, string query, CancellationToken token)

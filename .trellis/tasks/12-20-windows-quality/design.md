@@ -148,3 +148,6 @@ Distinguish DNS, TLS, proxy tunnel and premature response end only from typed .N
 
 ## Explicit keyboard route to settings
 Only the settings page currently offers focus on the first invalid field. Handle Ctrl+comma before tab-specific shortcuts, once per press. Select settings synchronously, reuse the same local format check as the return button, focus the first invalid field or the endpoint on success. Keep valid checks in settings unless the return button was chosen. Do not edit fields, submit, activate another window or redirect on passive errors. Reference XML lists live settings without sufficient runtime behavior evidence, so avoid adding competing UIA announcements.
+
+## Search input work before debounce
+FindAsync.Trim runs before any await, even for a request immediately superseded. Synthetic Release median over 15 after 5 warmups measured 5.16 ms with two million U+3000 characters on either side of a word and 4,000,640 caller bytes for two million x characters surrounded by spaces. FirstMatch does no extra trimming. Keep the immediate empty-library and short blank paths. Delay unbounded trimming until after debounce on the existing worker. Represent a worker-detected blank with no filtered result so the original snapshot returns without section hints. Preserve one guarded callback. This does not bound WPF editor costs.
