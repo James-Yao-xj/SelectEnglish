@@ -4,3 +4,6 @@ Keep WPF in Windows/App. Put testable state and validation in Windows/Core, dete
 ## Recovery and export
 Distinguish a missing first-run store from a file blocking the data directory. Keep the last readable rows on a failed refresh with a persistent warning, disable delete and backup until a successful refresh. Never label failed initial reads as empty.
 Export only after an explicit Save dialog. Read and validate a fresh disk snapshot of all favorites, independent of filters. Serialize v1 data only to an exclusive flushed sibling, move without overwrite and reject empty exports, relative paths, non-JSON names and live file names. No imports, settings or network. A failed export must not invalidate the current list.
+
+## Search
+A 30k synthetic nested library allocated ~4.8 MB per last-field match pass, before list binding. Remove per-row closures and skip empty-query copies. Preserve OrdinalIgnoreCase, every persisted text field, original order and strict UUID selection. Measure long fields separately before deciding on background handling. Display the actual saved offset, never append a misleading UTC label.

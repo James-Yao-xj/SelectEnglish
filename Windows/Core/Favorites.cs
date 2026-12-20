@@ -8,9 +8,13 @@ public sealed record Favorite(Guid Id, DateTimeOffset Saved, string Source, Anal
     public bool Matches(string query)
     {
         bool Hit(string value) => value.Contains(query, StringComparison.OrdinalIgnoreCase);
-        return query.Length == 0 || Hit(Source) || Hit(Result.Translation) || Hit(Result.SentenceExplanation)
-            || Result.Vocabulary.Any(v => Hit(v.Word) || Hit(v.Meaning) || Hit(v.PartOfSpeech))
-            || Result.Expressions.Any(e => Hit(e.Phrase) || Hit(e.Meaning) || Hit(e.Usage) || Hit(e.Example));
+        if (query.Length == 0 || Hit(Source) || Hit(Result.Translation) || Hit(Result.SentenceExplanation))
+            return true;
+        foreach (var word in Result.Vocabulary)
+            if (Hit(word.Word) || Hit(word.Meaning) || Hit(word.PartOfSpeech)) return true;
+        foreach (var phrase in Result.Expressions)
+            if (Hit(phrase.Phrase) || Hit(phrase.Meaning) || Hit(phrase.Usage) || Hit(phrase.Example)) return true;
+        return false;
     }
 }
 
