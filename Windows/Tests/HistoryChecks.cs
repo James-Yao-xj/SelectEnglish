@@ -1,0 +1,110 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace SelectEnglish;
+
+internal static class HistoryChecks
+{
+    public static async Task RunAsync()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var store = new Favorites(folder.FullName);
+            var file = Path.Combine(folder.FullName, "favorites-v1.json");
+            var backup = Path.Combine(folder.FullName, "backup.json");
+            var answer = new Analysis("译文", "说明", [new("one", "n", "一")],
+                [new("go on", "继续", "usage", "example-marker")]);
+            store.Add("one", answer);
+            var selected = store.Add("two", answer)[0];
+            var original = File.ReadAllBytes(file);
+            var loader = new FavoriteLoader(store.Read);
+            var writer = new FavoriteWriter { Current = new(new("three"), answer) };
+            int failures = 0;
+            foreach (var damaged in Damaged(original))
+            {
+                File.WriteAllBytes(file, damaged);
+                int reports = 0;
+                void Failed(Favorite[]? rows)
+                {
+                    if (rows != null) throw new Exception("Published a partial or empty history");
+                    reports++;
+                }
+                await loader.ReloadAsync(Failed);
+                await writer.WriteAsync(() => store.Add("three", answer), writer.Current, Failed);
+                await writer.WriteAsync(() => store.Remove(selected), null, Failed);
+                try { store.ExportBackup(backup); throw new Exception("Exported damaged history"); }
+                catch (Exception e) when (e is JsonException or InvalidDataException) { }
+                if (reports != 3 || !writer.CanSave || loader.Busy || File.Exists(backup) ||
+                    !File.ReadAllBytes(file).SequenceEqual(damaged))
+                    throw new Exception("Damaged history was changed or a retry was lost");
+                failures++;
+            }
+
+            File.WriteAllBytes(file, original);
+            Favorite[]? repaired = null;
+            await loader.ReloadAsync(rows => repaired = rows);
+            if (repaired is not { Length: 2 } || repaired[0].Id != selected.Id ||
+                !repaired[1].Matches("example-marker") || store.ExportBackup(backup) != 2 ||
+                !File.ReadAllBytes(backup).SequenceEqual(original))
+                throw new Exception("Failed to recover after repair");
+            // v1 allowed blank study details, even though new submissions need content.
+            var legacy = selected with
+            {
+                Result = answer with
+                {
+                    SentenceExplanation = "",
+                    Vocabulary = [new("one", "", " ")],
+                    Expressions = [new("go on", "继续", "", "")]
+                }
+            };
+            var legacyBytes = JsonSerializer.SerializeToUtf8Bytes(new[] { legacy });
+            File.WriteAllBytes(file, legacyBytes);
+            Favorite[]? historical = null;
+            await loader.ReloadAsync(rows => historical = rows);
+            var old = historical?.Single() ?? throw new Exception("Lost readable history");
+            if (!old.Matches("go on") || old.Matches("absent") ||
+                !LearningText.Format(old.Result).Contains("go on") ||
+                FavoritePreview.SingleLine(old.Result.Translation) != answer.Translation)
+                throw new Exception("Could not display or search historical fields");
+            var copy = Path.Combine(folder.FullName, "legacy.json");
+            if (store.ExportBackup(copy) != 1 || !File.ReadAllBytes(copy).SequenceEqual(legacyBytes))
+                throw new Exception("Backup changed historical fields");
+            Console.WriteLine($"PASS: {failures} damaged histories blocked reload, writes and backup, then recovered");
+        }
+        finally { folder.Delete(true); }
+    }
+
+    private static IEnumerable<byte[]> Damaged(byte[] original)
+    {
+        var rows = JsonNode.Parse(original)!;
+        var row = rows[1]!;
+        var result = row["Result"]!;
+        foreach (var node in new[] { row, result, result["Vocabulary"]![0]!, result["Expressions"]![0]! })
+        {
+            var obj = node.AsObject();
+            foreach (var key in obj.Select(pair => pair.Key).ToArray())
+            {
+                var value = obj[key];
+                obj.Remove(key);
+                yield return JsonSerializer.SerializeToUtf8Bytes(rows);
+                obj[key] = null;
+                yield return JsonSerializer.SerializeToUtf8Bytes(rows);
+                obj[key] = value;
+            }
+        }
+        foreach (var key in new[] { "Vocabulary", "Expressions" })
+        {
+            var items = result[key]!;
+            var value = items[0];
+            items[0] = null;
+            yield return JsonSerializer.SerializeToUtf8Bytes(rows);
+            items[0] = value;
+        }
+        var marker = original.AsSpan().LastIndexOf("example-marker"u8);
+        var invalid = original.ToArray();
+        invalid[marker] = 0xff;
+        yield return invalid;
+        yield return [.. original[..marker], .. "\\ud800"u8.ToArray(), .. original[(marker + 1)..]];
+    }
+}
