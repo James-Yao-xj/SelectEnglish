@@ -22,6 +22,8 @@ public sealed class SelectionResult
     // any range text when there is no unambiguous single selection.
     public static SelectionResult ReadRange(int count, Func<string?> read, Func<bool> stillSafe)
     {
+        // Focus can move between controls in the same foreground window.
+        if (!stillSafe()) return Unavailable;
         if (count == 0) return Empty;
         if (count != 1) return Multiple;
         var text = read();

@@ -114,7 +114,7 @@ internal sealed class SelectionHotkey : IDisposable
             return Safe() ? SelectionResult.Unsupported : SelectionResult.Unavailable;
         if (!current()) return SelectionResult.Unavailable;
         var ranges = textPattern.GetSelection();
-        if (ranges == null || !Safe()) return SelectionResult.Unavailable;
+        if (ranges == null) return SelectionResult.Unavailable;
         return SelectionResult.ReadRange(ranges.Length,
             () => ranges[0].GetText(SelectionResult.Limit + 1),
             () => Safe() && AutomationElement.FocusedElement is { } focused &&

@@ -12,7 +12,17 @@ internal static class SelectionResultChecks
         var invalid = SelectionResult.ReadRange(1, () => marker + "\0", () => true);
         var broken = SelectionResult.ReadRange(1, () => marker + "\ud800", () => true);
         var unsupported = SelectionResult.ReadRange(1, () => marker + "\ufffe", () => true);
-        var changed = SelectionResult.ReadRange(1, () => marker, () => false);
+        foreach (int count in new[] { 0, 1, 2 })
+            if (SelectionResult.ReadRange(count, Unexpected, () => false) != SelectionResult.Unavailable)
+                throw new Exception("Reported selection details after a focus change");
+
+        int checks = 0, reads = 0;
+        var changed = SelectionResult.ReadRange(1, () =>
+        {
+            if (checks != 1 || ++reads != 1) throw new Exception("Read outside focus checks");
+            return marker;
+        }, () => ++checks == 1);
+        if (checks != 2 || reads != 1) throw new Exception("Missing before/after selection checks");
         var exact = marker.PadRight(19998, 'a') + "🐈";
         var over = SelectionResult.ReadRange(1, () => exact + "x", () => true);
         foreach (var rejected in new[] { empty, multiple, blank, invalid, broken, unsupported, changed, over,
