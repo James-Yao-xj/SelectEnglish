@@ -131,3 +131,6 @@ The visible source and translation can both omit the matched field. Track the fi
 
 ## Search completion and dispatcher ownership
 A portable queue with distinct synchronization contexts for successive callbacks reproduced a stale bind. After TryFinish, the outer await had not resumed. Clearing synchronously bound two rows and the delayed continuation then rebound one. Apply rows with a synchronous callback at the same ownership check as match hints, as for reload. Keep empty searches synchronous, cancellation silent and UI state changes inside the callback. This models a possible schedule without claiming native reproduction.
+
+## Occupied backup destination
+An existing destination costs a full disk read, serialization and durable temporary write before failure (~122 ms, ~27.7 MB thread allocations for 5k rows). Reject visibly occupied names after path validation and before reading history. Distinguish this case for retry guidance. Keep the non-overwriting move as the final authority, including when existence cannot be determined. Test independent source damage and a destination occupied after preflight via SaveSnapshot.

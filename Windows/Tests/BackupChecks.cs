@@ -48,8 +48,35 @@ internal static class BackupChecks
             Reject(output);
             if (!original.SequenceEqual(File.ReadAllBytes(output)) || store.Read().Length != 1 ||
                 !sidecar.SequenceEqual(File.ReadAllBytes(file + ".lock"))) throw new Exception("Clobbered existing data");
+            // Bypass preflight: another writer may have claimed the name before the move.
+            try
+            {
+                Favorites.SaveSnapshot(output, store.Read(), Guid.NewGuid(), overwrite: false);
+                throw new Exception("Final move overwrote another backup");
+            }
+            catch (IOException) { }
+            if (!File.ReadAllBytes(output).SequenceEqual(original) || folder.EnumerateFiles("*.tmp").Any())
+                throw new Exception("Late collision changed existing data or leaked a sibling");
+
             File.WriteAllText(file, "{");
-            Reject(output + ".json");
+            var occupiedFolder = Path.Combine(folder.FullName, "directory.json");
+            Directory.CreateDirectory(occupiedFolder);
+            foreach (var existing in new[] { output, occupiedFolder })
+            {
+                try { store.ExportBackup(existing); throw new Exception("Used occupied name"); }
+                catch (BackupDestinationExistsException e)
+                {
+                    if (e.Message.Contains(Path.GetFileName(existing)) || e.InnerException != null)
+                        throw new Exception("Backup guidance leaked the destination");
+                }
+            }
+            try { store.ExportBackup(file); throw new Exception("Allowed the live filename"); }
+            catch (InvalidDataException) { }
+            try { store.ExportBackup(output + ".json"); throw new Exception("Accepted corrupt source"); }
+            catch (JsonException) { }
+            if (!File.ReadAllBytes(output).SequenceEqual(original) || !Directory.Exists(occupiedFolder) ||
+                folder.EnumerateFiles("*.tmp").Any()) throw new Exception("Collision affected destination");
+            Console.WriteLine("PASS: occupied backup names before decode, late collision and source errors");
             if (File.Exists(output + ".json") || File.ReadAllText(file) != "{")
                 throw new Exception("Exported corrupt data");
             Console.WriteLine("PASS: complete v1 backup, fresh read, Unicode, invalid targets and no overwrite");

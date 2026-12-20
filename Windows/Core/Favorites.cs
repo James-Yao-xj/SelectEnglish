@@ -42,6 +42,11 @@ public sealed record Favorite(Guid Id, DateTimeOffset Saved, string Source, Anal
     }
 }
 
+public sealed class BackupDestinationExistsException : IOException
+{
+    public BackupDestinationExistsException() : base("备份名称已被占用，请换一个新的 JSON 文件名。") { }
+}
+
 public sealed class Favorites(string directory)
 {
     private string FilePath => Path.IsPathFullyQualified(directory)
@@ -125,6 +130,10 @@ public sealed class Favorites(string directory)
             Path.GetFileName(destination).Contains(':') ||
             Path.GetFileName(destination).Equals("favorites-v1.json", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException();
+
+        // Avoid creating a plaintext sibling for a known collision. Only the
+        // non-overwriting move below decides whether publication succeeds.
+        if (Path.Exists(destination)) throw new BackupDestinationExistsException();
 
         // Read the complete current snapshot, independent of any UI filter or stale selection.
         var snapshot = Read();
