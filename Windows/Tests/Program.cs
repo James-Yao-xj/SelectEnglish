@@ -47,3 +47,4 @@ foreach (var (source, term, expected) in new[] {
     if (SourceForm.Contains(source, term) != expected) throw new Exception($"Boundary check failed: {source}");
 Console.WriteLine("PASS: Windows source form boundaries");
 ReadingChecks.Run();
+FavoriteIntegrityChecks.Run();

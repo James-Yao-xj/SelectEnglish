@@ -47,8 +47,15 @@ public sealed class Favorites(string directory)
         catch (DirectoryNotFoundException) { return []; }
     }
 
-    public Favorite[] Add(string source, Analysis result) =>
-        Update(rows => [new Favorite(Guid.NewGuid(), DateTimeOffset.UtcNow, source, result), .. rows]);
+    public Favorite[] Add(string source, Analysis result)
+    {
+        if (!Analysis.ValidText(source) || result?.Vocabulary is null || result.Expressions is null)
+            throw new InvalidDataException();
+        // Snapshot the caller-owned arrays before validation so later edits cannot reach disk.
+        var snapshot = result with { Vocabulary = [.. result.Vocabulary], Expressions = [.. result.Expressions] };
+        if (!snapshot.HasCompleteText()) throw new InvalidDataException();
+        return Update(rows => [new Favorite(Guid.NewGuid(), DateTimeOffset.UtcNow, source, snapshot), .. rows]);
+    }
 
     public Favorite[] Remove(Favorite selected) => Update(rows =>
     {
