@@ -6,6 +6,15 @@ internal static class BackupChecks
 {
     public static async Task RunAsync()
     {
+        foreach (string name in new[] { "NuL.json", "PRN .data.json", "CONIN$.json", "conout$.json", "AUX.json",
+                 "CON.json", "COM1.json", "Lpt9.json", "COM¹.json", "lpt².json", "com³.old.JSON", "a:b.json",
+                 "bad?.json", "a/b.json", "a\\b.json", "favorites-v1.JSON", new string('x', 249) + "🐈.json" })
+            if (Favorites.ValidBackupName(name)) throw new Exception("Accepted invalid backup leaf");
+        foreach (string name in new[] { "COM10.json", "LPT0.JSON", "auxiliary.json", "cons.old.json",
+                 "中文 备份.json", new string('x', 248) + "🐈.json" })
+            if (!Favorites.ValidBackupName(name)) throw new Exception("Rejected ordinary backup leaf");
+        Console.WriteLine("PASS: Windows backup leaf names and UTF-16 boundaries");
+
         var folder = Directory.CreateTempSubdirectory();
         try
         {
@@ -63,6 +72,12 @@ internal static class BackupChecks
             if (OperatingSystem.IsWindows()) await RacePublishAsync(folder, current);
             else Console.WriteLine("SKIP: Windows-only concurrent backup publication");
             File.WriteAllText(file, "{");
+            // These must fail before opening even a damaged library or writing a sibling.
+            foreach (string badName in new[] { "bad?.json", "bad\u0001.json", new string('a', 251) + ".json" })
+            {
+                try { store.ExportBackup(Path.Combine(folder.FullName, badName)); throw new Exception("Used invalid name"); }
+                catch (InvalidDataException) { }
+            }
             var occupiedFolder = Path.Combine(folder.FullName, "directory.json");
             Directory.CreateDirectory(occupiedFolder);
             foreach (var existing in new[] { output, occupiedFolder })

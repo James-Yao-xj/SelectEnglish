@@ -171,12 +171,22 @@ public sealed class Favorites(string directory)
         return next;
     }
 
+    // Use Windows leaf rules even when exercising Core on another host.
+    internal static bool ValidBackupName(string name)
+    {
+        if (name.Length > 255 || !name.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ||
+            name.Equals("favorites-v1.json", StringComparison.OrdinalIgnoreCase) ||
+            name.Any(c => c < ' ' || "<>:\"/\\|?*".Contains(c))) return false;
+
+        // Device names stay reserved with extensions, including multiple suffixes.
+        string stem = name[..name.IndexOf('.')].TrimEnd(' ').ToUpperInvariant();
+        if (stem is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$") return false;
+        return !(stem.Length == 4 && stem[..3] is "COM" or "LPT" && "123456789¹²³".Contains(stem[3]));
+    }
+
     public int ExportBackup(string destination)
     {
-        if (!Path.IsPathFullyQualified(destination) ||
-            !Path.GetExtension(destination).Equals(".json", StringComparison.OrdinalIgnoreCase) ||
-            Path.GetFileName(destination).Contains(':') ||
-            Path.GetFileName(destination).Equals("favorites-v1.json", StringComparison.OrdinalIgnoreCase))
+        if (!Path.IsPathFullyQualified(destination) || !ValidBackupName(Path.GetFileName(destination)))
             throw new InvalidDataException();
 
         // Avoid creating a plaintext sibling for a known collision. Only the
