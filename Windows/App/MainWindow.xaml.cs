@@ -345,7 +345,7 @@ public partial class MainWindow : Window
         try
         {
             int count = await Task.Run(() => favorites.ExportBackup(path));
-            BackupStatus.Text = $"已备份全部 {count} 条收藏。请妥善保管明文文件。";
+            BackupStatus.Text = $"上次备份写入 {count} 条收藏。若期间有更改，请重新备份。请妥善保管明文文件。";
         }
         catch (BackupDestinationExistsException collision)
         {
