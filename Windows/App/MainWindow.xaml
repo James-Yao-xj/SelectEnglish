@@ -113,7 +113,7 @@
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="收藏列表">
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem">
-                                <Setter Property="AutomationProperties.Name" Value="{Binding Source, Converter={StaticResource Preview}}"/>
+                                <Setter Property="AutomationProperties.Name" Value="{Binding Path=., Converter={StaticResource Preview}}"/>
                             </Style>
                         </ListBox.ItemContainerStyle>
                         <ListBox.ItemTemplate>
@@ -121,7 +121,7 @@
                                 <StackPanel Margin="6,7" Width="210">
                                     <TextBlock Text="{Binding Source, Converter={StaticResource Preview}}" TextTrimming="CharacterEllipsis" MaxHeight="24" FontWeight="Bold"/>
                                     <TextBlock Text="{Binding Result.Translation, Converter={StaticResource Preview}}" TextTrimming="CharacterEllipsis" MaxHeight="24"/>
-                                    <TextBlock Text="{Binding Saved, StringFormat={}{0:yyyy-MM-dd HH:mm zzz}}" FontSize="12"/>
+                                    <TextBlock Text="{Binding Saved, Converter={StaticResource Preview}}" FontSize="12"/>
                                 </StackPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
