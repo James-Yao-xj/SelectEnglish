@@ -77,3 +77,4 @@ SetupChecks.Run();
 LearningTextChecks.Run();
 ResourceChecks.Run();
 SharingChecks.Run();
+await SelectionWorkerChecks.RunAsync();

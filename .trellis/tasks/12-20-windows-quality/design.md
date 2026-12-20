@@ -42,3 +42,6 @@ The current .deps.json omits all 156 localized files. In portable verification r
 
 ## File sharing
 Exercise replacement with an open snapshot reader and recovery when replacement is denied. Permit Windows access-denied and I/O failures only at the blocked path and replace boundaries. Assert original bytes, reader contents, no orphan and successful retry. Add an explicitly Windows-only no-delete-share check for hosted tests, report a skip elsewhere. Use temporary Unicode directories throughout.
+
+## Capture wait lifetime
+The existing wait does not observe operation cancellation until the provider returns or two seconds elapse. Separate the single worker gate from the native adapter. Cancellation and timeout end the wait without releasing the worker until the actual synchronous read exits. A fresh shortcut still supersedes old work, never reuse old text, queue another worker or lower target/password checks. Only fake gated delegates in tests.
