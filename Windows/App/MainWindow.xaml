@@ -35,6 +35,13 @@
                                 <Setter TargetName="Line" Property="Background" Value="{StaticResource Ink}"/>
                                 <Setter Property="Foreground" Value="White"/>
                             </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsChecked" Value="True"/>
+                                    <Condition Property="IsKeyboardFocused" Value="True"/>
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="Line" Property="BorderBrush" Value="#DB5839"/>
+                            </MultiTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
