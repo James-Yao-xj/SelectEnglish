@@ -105,3 +105,6 @@ A BMP differential run exposed U+FFFE: UTF-8 validation accepts it, but .NET nor
 
 ## Overlapping source hits
 A rejected 10k-character hit in 20k repeated letters triggered a full comparison at every following position (~43 ms in Release). Skip only starts whose preceding atom already proves InsideLeft. Resume at punctuation and whitespace to preserve overlapping matches and dotted names. Keep the existing case comparison, right boundary and UTF-16 indexing. Cover later hits, supplementary letters and repeated terms against the original loop.
+
+## Single-word provider validation
+A padded 300,006-character synthetic vocabulary field cost ~299 µs for two normalizations versus ~141 µs when reused. Reuse the comparison copy during the source check. Observe cancellation between decoded rows, continue validating after finding the isolated word, and defer missing-word guidance until malformed fields have been rejected. No cancellation guarantee inside synchronous framework calls.

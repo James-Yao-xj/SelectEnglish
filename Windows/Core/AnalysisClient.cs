@@ -152,14 +152,26 @@ public sealed class AnalysisClient : IDisposable
         }
         ct.ThrowIfCancellationRequested();
         var result = JsonSerializer.Deserialize<Analysis>(payload, PayloadFormat) ?? throw new JsonException();
+        ct.ThrowIfCancellationRequested();
+        if (!result.HasCompleteText()) throw new JsonException();
+
         var original = SourceForm.Normalize(source);
-        if (!result.HasCompleteText() ||
-            result.Vocabulary.Any(v => !SourceForm.Contains(original, SourceForm.Normalize(v.Word))) ||
-            result.Expressions.Any(e => !SourceForm.Contains(original, SourceForm.Normalize(e.Phrase))))
-            throw new JsonException();
         var selected = SourceForm.Unwrap(original);
-        if (SourceForm.IsSingleWord(selected) && !result.Vocabulary.Any(v =>
-            SourceForm.Unwrap(SourceForm.Normalize(v.Word)).Equals(selected, StringComparison.OrdinalIgnoreCase)))
+        bool needsWord = SourceForm.IsSingleWord(selected);
+        foreach (var item in result.Vocabulary)
+        {
+            ct.ThrowIfCancellationRequested();
+            var word = SourceForm.Normalize(item.Word);
+            if (!SourceForm.Contains(original, word)) throw new JsonException();
+            if (needsWord && SourceForm.Unwrap(word).Equals(selected, StringComparison.OrdinalIgnoreCase))
+                needsWord = false;
+        }
+        foreach (var item in result.Expressions)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!SourceForm.Contains(original, SourceForm.Normalize(item.Phrase))) throw new JsonException();
+        }
+        if (needsWord)
             throw new ServiceError("未返回所选单词的词性和释义，请重试。");
         return result;
     }

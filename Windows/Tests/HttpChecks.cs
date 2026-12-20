@@ -244,11 +244,11 @@ internal static class HttpChecks
         await CheckProviderOptionsAsync(Envelope(validJson));
         await CheckDeadlinesAsync(Envelope(validJson));
         string validEnvelope = Encoding.UTF8.GetString(Envelope(validJson));
-        async Task ExpectFormatError(byte[] bytes)
+        async Task ExpectFormatError(byte[] bytes, string source = Source)
         {
             handler.Bytes = bytes;
             int before = handler.Calls;
-            try { await Send(); }
+            try { await Send(source: source); }
             catch (InvalidOperationException e) when (e.Message == "AI 返回格式无效，请重试。" &&
                                                         e.InnerException is null && handler.Calls == before + 1)
             {
@@ -291,6 +291,24 @@ internal static class HttpChecks
                      validEnvelope[..^2] + """,{"message":{"content":null}}]}""",
                      validEnvelope.Insert(1, JsonSerializer.Serialize(Key) + ":null,").TrimEnd('}') })
             await ExpectFormatError(Encoding.UTF8.GetBytes(invalid));
+        handler.ExpectedSource = "coffee";
+        handler.Bytes = noWords;
+        try
+        {
+            await Send(source: "coffee");
+            throw new Exception("Missing word accepted");
+        }
+        catch (InvalidOperationException e) when (e.Message == "未返回所选单词的词性和释义，请重试。") { }
+        string padded = "coffee" + new string(' ', 300000);
+        handler.Bytes = Envelope(JsonSerializer.Serialize(analysis with { Vocabulary = [new(padded, "n", "咖啡")] }));
+        if ((await Send(source: "coffee")).Vocabulary.Single().Word != padded)
+            throw new Exception("Padded term rewritten");
+        await ExpectFormatError(Envelope(JsonSerializer.Serialize(analysis with
+            { Vocabulary = [analysis.Vocabulary[0], new("tea", "n", "茶")] })), "coffee");
+        foreach (Vocabulary[] words in new[] { analysis.Vocabulary, Array.Empty<Vocabulary>() })
+            await ExpectFormatError(Envelope(JsonSerializer.Serialize(analysis with
+                { Vocabulary = words, Expressions = [new("not present", "释义", "用法", "example")] })), "coffee");
+        handler.ExpectedSource = Source;
         // Web defaults bind case variants to the same property, including nested rows.
         await ExpectFormatError(Envelope(validJson.Insert(1, "\"Translation\":\"contradiction\",")));
         await ExpectFormatError(Envelope(validJson.Replace("\"word\":", "\"WORD\":\"coffee\",\"word\":")));
