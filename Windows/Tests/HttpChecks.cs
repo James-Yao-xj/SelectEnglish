@@ -96,6 +96,7 @@ internal static class HttpChecks
         }
 
         foreach (string url in new[] { "http://example.invalid/chat/completions", Endpoint + "?a", Endpoint + "#a",
+                                       "https://@provider.invalid/chat/completions", "https://provider.invalid:/chat/completions",
                                        "https://user@provider.invalid/chat/completions", "https://provider.invalid/" })
             await Reject(Send(url));
         foreach (var badModel in new[] { "", "  ", "m\0x", "m\nx", "m\ud800" })
