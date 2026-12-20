@@ -41,6 +41,45 @@ internal static class WriteChecks
         if (!writer.CanSave) throw new Exception("Deletion consumed a translation");
         await writer.WriteAsync(() => updated, second, _ => publications++);
         if (writer.CanSave || publications != 2) throw new Exception("Retry did not commit once");
+        await CheckDiskAsync();
         Console.WriteLine("PASS: overlapping writes, identical new translation, delete, failure and retry");
+    }
+
+    private static async Task CheckDiskAsync()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var store = new Favorites(directory.FullName);
+            var source = new ReadingSource("  cafe\u0301 🌱\r\n");
+            var candidate = new FavoriteWriter.Candidate(source, new("咖啡", "说明", [], []));
+            var writer = new FavoriteWriter { Current = candidate };
+            Favorite[] Add() => store.Add(source.Text, candidate.Answer);
+            var file = Path.Combine(directory.FullName, "favorites-v1.json");
+            using (File.Open(file + ".lock", FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None))
+            {
+                bool rejected = false;
+                await writer.WriteAsync(Add, candidate, rows => rejected = rows is null);
+                if (!rejected || !writer.CanSave || File.Exists(file)) throw new Exception("Lock failure lost retry");
+            }
+            var other = new Favorites(directory.FullName);
+            var existing = other.Add("another", candidate.Answer).Single();
+            await writer.WriteAsync(Add, candidate, rows =>
+            {
+                var disk = store.Read();
+                if (rows is not [var saved, var previous] || saved.Source != source.Text ||
+                    previous.Id != existing.Id || !disk.Select(r => r.Id).SequenceEqual(rows.Select(r => r.Id)))
+                    throw new Exception("Published before replacement or lost intervening record");
+            });
+            if (writer.CanSave) throw new Exception("Committed candidate still active");
+            other.Remove(existing);
+            var before = File.ReadAllBytes(file);
+            bool conflict = false;
+            await writer.WriteAsync(() => store.Remove(existing), null, rows => conflict = rows is null);
+            if (!conflict || !before.SequenceEqual(File.ReadAllBytes(file)))
+                throw new Exception("Stale background removal changed history");
+            Console.WriteLine("PASS: background lock failure, retry, committed snapshot and stale removal");
+        }
+        finally { directory.Delete(true); }
     }
 }
