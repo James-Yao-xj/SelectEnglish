@@ -293,8 +293,35 @@ internal static class HttpChecks
         Console.WriteLine("PASS: header and body deadlines, caller priority over status, disposal and recovery");
     }
 
+    private static void CheckResponseCapacity()
+    {
+        const int limit = 8 * 1024 * 1024;
+        byte[] block = new byte[8192];
+        foreach (int chunk in new[] { 8191, 7000, 8192 })
+        {
+            using var data = new MemoryStream();
+            for (int offset = 0; offset < limit; offset += chunk)
+            {
+                int size = Math.Min(chunk, limit - offset);
+                block[0] = (byte)(offset / chunk);
+                AnalysisClient.AppendResponseBlock(data, block.AsSpan(0, size));
+                if (data.Length != offset + size || data.Capacity > limit)
+                    throw new Exception("Response buffer exceeded limit or lost bytes");
+            }
+            for (int offset = 0; offset < limit; offset += chunk)
+                if (data.GetBuffer()[offset] != (byte)(offset / chunk))
+                    throw new Exception("Response buffer changed earlier content");
+            try { AnalysisClient.AppendResponseBlock(data, [42]); }
+            catch (InvalidOperationException e) when (AnalysisClient.FailureMessage(e).Contains("8 MiB") &&
+                                                      data.Length == limit && data.Capacity == limit) { continue; }
+            throw new Exception("Overflow grew response buffer");
+        }
+        Console.WriteLine("PASS: response capacity, exact bytes and overflow across uneven reads");
+    }
+
     public static async Task RunAsync()
     {
+        CheckResponseCapacity();
         foreach (var error in new Exception[] { new InvalidOperationException(Key),
                      new ObjectDisposedException(Source), new HttpRequestException(Key), new JsonException(Source) })
             if (AnalysisClient.FailureMessage(error) != "分析失败，请检查服务设置。")

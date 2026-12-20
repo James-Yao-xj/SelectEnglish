@@ -121,8 +121,7 @@ public sealed class AnalysisClient : IDisposable
                 int size = await stream.ReadAsync(block.AsMemory(), ct).ConfigureAwait(false);
                 ct.ThrowIfCancellationRequested();
                 if (size == 0) break;
-                if (data.Length + size > BodyLimit) throw new ServiceError("AI 响应超过 8 MiB，请缩短选文。");
-                data.Write(block, 0, size);
+                AppendResponseBlock(data, block.AsSpan(0, size));
             }
             // The document borrows only the written bytes until Decode disposes it.
             var result = Decode(data.GetBuffer().AsMemory(0, (int)data.Length), source, ct);
@@ -161,6 +160,15 @@ public sealed class AnalysisClient : IDisposable
         error is ServiceError ? error.Message : "分析失败，请检查服务设置。";
 
     private sealed class ServiceError(string message) : InvalidOperationException(message) { }
+
+    internal static void AppendResponseBlock(MemoryStream data, ReadOnlySpan<byte> block)
+    {
+        long length = data.Length + block.Length;
+        if (length > BodyLimit) throw new ServiceError("AI 响应超过 8 MiB，请缩短选文。");
+        // Irregular reads can otherwise double a nearly full 8 MiB buffer to almost 16 MiB.
+        if (length > data.Capacity && data.Capacity > BodyLimit / 2) data.Capacity = BodyLimit;
+        data.Write(block);
+    }
 
     // The envelope parser checked JSON syntax, but string decoding still has to
     // reject malformed UTF-8 and unpaired surrogate escapes in unused choices.
