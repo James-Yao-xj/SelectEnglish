@@ -32,15 +32,19 @@ internal static class WriteChecks
         await saving.WaitAsync(timeout);
         if (!writer.CanSave || !ReferenceEquals(writer.Current, second) || publications != 1)
             throw new Exception("Old save consumed identical new translation");
+        if (writer.SuccessMessage != "已收藏之前提交的分析结果。")
+            throw new Exception("Attributed an earlier save to the new answer");
         await writer.WriteAsync(Unexpected, first, _ => throw new Exception());
         await writer.WriteAsync(() => throw new IOException(), second, rows =>
         {
-            if (rows != null || !writer.CanSave) throw new Exception("Failed save cannot retry");
+            if (rows != null || !writer.CanSave || writer.SuccessMessage != null) throw new Exception("Failed save cannot retry");
         });
         await writer.WriteAsync(() => [], null, _ => { });
-        if (!writer.CanSave) throw new Exception("Deletion consumed a translation");
+        if (!writer.CanSave || writer.SuccessMessage != "已删除一条收藏。")
+            throw new Exception("Deletion changed translation or reported a save");
         await writer.WriteAsync(() => updated, second, _ => publications++);
-        if (writer.CanSave || publications != 2) throw new Exception("Retry did not commit once");
+        if (writer.CanSave || publications != 2 || writer.SuccessMessage != "已收藏本次分析结果。")
+            throw new Exception("Retry did not commit the current translation once");
         await CheckDiskAsync();
         Console.WriteLine("PASS: overlapping writes, identical new translation, delete, failure and retry");
     }

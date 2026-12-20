@@ -201,6 +201,7 @@ public partial class MainWindow : Window
         displayedSource = null;
         readingPane.Clear();
         writer.Current = null;
+        DismissWriteSuccess();
         Save.IsEnabled = false;
     }
 
@@ -293,9 +294,10 @@ public partial class MainWindow : Window
         UpdateReadingControls();
         displayedSource = source;
         writer.Current = new(source, answer);
+        DismissWriteSuccess();
         readingPane.Show(answer);
         Save.IsEnabled = writer.CanSave;
-        Status.Text = "分析完成，可收藏本次结果。";
+        Status.Text = "分析完成。";
     }
 
     private async void SaveFavorite(object sender, RoutedEventArgs e)
@@ -376,7 +378,17 @@ public partial class MainWindow : Window
         CancelSearch();
         Entries.IsEnabled = DeleteEntry.IsEnabled = Backup.IsEnabled = false;
         SearchStatus.Text = "正在读取收藏…";
-        await loader.ReloadAsync(snapshot => ApplyRows(snapshot, default));
+        await loader.ReloadAsync(snapshot =>
+        {
+            if (snapshot != null) DismissWriteSuccess();
+            ApplyRows(snapshot, default);
+        });
+    }
+
+    private void DismissWriteSuccess()
+    {
+        if (!writer.Busy && writer.SuccessMessage != null)
+            StorageStatus.Visibility = Visibility.Collapsed;
     }
 
     private async Task WriteRowsAsync(Func<Favorite[]> write, FavoriteWriter.Candidate? saving,
@@ -395,8 +407,9 @@ public partial class MainWindow : Window
             if (!backingUp) CloseNotice.Visibility = Visibility.Collapsed;
             RefreshLibrary.IsEnabled = true;
             Save.IsEnabled = writer.CanSave;
-            StorageStatus.Text = updated == null ? "收藏未更新。请检查文件或稍后重试。"
-                : saving != null ? "已保存一条收藏。" : "已删除一条收藏。";
+            StorageStatus.Text = writer.SuccessMessage ?? (saving != null
+                ? "上次收藏失败。请检查文件或稍后重试。"
+                : "上次删除失败。请重新读取收藏后重试。");
             ApplyRows(updated, updated != null && deletionQuery == Query.Text ? neighbors : default);
         });
     }
