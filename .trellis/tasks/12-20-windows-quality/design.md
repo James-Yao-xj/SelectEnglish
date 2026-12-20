@@ -12,3 +12,6 @@ A Chinese miss over 10k synthetic 4k-character sources took ~48 ms before bindin
 
 ## Background reload
 Synthetic 10k nested v1 reads took ~88 ms median on the dispatcher path. Run tab/reload reads on a worker, serialize just these reads to bound overlapping decodes, supersede waiting requests and publish only the active result on the dispatcher. Stale failures are silent. Never hold a worker slot during publication. Synchronous reads already in progress may finish. Cancel search on reload, use the latest query after loading. Disable deletion and starting backup until refresh completes. Tab exit, close and writes invalidate pending loads. Keep atomic writes and already-started backups independent.
+
+## List navigation
+Bind source and translation labels via a one-way converter, leaving the v1 record contract and full detail untouched. Inspect at most 1,024 UTF-16 units, drop the final potentially incomplete text element at a cut, collapse whitespace on the preview and truncate at complete text elements. Add local Ctrl+F and an explicit way from results into detail. Do not override ongoing operation cancellation, trigger translation, delete or steal focus on asynchronous completion.

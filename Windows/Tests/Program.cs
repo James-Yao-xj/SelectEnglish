@@ -58,3 +58,4 @@ await FavoriteProcessChecks.RunAsync();
 BackupChecks.Run();
 await SearchChecks.RunAsync();
 await LoadChecks.RunAsync();
+PreviewChecks.Run();
