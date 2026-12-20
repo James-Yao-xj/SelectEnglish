@@ -7,10 +7,18 @@ public sealed class ReadingWork
     private Operation? current;
     public bool Busy => current != null;
 
-    public Operation Begin()
+    public bool Translating => current?.IsTranslation == true;
+
+    public Operation Begin() => Begin(false);
+
+    // Edits already invalidate current work. While HTTP owns this slot another
+    // manual submission would resend the same input and session settings.
+    public Operation? TryBeginTranslation() => Translating ? null : Begin(true);
+
+    private Operation Begin(bool translation)
     {
         var previous = current;
-        var next = new Operation(this);
+        var next = new Operation(this, translation);
         current = next;
         previous?.Cancel();
         return next;
@@ -29,9 +37,12 @@ public sealed class ReadingWork
         private readonly CancellationTokenSource cancellation = new();
         public CancellationToken Token { get; }
 
-        internal Operation(ReadingWork owner)
+        internal bool IsTranslation { get; }
+
+        internal Operation(ReadingWork owner, bool translation)
         {
             this.owner = owner;
+            IsTranslation = translation;
             Token = cancellation.Token;
         }
 

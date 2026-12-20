@@ -30,11 +30,11 @@ internal static class ReadingChecks
         Console.WriteLine("PASS: exact retry source, idle-only offline example and preserved drafts");
 
         var work = new ReadingWork();
-        using var old = work.Begin();
+        using var old = work.TryBeginTranslation()!;
         using var capture = work.Begin();
         if (!old.Token.IsCancellationRequested || old.TryFinish() || !work.Busy)
             throw new Exception("Late translation can take over a new capture");
-        using var manual = work.Begin();
+        using var manual = work.TryBeginTranslation()!;
         if (!capture.Token.IsCancellationRequested || capture.TryFinish() || !work.Busy)
             throw new Exception("Late selection can replace manual input");
         work.Cancel();
@@ -43,11 +43,16 @@ internal static class ReadingChecks
 
         using var selected = work.Begin();
         if (!selected.TryFinish() || selected.TryFinish()) throw new Exception("Capture must finish once");
-        using var translation = work.Begin();
+        using var translation = work.TryBeginTranslation()!;
         selected.Dispose();
-        if (!work.Busy || translation.Token.IsCancellationRequested || !translation.TryFinish() ||
+        if (!work.Translating || translation.Token.IsCancellationRequested || !translation.TryFinish() ||
             translation.TryFinish() || work.Busy) throw new Exception("Stale cleanup disrupted handoff");
 
+        using (var retry = work.TryBeginTranslation())
+        {
+            if (retry == null || work.TryBeginTranslation() != null || !retry.TryFinish())
+                throw new Exception("Completed translation did not permit exactly one retry");
+        }
         using var pending = work.Begin();
         work.Cancel();
         work.Cancel();

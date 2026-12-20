@@ -54,3 +54,6 @@ Local .NET accepts empty user information and silently removes an empty port bef
 
 ## Shortcut recovery
 Startup currently tries once, forcing a restart and loss of session settings after a shortcut conflict. Allow explicit registration retry on the same dispatcher, HWND and hook only while unavailable. Own at most one successful registration until close. Keep messages in the header separate from analysis and storage. No polling, read, request or focus transfer to another tab during retry.
+
+## In-flight manual submission
+Translate currently cancels any active HTTP request before resending, even if an unchanged submission came from a second click. Gate translations on the dispatcher before changing presentation or reading settings. A new capture still supersedes HTTP and manual translation may replace a pending capture. Edits, cancellation and completed requests allow another submit. No key comparisons, time-based debounce, suppression after completion or billing guarantee.

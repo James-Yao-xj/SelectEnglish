@@ -227,12 +227,27 @@ internal static class HttpChecks
 
         handler.Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
         handler.Stall = true;
-        using var cancellation = new CancellationTokenSource();
-        var pending = Send(token: cancellation.Token);
-        await handler.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        cancellation.Cancel();
-        try { await pending.WaitAsync(TimeSpan.FromSeconds(5)); throw new Exception("Cancellation ignored"); }
+        int before = handler.Calls;
+        var work = new ReadingWork();
+        using var first = work.TryBeginTranslation()!;
+        var pending = Send(token: first.Token);
+        await handler.Started.Task.WaitAsync(watchdog);
+        for (int i = 0; i < 100; i++)
+            if (work.TryBeginTranslation() != null)
+                throw new Exception("Admitted repeat while request pending");
+        if (handler.Calls != before + 1 || first.Token.IsCancellationRequested || !work.Translating)
+            throw new Exception("Duplicate interrupted the live request");
+        work.Cancel();
+        handler.Stall = false;
+        using var retry = work.TryBeginTranslation()!;
+        try { await pending.WaitAsync(watchdog); throw new Exception("Cancellation ignored"); }
         catch (OperationCanceledException) when (pending.IsCanceled) { }
+        if (first.TryFinish() || !work.Translating) throw new Exception("Stale cancellation cleared retry");
+        handler.Status = HttpStatusCode.BadGateway;
+        await Reject(Send(token: retry.Token));
+        if (!retry.TryFinish() || work.Busy || handler.Calls != before + 2)
+            throw new Exception("Retry did not release ownership after failure");
+        Console.WriteLine("PASS: 100 repeat submits blocked, cancel, retry and stale completion");
         Console.WriteLine("PASS: offline HTTPS request, redaction, analysis, size and cancellation");
     }
 }
