@@ -118,7 +118,20 @@ public partial class MainWindow : Window
             if (present) Present();
             Status.Text = message;
         });
-        Shortcut.Text = hotkey.Registered ? "选中英文后按 Ctrl+Alt+T 自动分析" : "快捷键不可用，请手动输入";
+        RegisterShortcut();
+    }
+
+    private void RetryHotkey(object sender, RoutedEventArgs e) => RegisterShortcut();
+
+    private void RegisterShortcut()
+    {
+        if (hotkey == null) return;
+        bool registered = hotkey.TryRegister();
+        Shortcut.Text = registered ? "选中英文后按 Ctrl+Alt+T 自动分析"
+            : RetryShortcut.Visibility == Visibility.Visible
+                ? "Ctrl+Alt+T 仍不可用，请检查占用或手动输入"
+                : "Ctrl+Alt+T 不可用，请检查快捷键占用";
+        RetryShortcut.Visibility = registered ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void Present()

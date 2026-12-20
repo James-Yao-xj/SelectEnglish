@@ -20,7 +20,9 @@ internal sealed class SelectionHotkey : IDisposable
     private readonly SelectionWorker worker = new();
     private bool disposed;
 
-    public bool Registered { get; private set; }
+    private readonly HotkeyRegistration registration;
+
+    public bool TryRegister() => !source.IsDisposed && registration.TryRegister();
 
     public SelectionHotkey(Window window, Func<ReadingWork.Operation> beginCapture,
                            Action<string> selected, Action<string, bool> failed)
@@ -30,13 +32,14 @@ internal sealed class SelectionHotkey : IDisposable
         this.failed = failed;
         handle = new WindowInteropHelper(window).Handle;
         source = HwndSource.FromHwnd(handle) ?? throw new InvalidOperationException("窗口尚未初始化。");
+        registration = new(() => RegisterHotKey(handle, Id, AltControl | NoRepeat, KeyT),
+                           () => UnregisterHotKey(handle, Id));
         source.AddHook(Hook);
-        Registered = RegisterHotKey(handle, Id, AltControl | NoRepeat, KeyT);
     }
 
     private nint Hook(nint hwnd, int message, nint wParam, nint lParam, ref bool handled)
     {
-        if (Registered && hwnd == handle && message == HotkeyMessage && wParam == Id &&
+        if (registration.Registered && hwnd == handle && message == HotkeyMessage && wParam == Id &&
             ((lParam.ToInt64() >> 16) & 0xffff) == KeyT && (lParam.ToInt64() & 0xf) == AltControl)
         {
             handled = true;
@@ -118,8 +121,7 @@ internal sealed class SelectionHotkey : IDisposable
     {
         if (disposed) return;
         disposed = true;
-        if (Registered) UnregisterHotKey(handle, Id);
-        Registered = false;
+        registration.Dispose();
         if (!source.IsDisposed) source.RemoveHook(Hook);
     }
 
