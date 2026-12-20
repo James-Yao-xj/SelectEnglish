@@ -291,6 +291,10 @@ internal static class HttpChecks
                      validEnvelope[..^2] + """,{"message":{"content":null}}]}""",
                      validEnvelope.Insert(1, JsonSerializer.Serialize(Key) + ":null,").TrimEnd('}') })
             await ExpectFormatError(Encoding.UTF8.GetBytes(invalid));
+        // Web defaults bind case variants to the same property, including nested rows.
+        await ExpectFormatError(Envelope(validJson.Insert(1, "\"Translation\":\"contradiction\",")));
+        await ExpectFormatError(Envelope(validJson.Replace("\"word\":", "\"WORD\":\"coffee\",\"word\":")));
+        await ExpectFormatError(Envelope(validJson.Insert(1, "\"tr\\u0061nslation\":\"contradiction\",")));
         await ExpectFormatError([.. "{\"choices\":[{\"message\":{\"content\":\""u8, 0xff, .. "\"}}]}"u8]);
         await ExpectFormatError(Envelope("""{"translation":"\udc00"}"""));
         await ExpectFormatError(Envelope("```json\n" + Key));
