@@ -32,7 +32,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         UpdateSourceLength();
         readingPane = new LearningPane(ReadingSection, Output);
-        detailPane = new LearningPane(DetailSection, Detail);
+        detailPane = new LearningPane(DetailSection, Detail, includeOriginal: true);
         Model.TextChanged += (_, _) => SetupChanged();
         KeyBox.PasswordChanged += (_, _) => SetupChanged();
         Tabs.SelectionChanged += (sender, e) =>

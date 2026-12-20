@@ -18,13 +18,14 @@ internal sealed class LearningPane
     private string? source;
     private bool example;
 
-    public LearningPane(WrapPanel picker, TextBox output)
+    public LearningPane(WrapPanel picker, TextBox output, bool includeOriginal = false)
     {
         this.picker = picker;
         this.output = output;
         outputName = AutomationProperties.GetName(output);
         picker.Visibility = Visibility.Collapsed;
         all = Add(LearningSection.All, "全部");
+        if (includeOriginal) Add(LearningSection.Original, "原文");
         Add(LearningSection.Translation, "译文");
         vocabulary = Add(LearningSection.Vocabulary, "生词");
         Add(LearningSection.Explanation, "整句解释");
@@ -73,13 +74,8 @@ internal sealed class LearningPane
         if (answer == null) return;
         var context = example ? outputName + "，离线示例" : outputName;
         AutomationProperties.SetName(output, $"{context}，{button.Content}");
-        if (selected == LearningSection.All)
-            output.Text = LearningText.Format(answer, example ? ExampleLabel : source);
-        else
-        {
-            var section = LearningText.Section(answer, selected);
-            output.Text = example ? ExampleLabel + "\n\n" + section : section;
-        }
+        var section = LearningText.Section(answer, selected, source);
+        output.Text = example ? ExampleLabel + "\n\n" + section : section;
         output.Select(0, 0);
         output.ScrollToHome();
     }
