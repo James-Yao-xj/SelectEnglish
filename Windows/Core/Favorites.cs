@@ -5,6 +5,15 @@ namespace SelectEnglish;
 
 public sealed record Favorite(Guid Id, DateTimeOffset Saved, string Source, Analysis Result)
 {
+    // Match all v1 fields. DateTimeOffset equality ignores offsets and record
+    // equality alone compares arrays by reference. Never normalize saved text.
+    internal bool SameSnapshot(Favorite other) =>
+        Id == other.Id && Saved.EqualsExact(other.Saved) && Source == other.Source &&
+        other.Result is { Vocabulary: not null, Expressions: not null } answer &&
+        Result.Translation == answer.Translation && Result.SentenceExplanation == answer.SentenceExplanation &&
+        Result.Vocabulary.AsSpan().SequenceEqual(answer.Vocabulary) &&
+        Result.Expressions.AsSpan().SequenceEqual(answer.Expressions);
+
     public bool Matches(string query) => Matches(query, default);
 
     internal bool Matches(string query, CancellationToken token)
@@ -90,8 +99,7 @@ public sealed class Favorites(string directory)
     public Favorite[] Remove(Favorite selected) => Update(rows =>
     {
         var current = Array.Find(rows, row => row.Id == selected.Id);
-        if (current is null || !JsonSerializer.SerializeToUtf8Bytes(current, Format)
-                .SequenceEqual(JsonSerializer.SerializeToUtf8Bytes(selected, Format)))
+        if (current is null || !current.SameSnapshot(selected))
             throw new InvalidDataException();
         return Array.FindAll(rows, row => row.Id != selected.Id);
     });

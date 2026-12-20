@@ -111,3 +111,6 @@ A padded 300,006-character synthetic vocabulary field cost ~299 µs for two norm
 
 ## Recover position after a search miss
 An empty result unsets Entries.SelectedItem, so clearing a typo loses the selected UUID. Keep just the prior UUID through consecutive empty filtered views. Consume it on the next populated view, clear it when the whole snapshot is empty and resolve only to a current match. Leave cancellation, delete neighbors and transient deselection unchanged. Make clearing the query available to mouse users alongside the existing keyboard path.
+
+## Exact stale-delete comparison
+A synthetic one-row deletion with 10k words and 10k phrases allocated ~10.35 MB on the calling thread, including two complete serializations of the selected row. Compare decoded fields in the locked transaction instead. Check every nested value and order, exact saved time with offset, ordinal source and analysis strings. Reject malformed selection objects, preserve readable legacy records and test unchanged disk bytes for all stale cases. Separately measure reserving ID capacity on the already decoded array.

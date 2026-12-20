@@ -12,6 +12,7 @@ internal static class FavoriteIntegrityChecks
             var store = new Favorites(folder.FullName);
             var file = Path.Combine(folder.FullName, "favorites-v1.json");
             var good = new Analysis("好奇心", "说明", [new("curiosity", "n", "好奇心")], []);
+            CheckDeletion(folder.FullName);
             var history = new Favorites(Path.Combine(folder.FullName, "history"));
             history.Add("curiosity", good with
             {
@@ -85,5 +86,48 @@ internal static class FavoriteIntegrityChecks
             Console.WriteLine("PASS: owned sibling cleanup, rejected writes preserve readable bytes, same-ID stale delete and duplicate sources");
         }
         finally { folder.Delete(true); }
+    }
+
+    private static void CheckDeletion(string root)
+    {
+        var directory = Path.Combine(root, "delete");
+        var store = new Favorites(directory);
+        var word = new Vocabulary("coffee", "n", "咖啡");
+        var phrase = new Expression("go on", "继续", "描述", "Go on.");
+        var analysis = new Analysis("译文", "说明", [word, new("go", "v", "去")],
+            [phrase, new("give up", "放弃", "描述", "Give up.")]);
+        var saved = store.Add("cafe\u0301\ufffd", analysis).Single();
+        var file = Path.Combine(directory, "favorites-v1.json");
+        var original = File.ReadAllBytes(file);
+
+        void Reject(Favorite stale)
+        {
+            try { store.Remove(stale); throw new Exception("Stale selection removed the disk row"); }
+            catch (InvalidDataException) { }
+            if (!original.SequenceEqual(File.ReadAllBytes(file))) throw new Exception("Rejected delete changed bytes");
+        }
+
+        Reject(saved with { Result = null! });
+        Reject(saved with { Result = analysis with { Vocabulary = null! } });
+        Reject(saved with { Result = analysis with { Expressions = null! } });
+        Reject(saved with { Id = Guid.NewGuid() });
+        Reject(saved with { Saved = saved.Saved.AddTicks(1) });
+        Reject(saved with { Saved = saved.Saved.ToOffset(TimeSpan.FromHours(8)) });
+        Reject(saved with { Source = saved.Source.Normalize() });
+        Reject(saved with { Result = analysis with { Translation = "译文 " } });
+        Reject(saved with { Result = analysis with { SentenceExplanation = "说明\r\n" } });
+        Reject(saved with { Result = analysis with { Vocabulary = [word] } });
+        Reject(saved with { Result = analysis with { Expressions = [phrase] } });
+        Reject(saved with { Result = analysis with { Vocabulary = [.. analysis.Vocabulary.Reverse()] } });
+        Reject(saved with { Result = analysis with { Expressions = [.. analysis.Expressions.Reverse()] } });
+        foreach (var changed in new[] { word with { Word = "Coffee" }, word with { PartOfSpeech = "N" },
+                                        word with { Meaning = "咖啡豆" } })
+            Reject(saved with { Result = analysis with { Vocabulary = [changed, analysis.Vocabulary[1]] } });
+        foreach (var changed in new[] { phrase with { Phrase = "Go on" }, phrase with { Meaning = "继续 " },
+                                        phrase with { Usage = "描述 " }, phrase with { Example = "Go on!" } })
+            Reject(saved with { Result = analysis with { Expressions = [changed, analysis.Expressions[1]] } });
+        Reject(saved with { Source = "cafe\u0301\ud800" });
+        if (store.Remove(store.Read().Single()).Length != 0) throw new Exception("Rejected equal independent arrays");
+        Console.WriteLine("PASS: exact delete fields, offset, ordered rows and Unicode");
     }
 }

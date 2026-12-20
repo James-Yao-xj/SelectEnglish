@@ -18,7 +18,7 @@ Use one linked 60-second cancellation deadline across send and body reads. Calle
 
 ## Storage
 
-Use a fully qualified LocalApplicationData path. Acquire the stable exclusive lock, reread and validate, write a flushed sibling, replace and only then publish. Reject duplicate fields, IDs, unknown fields and stale deletes. Search persisted content only.
+Use a fully qualified LocalApplicationData path. Acquire the stable exclusive lock, reread and validate, write a flushed sibling, replace and only then publish. Reject duplicate fields, IDs, unknown fields and stale deletes. Keep Favorite.SameSnapshot aligned with every persisted field, including exact time offset, ordinal text and ordered nested values. Never compare through a lossy encoding. Search persisted content only.
 
 Validate new sources and all analysis fields before saving. Reject blanks, NUL and malformed UTF-16 without retroactively applying new text rules to existing files. Snapshot caller-owned arrays before validation. Create the temporary sibling exclusively and clean up only if creation succeeded and replacement failed. Never sweep other attempts. Test contention with the separate lock holder in Windows/Tests.
 
