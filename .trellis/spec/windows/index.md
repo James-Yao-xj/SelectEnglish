@@ -8,6 +8,8 @@ Register Ctrl+Alt+T on the HWND. Capture only the original external foreground f
 
 Endpoint edits clear the session key. Edits and cancellation invalidate pending work. Use dispatcher-owned ReadingWork for both UIA and HTTP. Begin the capture before queuing work, without activating the window. Check TryFinish before publishing success or failure. An expired capture cannot activate over a changed foreground target. Preserve ReadingSource.Text for HTTP and favorites even if WPF displays different CR/LF sequences. An edit discards the snapshot. No redirects or logging service bodies. Check 8 MiB inclusive and cancel during reads. Windows uses NFC and collapsed whitespace on comparison copies, followed by token boundary checks in SourceForm.Contains. Do not claim identical Mac token boundaries.
 
+Use ServiceSetup.Check for both explicit local configuration checks and transport preflight. Show fixed guidance for the first failing field without echoing values. Check only format, never probe the service or imply that credentials work. Clear obsolete feedback on edits. Endpoint and model are trimmed by the UI, keys are not trimmed.
+
 ## Storage
 
 Use a fully qualified LocalApplicationData path. Acquire the stable exclusive lock, reread and validate, write a flushed sibling, replace and only then publish. Reject duplicate fields, IDs, unknown fields and stale deletes. Search persisted content only.
