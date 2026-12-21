@@ -623,3 +623,26 @@ Windows-only work 5d3f954..abff7a4 on feat/windows-client. Hardened capture, tra
 ### Next Steps
 
 - Run Windows-native acceptance including no-delete sharing, competing backup publication, UI Automation, WPF and Narrator.
+
+
+## Session 19: Mac per-application copy fallback
+<!-- trellis-session: v=2 fp=0be85eb2193e0c7c -->
+
+**Date**: 2026-12-21
+**Task**: Mac per-application copy fallback
+**Branch**: `feat/windows-client`
+
+### Summary
+
+Approved apps can use targeted copy after failed AX selection. Kept browser consent separate and updated disclosure. All 22 offline tests and unsigned universal build passed. No live desktop or install.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `90627ae` | fix(mac): allow opt-in copy fallback for apps with unreadable selections |
+| `18d2b0f` | docs(mac): explain per-app copy consent and verification |
+
+### Status
+
+[OK] **Completed**
