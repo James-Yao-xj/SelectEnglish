@@ -1,20 +1,37 @@
 import AppKit
+import Carbon
 
-/// Bind every fallback action to the original supported browser process.
+/// The legacy browser switch never grants access to another app.
+struct CopyFallbackPolicy: Sendable {
+    let browsersEnabled: Bool
+    let applicationIDs: Set<String>
+
+    static func needsCopy(translation: Bool, text: String, secureField: Bool) -> Bool {
+        translation && text.isEmpty && !secureField
+    }
+
+    func allows(_ id: String) -> Bool {
+        guard !id.isEmpty else { return false }
+        return BrowserCopySource.supportedBrowsers.contains(id) ? browsersEnabled : applicationIDs.contains(id)
+    }
+}
+
+/// Bind each action to the approved process captured at the trigger.
 struct BrowserCopySource: Sendable {
     let pid: pid_t
     let launchDate: Date?
     let bundleID: String
+    let policy: CopyFallbackPolicy
     var window: CapturedSelectionWindow? = nil
     static let supportedBrowsers: Set<String> = ["com.google.Chrome", "com.apple.Safari", "org.chromium.Chromium", "com.microsoft.edgemac", "com.brave.Browser", "org.mozilla.firefox"]
     func matches(pid: pid_t?, launchDate: Date?, bundleID: String?) -> Bool {
-        Self.supportedBrowsers.contains(self.bundleID) && self.pid == pid && self.launchDate == launchDate && self.bundleID == bundleID
+        policy.allows(self.bundleID) && self.pid == pid && self.launchDate == launchDate && self.bundleID == bundleID
     }
     func validateWindow(permit: SelectionCapturePermit) async throws {
         guard await window?.isCurrentAsync(permit: permit) != false else { throw CancellationError() }
     }
     var isForegroundProcess: Bool {
-        guard let app = NSWorkspace.shared.frontmostApplication, !app.isTerminated else { return false }
+        guard !IsSecureEventInputEnabled(), let app = NSWorkspace.shared.frontmostApplication, !app.isTerminated else { return false }
         return matches(pid: app.processIdentifier, launchDate: app.launchDate, bundleID: app.bundleIdentifier)
     }
 }
@@ -40,7 +57,7 @@ struct BrowserCopyShortcut<Poster: BrowserCopyEventPoster> {
         guard isCurrent() else { throw CancellationError() }
         guard let down = poster.make(BrowserCopyKeyIntent(keyCode: 8, keyDown: true, command: true)),
               let up = poster.make(BrowserCopyKeyIntent(keyCode: 8, keyDown: false, command: true)) else {
-            throw AppError.message("无法创建浏览器复制快捷键事件。")
+            throw AppError.message("无法创建复制快捷键事件。")
         }
         guard isCurrent() else { throw CancellationError() }
         poster.post(down, to: pid)
@@ -62,7 +79,7 @@ private struct NativeBrowserCopyEventPoster: BrowserCopyEventPoster {
     }
 }
 
-/// Prepare an original-browser-only shortcut before the clipboard transaction starts.
+/// Prepare a process-specific shortcut before the clipboard transaction starts.
 // Immutable handle; posting stays on one shared serial queue.
 final class BrowserCopyFallback: @unchecked Sendable {
     private static let queue = DispatchQueue(label: "com.selectenglish.browser-copy")

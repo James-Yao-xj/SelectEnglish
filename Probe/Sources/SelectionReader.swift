@@ -9,12 +9,14 @@ enum SelectionReader {
         let message: String
         /// Scoped PDF candidates must not enter automatic analysis or cached-result reuse.
         let isScopedSelection: Bool
+        let secureField: Bool
 
-        init(role: String, text: String, message: String, isScopedSelection: Bool = false) {
+        init(role: String, text: String, message: String, isScopedSelection: Bool = false, secureField: Bool = false) {
             self.role = role
             self.text = text
             self.message = message
             self.isScopedSelection = isScopedSelection
+            self.secureField = secureField
         }
     }
 
@@ -29,6 +31,9 @@ enum SelectionReader {
         let application = NativeSelectionAccess.Node(element: AXUIElementCreateApplication(pid))
         guard let focused = access.element(application, attribute: "AXFocusedUIElement") else {
             return Result(role: "未知", text: "", message: "无法获取目标应用的焦点元素。" + access.failureDescription)
+        }
+        if access.text(focused, attribute: "AXSubrole") == "AXSecureTextField" {
+            return Result(role: "安全输入框", text: "", message: "安全输入框不支持取词。", secureField: true)
         }
         let extractor = SelectionExtraction(access: access, now: { ProcessInfo.processInfo.systemUptime }, canContinue: {
             permit.isValid && !app.isTerminated && NSRunningApplication(processIdentifier: pid)?.launchDate == launchDate
