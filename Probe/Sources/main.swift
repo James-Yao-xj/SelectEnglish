@@ -98,10 +98,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private var menuSource: NSRunningApplication?
     private var menuSourceIdentity: SelectionCommandIdentity?
     private var appCopyItem: NSMenuItem?
-    private let copyAppKey = "selection.copyApplicationIDs"
+    private let copyAppKey = "selection.copyExcludedApplicationIDs"
     private var copyPolicy: CopyFallbackPolicy {
-        CopyFallbackPolicy(browsersEnabled: UserDefaults.standard.bool(forKey: "selection.browserCopyFallback"),
-                           applicationIDs: Set(UserDefaults.standard.stringArray(forKey: copyAppKey) ?? []))
+        CopyFallbackPolicy(browsersEnabled: UserDefaults.standard.object(forKey: "selection.browserCopyFallback") as? Bool ?? true,
+                           excludedIDs: Set(UserDefaults.standard.stringArray(forKey: copyAppKey) ?? []))
     }
     private var hotKeyStatusItem: NSMenuItem?
     private lazy var browserCopyToggle = NSButton(checkboxWithTitle: "允许浏览器复制取词（网页和 PDF，辅助功能读取失败时）", target: nil, action: nil)
@@ -178,7 +178,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
             item.target = self
         }
-        let copyItem = NSMenuItem(title: "允许当前应用复制取词…", action: #selector(toggleApplicationCopy), keyEquivalent: "")
+        let copyItem = NSMenuItem(title: "当前应用自动复制取词", action: #selector(toggleApplicationCopy), keyEquivalent: "")
         copyItem.target = self
         menu.insertItem(copyItem, at: 2)
         appCopyItem = copyItem
@@ -411,14 +411,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         let helpScroll = scroll(help, height: 340)
         help.string = """
         1. 先了解会发送什么
-        配置 AI 后，在其他应用选中英文并重按或使用翻译选区命令，读取成功后会自动分析，包括可能不完整的网页或 PDF 选区。启用复制取词后，复制结果也会直接发送给 AI，取词时请避免同时复制其他内容。未配置时只显示原文。请勿选择密码、个人隐私或不宜交给该服务的内容。
+        配置 AI 后，在其他应用选中英文并重按或使用翻译选区命令，读取成功后会自动分析，包括可能不完整的网页或 PDF 选区。读取失败时默认尝试 ⌘C 并恢复剪贴板。复制结果也会发送给 AI。请先选中文字，避免误发整行或同时复制的内容。未配置时只显示原文。请勿选择密码、个人隐私或不宜交给该服务的内容。
 
         2. 配置你自己的 AI 服务
         在“AI 设置”填写完整接口地址、模型和密钥。服务可能收费；数据保留和使用方式由该服务的政策决定。应用不会替你创建服务账户。
 
         3. 按需授权，再测试选区
         “辅助功能”用于读取目标应用的选中文字；“输入监听”用于观察鼠标和触控板手势，不监听键盘。点击下面的授权按钮，按系统提示在“隐私与安全性”中允许，然后重新启动监听。权限已允许也不代表当前监听已创建或正在启用，请核对下方状态。
-        重按需要支持用力点按的触控板。PDF 可选中文字后按 Control + Option + Command + T（⌃⌥⌘T），或点菜单栏“译”→“翻译当前选区”，避免再次点击 PDF 清空选区。快捷键冲突会显示在触发状态中。若 ⌘C 能复制但读不到选文，保持目标应用在前台，点“译”→“允许该应用复制取词”。常用浏览器请在“AI 设置”中开启。“触发与选区状态”可手动读取指定应用，手动读取不会自动发送 AI。
+        重按需要支持用力点按的触控板。PDF 可选中文字后按 Control + Option + Command + T（⌃⌥⌘T），或点菜单栏“译”→“翻译当前选区”，避免再次点击 PDF 清空选区。快捷键冲突会显示在触发状态中。可在菜单栏“译”取消勾选当前应用的自动复制取词，常用浏览器在“AI 设置”中关闭。“触发与选区状态”可手动读取指定应用，手动读取不会自动发送 AI。
 
         4. 用收藏做回忆练习
         “我的收藏”可搜索原文、释义和表达，并选择保存顺序或时间顺序。收藏窗口中按 Command + F（⌘F）可选中搜索内容。点击“复习搜索结果”，按整句、生词或表达练习；也可先看已有释义，揭晓后再看英文。只使用已经保存的内容，不调用 AI，也不判断答对或掌握程度。释义本身可能包含英文，不会自动删改。
@@ -473,7 +473,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         guard let app = externalForegroundApplication(), let id = app.bundleIdentifier, !id.isEmpty,
               !BrowserCopySource.supportedBrowsers.contains(id) else { return }
         let name = app.localizedName ?? id
-        item.title = copyPolicy.allows(id) ? "关闭「\(name)」复制取词" : "允许「\(name)」复制取词…"
+        item.title = "「\(name)」自动复制取词"
+        item.state = copyPolicy.allows(id) ? .on : .off
         item.representedObject = app
         item.isHidden = false
     }
@@ -482,16 +483,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         guard let app = appCopyItem?.representedObject as? NSRunningApplication, !app.isTerminated,
               let id = app.bundleIdentifier, !id.isEmpty, !BrowserCopySource.supportedBrowsers.contains(id),
               externalForegroundApplication()?.processIdentifier == app.processIdentifier else { return }
-        var ids = copyPolicy.applicationIDs
-        if ids.remove(id) == nil {
-            let alert = NSAlert()
-            alert.messageText = "允许「\(app.localizedName ?? id)」复制取词？"
-            alert.informativeText = "仅对 \(id) 生效。重按、快捷键或菜单翻译读不到选文时，会发送 ⌘C 并尝试恢复剪贴板。已配置 AI 时会自动发送复制结果。部分编辑器无选区时会复制整行，同时复制也可能误发其他内容。请勿用于敏感应用。可从同一菜单关闭。"
-            alert.addButton(withTitle: "取消")
-            alert.addButton(withTitle: "允许复制取词")
-            guard alert.runModal() == .alertSecondButtonReturn else { return }
-            ids.insert(id)
-        }
+        var ids = copyPolicy.excludedIDs
+        if ids.remove(id) == nil { ids.insert(id) }
         invalidate()
         UserDefaults.standard.set(ids.sorted(), forKey: copyAppKey)
     }
@@ -551,7 +544,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         guard let settingsWindow else { return }
         // Repeated presentation must not replace an open settings draft.
         if !settingsWindow.isVisible && !settingsWindow.isMiniaturized {
-            browserCopyToggle.state = UserDefaults.standard.bool(forKey: "selection.browserCopyFallback") ? .on : .off
+            browserCopyToggle.state = copyPolicy.browsersEnabled ? .on : .off
             endpointField.stringValue = UserDefaults.standard.string(forKey: "ai.endpoint") ?? ""
             modelField.stringValue = UserDefaults.standard.string(forKey: "ai.model") ?? ""
             keyField.stringValue = ""
@@ -735,7 +728,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         }
     }
 
-    /// Keep capture pending until the opt-in copy transaction has finished or been cancelled.
+    /// Keep capture pending until the copy transaction has finished or been cancelled.
     @MainActor private func copyAfterFailedAX(source: BrowserCopySource, result: SelectionReader.Result, name: String, generation requestGeneration: Int, readSeconds: TimeInterval) {
         guard let permit = capturePermit, permit.isValid else { return }
         copyFallbackTask = Task { @MainActor [weak self] in
@@ -776,7 +769,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         lastCapture = "\(name) · \(result.role) · \(result.message)（AX读取 \(String(format: "%.2f", readSeconds)) 秒）" + (copyFailure ?? "")
         if result.text.isEmpty {
             stateLabel.stringValue = copyFailure ?? (result.secureField ? result.message : AXIsProcessTrusted()
-                ? "未读到选文。请选中不超过 20,000 个 UTF-16 单元的文字后按 ⌃⌥⌘T。能用 ⌘C 复制时，可在菜单栏“译”允许该应用复制取词，常用浏览器在“AI 设置”开启。"
+                ? "未读到选文。请选中不超过 20,000 个 UTF-16 单元的文字后按 ⌃⌥⌘T。请确认目标应用允许 ⌘C 复制。"
                 : "请从菜单栏“译”打开触发状态，授权辅助功能后重试。")
         } else {
             switch effectiveOrigin {

@@ -1,10 +1,10 @@
 import AppKit
 import Carbon
 
-/// The legacy browser switch never grants access to another app.
+/// Keep explicit browser preferences separate from per-app exclusions.
 struct CopyFallbackPolicy: Sendable {
-    let browsersEnabled: Bool
-    let applicationIDs: Set<String>
+    var browsersEnabled: Bool = true
+    var excludedIDs: Set<String> = []
 
     static func needsCopy(translation: Bool, text: String, secureField: Bool) -> Bool {
         translation && text.isEmpty && !secureField
@@ -12,7 +12,7 @@ struct CopyFallbackPolicy: Sendable {
 
     func allows(_ id: String) -> Bool {
         guard !id.isEmpty else { return false }
-        return BrowserCopySource.supportedBrowsers.contains(id) ? browsersEnabled : applicationIDs.contains(id)
+        return BrowserCopySource.supportedBrowsers.contains(id) ? browsersEnabled : !excludedIDs.contains(id)
     }
 }
 
@@ -36,7 +36,7 @@ struct BrowserCopySource: Sendable {
     }
 }
 
-/// Describe the only key events that this opt-in feature may create.
+/// Describe the only key events that this feature may create.
 struct BrowserCopyKeyIntent: Equatable {
     let keyCode: CGKeyCode
     let keyDown: Bool
