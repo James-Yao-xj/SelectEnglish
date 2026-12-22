@@ -477,6 +477,26 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
             do { _ = try vocabularyResult(word).validated(source: source); throw AppError.message("accepted changed accent") }
             catch { try check(error.localizedDescription != "accepted changed accent", "canonical equivalence does not remove or replace accents") }
         }
+        let company = Analysis.Vocabulary(word: "company", partOfSpeech: "名词", meaning: "公司")
+        let resilience = Analysis.Vocabulary(word: "resilience", partOfSpeech: "名词", meaning: "韧性")
+        let grew = Analysis.Vocabulary(word: "grew", partOfSpeech: "动词", meaning: "增强了")
+        let mixedVocabulary = Analysis(translation: "公司的韧性增强了。", expressions: [], vocabulary: [resilience, company, grew],
+                                       sentenceExplanation: "grew 是过去式。")
+        let mixedData = try JSONEncoder().encode(mixedVocabulary)
+        let mixedEnvelope = try JSONSerialization.data(withJSONObject: [
+            "choices": [["message": ["content": String(decoding: mixedData, as: UTF8.self)]]]
+        ])
+        MockProtocol.handler = { _ in (200, mixedEnvelope) }
+        for source in ["The company's resilience grew.", "The company’s resilience grew."] {
+            let filtered = try await client.analyze(text: source, configuration: settings, key: "test-key")
+            try check(filtered == Analysis(translation: mixedVocabulary.translation, expressions: mixedVocabulary.expressions,
+                                           vocabulary: [resilience, grew], sentenceExplanation: mixedVocabulary.sentenceExplanation),
+                      "HTTP result drops only the partial possessive and preserves matched entries in order")
+        }
+        let decodedMixed = try JSONDecoder().decode(Analysis.self, from: mixedData)
+        try check(decodedMixed == mixedVocabulary, "decoding alone preserves historical vocabulary")
+        do { _ = try mixedVocabulary.validated(source: "resilience"); throw AppError.message("accepted unrelated entry for isolated word") }
+        catch { try check(error.localizedDescription != "accepted unrelated entry for isolated word", "isolated words still reject unrelated entries") }
         let unrelatedContent = String(decoding: try JSONEncoder().encode(vocabularyResult("banana")), as: UTF8.self)
         let unrelatedEnvelope = try JSONSerialization.data(withJSONObject: ["choices": [["message": ["content": unrelatedContent]]]])
         MockProtocol.handler = { _ in (200, unrelatedEnvelope) }

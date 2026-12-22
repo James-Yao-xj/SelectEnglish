@@ -78,11 +78,6 @@ struct Analysis: Codable, Equatable {
             if !expressions.allSatisfy({ Self.containsSourceForm($0.phrase, in: comparisonSource) }) {
                 throw AppError.message("AI 返回的固定表达与原文词形不符，请重试。")
             }
-            if !vocabulary.isEmpty {
-                guard vocabulary.allSatisfy({ Self.containsSourceForm($0.word, in: comparisonSource) }) else {
-                    throw AppError.message("AI 返回的生词与原文词形不符，请重试。")
-                }
-            }
             let boundaries = CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters)
             // Trim only boundaries. Internal punctuation and inflections stay intact.
             func normalized(_ word: String) -> String {
@@ -102,6 +97,15 @@ struct Analysis: Codable, Equatable {
                         && index + 1 < core.count && components.contains(core[index - 1])
                         && components.contains(core[index + 1]))
                 }
+            let matched = vocabulary.filter { Self.containsSourceForm($0.word, in: comparisonSource) }
+            if matched.count != vocabulary.count {
+                // Only a sentence or fragment can retain a partial vocabulary list.
+                guard !isSingleWord, !matched.isEmpty else {
+                    throw AppError.message("AI 返回的生词与原文词形不符，请重试。")
+                }
+                return Analysis(translation: translation, expressions: expressions, vocabulary: matched,
+                                sentenceExplanation: sentenceExplanation)
+            }
             if isSingleWord && !vocabulary.contains(where: { normalized($0.word) == selectedWord }) {
                 throw AppError.message("单词分析未返回所选单词的词性和释义，请重试。")
             }
