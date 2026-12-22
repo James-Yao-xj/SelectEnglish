@@ -547,6 +547,23 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
         }
         print("PASS: expression source spans, inflections, whitespace, separated idioms and HTTP rejection")
 
+        // Web text often uses U+2019 where the model returns U+0027, and the reverse.
+        for (source, word) in [("They can\u{2019}t proceed.", "can't"), ("They can't proceed.", "can\u{2019}t"),
+                               ("can\u{2019}t", "can't"), ("can't", "can\u{2019}t"), ("\u{201C}O\u{2019}Clock\u{201D}", "o'clock")] {
+            let validated = try vocabularyResult(word).validated(source: source)
+            try check(Array(validated.vocabulary![0].word.utf8) == Array(word.utf8), "apostrophe comparison must not rewrite model vocabulary bytes")
+        }
+        for (source, phrase) in [("It doesn\u{2019}t ring a bell.", "doesn't ring a bell"),
+                                 ("It doesn't ring a bell.", "doesn\u{2019}t ring a bell")] {
+            let validated = try expressionResult(phrase).validated(source: source)
+            try check(Array(validated.expressions[0].phrase.utf8) == Array(phrase.utf8), "apostrophe comparison must not rewrite model expression bytes")
+        }
+        for (source, word) in [("They can\u{2019}t proceed.", "cant"), ("They can\u{2019}t proceed.", "can"), ("can\u{2019}t", "cant")] {
+            do { _ = try vocabularyResult(word).validated(source: source); throw AppError.message("accepted removed apostrophe") }
+            catch { try check(error.localizedDescription != "accepted removed apostrophe", "apostrophes may change glyph but not disappear") }
+        }
+        print("PASS: apostrophe glyph variants match without rewriting or dropping apostrophes")
+
 
         try check(singleWord.displayText.contains("原文没有明显的固定表达。"), "single word can have no fixed expressions")
         let noWords = Analysis(translation: "他在。", expressions: [], vocabulary: [], sentenceExplanation: "这是一个简短陈述。")
