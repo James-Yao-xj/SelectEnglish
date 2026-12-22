@@ -7,3 +7,9 @@
 # picking either side (task state lives in task.json, not index.md). See
 # .trellis/spec/cli/backend/directory-structure.md for details.
 .trellis/workspace/*/journal-*.md merge=union
+
+# Source archives ship the build inputs without agent workspaces and journals.
+/.trellis export-ignore
+/.agents export-ignore
+/.codex export-ignore
+/AGENTS.md export-ignore
