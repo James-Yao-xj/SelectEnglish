@@ -21,6 +21,14 @@ done
 probe_build="$PWD/.build/probe"
 probe_app="$probe_build/SelectEnglish.app"
 mkdir -p "$probe_build"
+# Check the selected compiler before running the offline suite, even on incremental builds.
+xcrun swiftc -typecheck - <<'SWIFT'
+#if compiler(<5.9)
+#error("SelectEnglish requires Swift 5.9 or newer for MainActor.assumeIsolated. Update Xcode or Command Line Tools.")
+#else
+func checkMainActorAPI() { MainActor.assumeIsolated {} }
+#endif
+SWIFT
 if ! "$skip_tests"; then bash Probe/test.sh; fi
 # A fresh staging bundle prevents old resources or runtime data from entering a build.
 probe_stage="$(mktemp -d "$probe_build/stage.XXXXXX")"

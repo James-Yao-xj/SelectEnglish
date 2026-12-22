@@ -6,7 +6,7 @@
 
 ## 复现与文档
 
-请在仓库根目录执行下列命令。源码构建用 `git rev-parse --short HEAD` 标明提交，并说明是否有本地改动。公开包请记录 ZIP 名称和校验结果。当前两者都可能显示 0.11.0 / build 21。
+请在仓库根目录执行下列命令。源码构建用 `git rev-parse --short HEAD` 标明提交，并说明是否有本地改动。公开包请记录 ZIP 名称和校验结果。当前源码为 0.11.0 / build 22，公开包 `v0.11.0-beta.1` 为 build 21。
 
 - 修改取词流程时，分别记录重按、快捷键和手动诊断结果，区分焦点直读、容器读取、浏览器复制和服务请求。参见[浏览器 PDF 边界](docs/BROWSER-PDF.md)。
 - 修改收藏页时，用合成数据核对筛选、排序后的选中项、删除邻项、空列表和导出范围。请勿提交私人收藏。
@@ -14,7 +14,7 @@
 
 ## 环境和构建
 
-需要 macOS 与 Xcode Command Line Tools。双架构目标为 arm64、x86_64，最低部署版本为 macOS 13.0；编译成功不代表在最低版本或 Intel 触控板上完成实际验证。
+需要 macOS 与 Xcode 或 Command Line Tools。源码使用 `MainActor.assumeIsolated`，要求 Swift 5.9 或更新版本。用 `xcrun swiftc --version` 检查当前工具链。双架构目标为 arm64、x86_64，最低部署版本为 macOS 13.0；编译成功不代表在最低版本或 Intel 触控板上完成实际验证。
 
 构建命令会先运行离线测试。只需测试时，可单独运行 `bash Probe/test.sh`。
 

@@ -8,7 +8,7 @@
 
 本次测试版本为 v0.11.0-beta.1 / build 21，下载见[对应发布页](https://github.com/James-Yao-xj/SelectEnglish/releases/tag/v0.11.0-beta.1)。下载 `SelectEnglish-v0.11.0-beta.1.zip` 和同名的 `.zip.sha256` 校验文件。ZIP 内根目录应为 `SelectEnglish.app`。发布包为 Universal（arm64 + x86_64），目标 macOS 13.0+；这是编译兼容目标，不是所有系统、硬件或应用的已验证承诺。
 
-**找不到双栏收藏页？** 发布包与新版源码显示相同的版本号和 build。双栏收藏、复习和新增的选区读取方式目前仅在[源码构建](../CONTRIBUTING.md)中提供。详见[版本变化](../CHANGELOG.md)。
+**找不到双栏收藏页？** 发布包为 0.11.0（build 21），当前源码为 0.11.0（build 22）。双栏收藏、复习和新增的选区读取方式目前仅在[源码构建](../CONTRIBUTING.md)中提供。详见[版本变化](../CHANGELOG.md)。
 
 将两个文件放在“下载”目录后运行下列命令。确认输出包含 `OK` 后再解压。
 

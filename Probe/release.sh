@@ -69,7 +69,7 @@ manifest = {
     'inputSnapshotComplete': True, 'sourceCommit': commit, 'sourceDirtyAtStart': dirty == 'true',
     'version': info['CFBundleShortVersionString'], 'build': info['CFBundleVersion'],
     'deploymentTarget': info['LSMinimumSystemVersion'], 'targetArchitectures': ['arm64', 'x86_64'],
-    'toolchain': {'swift': tool('swiftc', '--version'), 'macOS': tool('sw_vers', '-productVersion'),
+    'toolchain': {'swift': tool('xcrun', 'swiftc', '--version'), 'macOS': tool('sw_vers', '-productVersion'),
                   'sdk': tool('xcrun', '--sdk', 'macosx', '--show-sdk-version')},
 }
 (folder / 'build-input.json').write_text(json.dumps(manifest, indent=2) + '\n')
@@ -99,7 +99,8 @@ cmp "$evidence_dir/Info.plist" "$release_app/Contents/Info.plist"
 version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$release_app/Contents/Info.plist")"
 if [[ "$mode" == --beta ]]; then
     codesign --force --sign - --identifier com.selectenglish.probe "$release_app"
-    artifact_name="SelectEnglish-v${version}-beta.1.zip"
+    build="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$release_app/Contents/Info.plist")"
+    artifact_name="SelectEnglish-v${version}-beta.${build}.zip"
     echo "BETA ONLY: ad-hoc signature; not notarized or Gatekeeper-approved for general distribution."
 else
     phase=signing

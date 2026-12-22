@@ -16,7 +16,7 @@
 
 `build.sh` 默认运行离线测试，输出 `.build/probe/SelectEnglish.app`，包含 arm64 和 x86_64 两种架构，部署目标 macOS 13.0。`--unsigned` 只编译供发行脚本签名，`--skip-tests` 仅用于已经完成验证的本地迭代，发布验收不应跳过测试。
 
-**发布前检查重名。** `--beta` 读取 `Probe/Info.plist` 的短版本号，固定追加 `-beta.1`。当前 0.11.0 / build 21 会生成与已发布附件同名的 `.build/releases/SelectEnglish-v0.11.0-beta.1.zip`，另有 `.zip.sha256` 和 `.zip.manifest.json`。只改 build 号仍会重名。发布新源码前应更新版本与 build，核对新标签和文件名，保留原发布附件。
+**发布前检查重名。** `--beta` 读取应用包内 `Info.plist` 的短版本号和构建号，追加 `-beta.<构建号>`。当前源码生成 `.build/releases/SelectEnglish-v0.11.0-beta.22.zip`，另有 `.zip.sha256` 和 `.zip.manifest.json`。这是本地包名，已发布的 `v0.11.0-beta.1`（build 21）保持不变。发布前核对版本、构建号、标签和文件名，保留原发布附件。
 
 打包资源含 LICENSE 与 PRIVACY.md，不包含 Application Support、偏好设置、密钥或收藏。上传前核对 ZIP 内只有预期应用内容、架构和签名，并检查待发布文件没有凭据。
 

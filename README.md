@@ -28,7 +28,7 @@ v0.11.0-beta.1 / build 21 增加菜单“翻译当前选区（PDF 推荐）”�
 
 ## 当前源码的新功能（尚未发布）
 
-**如何区分版本？** GitHub 下载包和当前源码都显示 0.11.0（build 21）。从发布页下载的 ZIP 对应 `v0.11.0-beta.1`，不含下列改进。体验新版请按[贡献指南](CONTRIBUTING.md)从源码构建。
+**如何区分版本？** 当前源码为 0.11.0（build 22）。GitHub 下载包 `v0.11.0-beta.1` 为 build 21，不含下列改进。体验新版请按[贡献指南](CONTRIBUTING.md)从源码构建。
 
 - 在菜单栏“译 → 主页”用 ⌘← / ⌘→ 切换 5 条本地例句，也可打开收藏，检查取词权限和快捷键状态。
 - **选区识别**：重按和快捷键都能尝试更多选区读取方式。识别成功后直接分析，无需再次点击。[排查取词失败](docs/INSTALL.md#selection-help)
@@ -75,7 +75,7 @@ API 密钥以**明文**保存在本机用户私有文件，通过本机文件权
 
 ## 开发与贡献
 
-原生 Swift / AppKit 实现，需要 Xcode Command Line Tools。
+原生 Swift / AppKit 实现，需要带 Swift 5.9 或更新版本的 Xcode Command Line Tools。
 
 构建命令会先运行离线测试。只需测试时，可单独运行 `bash Probe/test.sh`。
 
