@@ -85,7 +85,9 @@ struct Analysis: Codable, Equatable {
             }
             let boundaries = CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters)
             // Trim only boundaries. Internal punctuation and inflections stay intact.
-            func normalized(_ word: String) -> String { word.trimmingCharacters(in: boundaries).lowercased() }
+            func normalized(_ word: String) -> String {
+                Self.foldingApostrophes(word).trimmingCharacters(in: boundaries).lowercased()
+            }
             let selectedWord = normalized(source)
             let scalars = Array(selectedWord.unicodeScalars)
             let components = CharacterSet.letters.union(.nonBaseCharacters).union(.decimalDigits)
@@ -107,15 +109,20 @@ struct Analysis: Codable, Equatable {
         return self
     }
 
-    /// Normalize whitespace and canonical Unicode for source comparisons only.
+    /// Web pages often typeset ’ where a model answers with '. Both spell the same word.
+    private static func foldingApostrophes(_ text: String) -> String {
+        text.replacingOccurrences(of: "\u{2019}", with: "'", options: .literal)
+    }
+
+    /// Normalize whitespace, apostrophe glyphs and canonical Unicode for source comparisons only.
     private static func comparisonForm(_ text: String) -> String {
-        text.collapsingWhitespace().precomposedStringWithCanonicalMapping
+        foldingApostrophes(text.collapsingWhitespace()).precomposedStringWithCanonicalMapping
     }
 
     /// Match original word forms without treating parts of compounds or technical names as words.
     ///
-    /// Source must already use comparisonForm. Word whitespace, case and canonical Unicode may differ;
-    /// connectors and inflections may not.
+    /// Source must already use comparisonForm. Word whitespace, case, apostrophe glyph and canonical
+    /// Unicode may differ; other connectors and inflections may not.
     private static func containsSourceForm(_ word: String, in source: String) -> Bool {
         let word = comparisonForm(word)
         let core = CharacterSet.alphanumerics.union(.nonBaseCharacters)
