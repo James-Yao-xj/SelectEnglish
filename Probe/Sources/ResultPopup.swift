@@ -72,12 +72,14 @@ final class ResultPopup: NSObject {
     var onMouseDown: ((TimeInterval) -> Void)?
     var onDismiss: (() -> Void)?
     var onRetry: (() -> Void)?
+    private lazy var favoriteButton = action("收藏", selector: #selector(favorite))
     var onFavorite: (() -> Void)?
     var onSettings: (() -> Void)?
     var onCancel: (() -> Void)?
     var onSpeech: (() -> Void)?
     var onSlowSpeechChange: ((Bool) -> Void)?
     private let speechSlowButton = NSButton(checkboxWithTitle: "慢速", target: nil, action: nil)
+    private lazy var retryButton = action("重试", selector: #selector(retry))
     private var speechButton: NSButton!
     private let speechStatus = NSTextField(wrappingLabelWithString: "")
     private let panel = LookupPanel(contentRect: NSRect(x: 0, y: 0, width: 420, height: 250),
@@ -150,8 +152,9 @@ final class ResultPopup: NSObject {
         stack.addArrangedSubview(resultScroll)
         let footer = NSStackView()
         footer.spacing = 12
-        footer.addArrangedSubview(action("重试", selector: #selector(retry)))
-        footer.addArrangedSubview(action("收藏", selector: #selector(favorite)))
+        footer.addArrangedSubview(retryButton)
+        favoriteButton.isEnabled = false
+        footer.addArrangedSubview(favoriteButton)
         footer.addArrangedSubview(action("取消", selector: #selector(cancel)))
         speechButton = action("朗读原文", selector: #selector(toggleSpeech))
         speechButton.toolTip = "使用已安装的 Alex 英语音色；不会自动下载音色。"
@@ -188,6 +191,20 @@ final class ResultPopup: NSObject {
             self?.handleMouseDown(event)
         }
 
+    }
+
+    func setAnalysisAction(hasText: Bool, preview: Bool = false) {
+        let title = preview ? "发送长文" : "重试"
+        retryButton.isEnabled = hasText
+        retryButton.attributedTitle = NSAttributedString(string: title, attributes: [
+            .font: NSFont.systemFont(ofSize: 12), .foregroundColor: KraftPaperView.secondaryInk
+        ])
+        retryButton.setAccessibilityLabel(title)
+    }
+
+    func hideForCapture() {
+        panel.orderOut(nil)
+        setAnalysisAction(hasText: false)
     }
 
     func beginCapture(generation: Int, startedAt: TimeInterval) {
@@ -261,6 +278,15 @@ final class ResultPopup: NSObject {
     }
 
     /// Update an existing panel only; engine events never present or activate it.
+    func updateFavorite(hasResult: Bool, saved: Bool) {
+        let title = saved ? "已收藏" : "收藏"
+        favoriteButton.attributedTitle = NSAttributedString(string: title, attributes: [
+            .font: NSFont.systemFont(ofSize: 12), .foregroundColor: KraftPaperView.secondaryInk
+        ])
+        favoriteButton.setAccessibilityLabel(title)
+        favoriteButton.isEnabled = hasResult && !saved
+    }
+
     func updateSpeech(canPlay: Bool, isSpeaking: Bool, status: String, isSlow: Bool) {
         let title = isSpeaking ? "停止朗读" : "朗读原文"
         speechButton.attributedTitle = NSAttributedString(string: title, attributes: [

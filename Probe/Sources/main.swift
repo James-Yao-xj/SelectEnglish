@@ -13,7 +13,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private enum SpeechTarget { case source, review }
     private var speechTarget = SpeechTarget.source
     // Read the initial disk snapshot on first notebook use, then retain it across closes.
-    private lazy var notebook = NotebookStore.applicationStore()
+    private var loadedNotebook: NotebookStore?
+    private var notebook: NotebookStore {
+        if let loadedNotebook { return loadedNotebook }
+        let store = NotebookStore.applicationStore()
+        loadedNotebook = store
+        return store
+    }
+    private var deleteAlert: NSAlert?
     private var popup: ResultPopup!
     private var popupAnchor: CGPoint?
     // Passive lifecycle and menu checks must never construct auxiliary windows.
@@ -86,7 +93,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private var currentSource = "" {
         didSet { speech.stop(); refreshSpeech() }
     }
-    private var currentAnalysis: Analysis?
+    private var currentAnalysis: Analysis? { didSet { refreshFavoriteButton() } }
     /// One completed result in memory only. Credentials and failures are never cached.
     private var lastCompleted: (source: String, endpoint: String, model: String, result: Analysis)?
     /// Invalidates AX and AI results after a newer trigger, cancel, or window close.
@@ -522,15 +529,19 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         capture(app: source, automaticallyAnalyze: true)
     }
 
-    private func showSelectionCommandError(message: String = "请先在浏览器或其他应用选中文字，再按 ⌃⌥⌘T 或打开菜单栏“译”翻译选区。") {
+    private func showSelectionCommandError(diagnostic: Bool = false, message: String = "请先在浏览器或其他应用选中文字，再按 ⌃⌥⌘T 或打开菜单栏“译”翻译选区。") {
         invalidate()
         // A failed command must not leave an older snapshot available as the current selection.
         currentSource = ""
         currentAnalysis = nil
+        sourceLabel.stringValue = "SelectEnglish"
         sourceView.string = ""
         resultView.string = ""
         stateLabel.stringValue = message
-        showResult()
+        popup.hideForCapture()
+        lastCapture = message
+        refreshDiagnostics()
+        if diagnostic { showResult() }
     }
 
     @objc private func showResult() { popup.show(at: popupAnchor ?? NSEvent.mouseLocation) }
@@ -617,6 +628,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         guard let notebookWindow else { return }
         notebookIsOpen = true
         refreshNotebook()
+        refreshFavoriteButton()
         show(notebookWindow)
     }
     @objc private func showDiagnostics() {
@@ -683,6 +695,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         capturePermit = permit
         currentSource = ""
         currentAnalysis = nil
+        sourceLabel.stringValue = "SelectEnglish"
         sourceView.string = ""
         resultView.string = ""
         stateLabel.stringValue = "正在读取 \(app.localizedName ?? "目标应用") 的选区…"
@@ -690,6 +703,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         let launchDate = app.launchDate
         let name = app.localizedName ?? "目标应用"
         let captureStarted = ProcessInfo.processInfo.systemUptime
+        popup.hideForCapture()
         popup.beginCapture(generation: requestGeneration, startedAt: triggerTimestamp ?? captureStarted)
         readerQueue.async { [weak self] in
             guard permit.isValid else { return }
@@ -782,8 +796,18 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         sourceView.string = result.text
         sourceLabel.stringValue = "SelectEnglish · \(name)"
         refreshDiagnostics()
+        let route = effectiveOrigin.presentation(requested: automaticallyAnalyze, text: result.text)
+        guard copyFailure == nil, route != .silent else {
+            statusItem.button?.toolTip = "未读到选文，可在“触发与选区状态”查看原因。"
+            return
+        }
+        statusItem.button?.toolTip = "SelectEnglish"
+        popup.setAnalysisAction(hasText: !result.text.isEmpty, preview: route == .preview)
+        if route == .preview {
+            stateLabel.stringValue = "长选区（\(result.text.utf16.count) 个 UTF-16 单元）尚未发送。核对后点“发送长文”。"
+        }
         showResult()
-        effectiveOrigin.analyzeAutomaticallyIfAllowed(requested: automaticallyAnalyze, text: result.text) { analyze(bypassReuse: false) }
+        if route == .analyze { analyze(bypassReuse: false) }
     }
 
     /// Reuse only the last exact result. The explicit Retry action always bypasses reuse.
@@ -797,6 +821,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         let settings: AIConfiguration
         do { settings = try configuration() }
         catch { stateLabel.stringValue = "原文已读取；\(error.localizedDescription)"; return }
+        popup.setAnalysisAction(hasText: true)
         if !bypassReuse, let previous = lastCompleted,
            settings.matchesPreviousRequest(source: currentSource, previousSource: previous.source,
                                            previousEndpoint: previous.endpoint, previousModel: previous.model) {
@@ -864,6 +889,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         if window === settingsWindow { keyField.stringValue = "" }
         if window === notebookWindow {
             notebookIsOpen = false
+            if let alert = deleteAlert {
+                deleteAlert = nil
+                window.endSheet(alert.window, returnCode: .cancel)
+            }
             cancelNotebookExportPanel()
             let wasImporting = notebookImporter.isBusy
             notebookImporter.cancel()
@@ -885,13 +914,20 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         }
     }
 
+    private func refreshFavoriteButton() {
+        // Passive popup updates never initiate a disk read.
+        let saved = currentAnalysis.flatMap { try? loadedNotebook?.contains(source: currentSource, analysis: $0) }
+        popup?.updateFavorite(hasResult: currentAnalysis != nil, saved: saved == true)
+    }
+
     @objc private func saveFavorite() {
         defer { popup.refresh() }
         guard let result = currentAnalysis else { stateLabel.stringValue = "分析完成后才能收藏。"; return }
         do {
-            try notebook.save(source: currentSource, analysis: result)
-            if notebookIsOpen { refreshNotebook() }
-            stateLabel.stringValue = "已收藏到本机。"
+            let inserted = try notebook.save(source: currentSource, analysis: result)
+            refreshFavoriteButton()
+            if inserted && notebookIsOpen { refreshNotebook() }
+            stateLabel.stringValue = inserted ? "已收藏到本机。" : "已收藏，无需重复保存。"
         }
         catch { stateLabel.stringValue = error.localizedDescription }
     }
@@ -943,7 +979,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             ? "取消本次导入。已开始的读取可能在后台结束，但不会再显示预览或提交。"
             : "选择原生 JSON 备份，预览数量后只追加新记录。"
         notebookImportButton.isEnabled = canCancelImport || (ready && !exportInProgress && !notebookImporter.isBusy)
-        notebookDeleteButton.isEnabled = ready && selectedNotebookEntry != nil
+        notebookDeleteButton.isEnabled = ready && selectedNotebookEntry != nil && !notebookImporter.isBusy
         if reviewWindow != nil {
             reviewRoundActions.item(at: 3)?.isEnabled = canExportReviewRound
             updateReviewDraftAction()
@@ -982,6 +1018,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
 
     @objc private func reloadNotebook() {
         notebook.reload()
+        refreshFavoriteButton()
         refreshNotebook()
     }
 
@@ -1005,14 +1042,29 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     }
 
     @objc private func deleteFavorite() {
-        guard !notebookSearchPending, let entry = selectedNotebookEntry else { return }
-        let neighbor = notebookBrowser.neighborID
-        do {
-            try notebook.delete(id: entry.id)
-            preferredNotebookID = neighbor
-            refreshNotebook()
+        guard let notebookWindow, notebookWindow.isVisible, notebookWindow.attachedSheet == nil,
+              deleteAlert == nil, !notebookImporter.isBusy, !notebookSearchPending,
+              notebook.loadError == nil, let entry = selectedNotebookEntry else { return }
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "删除这条收藏？"
+        alert.informativeText = "删除后无法撤销。当前复习回合和草稿不受影响。\n\n" + String(entry.source.prefix(100))
+        alert.addButton(withTitle: "取消").keyEquivalent = "\r"
+        alert.addButton(withTitle: "删除").hasDestructiveAction = true
+        deleteAlert = alert
+        alert.beginSheetModal(for: notebookWindow) { [weak self, weak alert] response in
+            guard let self, let alert, self.deleteAlert === alert else { return }
+            self.deleteAlert = nil
+            guard response == .alertSecondButtonReturn, self.notebookIsOpen,
+                  notebookWindow.isVisible, !self.notebookSearchPending else { return }
+            let neighbor = self.notebookBrowser.neighborID
+            do {
+                try self.notebook.delete(confirmed: entry, selectedID: self.selectedNotebookEntry?.id)
+                self.preferredNotebookID = neighbor
+                self.refreshFavoriteButton()
+                self.refreshNotebook()
+            } catch { self.notebookState.stringValue = error.localizedDescription }
         }
-        catch { notebookState.stringValue = error.localizedDescription }
     }
 
     @objc private func startReview() {
@@ -1147,7 +1199,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             updateNotebookSummary()
             return
         }
-        guard let notebookWindow, notebookWindow.isVisible, !notebookSearchPending, !exportInProgress, !notebookImporter.isBusy else { return }
+        guard let notebookWindow, notebookWindow.isVisible, notebookWindow.attachedSheet == nil, !notebookSearchPending, !exportInProgress, !notebookImporter.isBusy else { return }
         if let error = notebook.loadError { notebookState.stringValue = error; return }
         let request = notebookImporter.begin()
         notebookImportMessage = nil
@@ -1207,6 +1259,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             }
             do {
                 let count = try self.notebook.applyImport(plan)
+                self.refreshFavoriteButton()
                 self.finishImport(request, message: "已追加 \(count) 条，跳过完全相同的 \(plan.duplicateCount) 条。当前搜索可能隐藏新记录。")
                 self.refreshNotebook()
             } catch { self.finishImport(request, message: self.importFailureMessage(error)) }
@@ -1627,7 +1680,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         guard let identity = diagnosticTarget.selectedItem?.representedObject as? SelectionCommandIdentity,
               let app = NSRunningApplication(processIdentifier: identity.pid), !app.isTerminated,
               identity.matches(pid: app.processIdentifier, launchDate: app.launchDate) else {
-            showSelectionCommandError(message: "诊断目标已退出或改变。请刷新应用列表，重新选择目标后读取选区。")
+            showSelectionCommandError(diagnostic: true, message: "诊断目标已退出或改变。请刷新应用列表，重新选择目标后读取选区。")
             return
         }
         capture(app: app, automaticallyAnalyze: false)

@@ -5,10 +5,13 @@ import Carbon
 enum SelectionTextOrigin {
     case accessibility, scopedAccessibility, clipboard
 
-    /// Translation commands accept every capture source. Diagnostics only display text.
-    func analyzeAutomaticallyIfAllowed(requested: Bool, text: String, analyze: () -> Void) {
-        guard requested, !text.isEmpty else { return }
-        analyze()
+    enum Presentation { case silent, diagnostic, preview, analyze }
+
+    /// Decide before cache lookup, key access or HTTP. Manual reads remain offline.
+    func presentation(requested: Bool, text: String) -> Presentation {
+        guard requested else { return .diagnostic }
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .silent }
+        return text.utf16.count > 2_000 ? .preview : .analyze
     }
 }
 

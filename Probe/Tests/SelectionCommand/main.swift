@@ -13,11 +13,14 @@ check(!window.matches(current: nil), "lost captured window fails closed")
 check(SelectionWindowIdentity<String>(captured: nil).matches(current: nil), "unsupported window attribute makes no window claim")
 // Use the same action router as finishCapture. The fake action represents cache/HTTP entry.
 for origin in [SelectionTextOrigin.accessibility, .scopedAccessibility, .clipboard] {
-    var entries = 0
-    origin.analyzeAutomaticallyIfAllowed(requested: false, text: "example") { entries += 1 }
-    origin.analyzeAutomaticallyIfAllowed(requested: true, text: "") { entries += 1 }
-    check(entries == 0, "diagnostics and failed captures must remain offline")
-    origin.analyzeAutomaticallyIfAllowed(requested: true, text: "example") { entries += 1 }
-    check(entries == 1, "a successful translation capture starts analysis once")
+    check(origin.presentation(requested: false, text: "example") == .diagnostic, "manual read stays offline")
+    check(origin.presentation(requested: false, text: "") == .diagnostic, "keep diagnostic errors visible")
+    for empty in ["", " \n\t"] {
+        check(origin.presentation(requested: true, text: empty) == .silent, "no empty translation popup")
+    }
+    let boundary = String(repeating: "😀", count: 1000)
+    check(origin.presentation(requested: true, text: boundary) == .analyze, "ordinary selection")
+    check(origin.presentation(requested: true, text: boundary + " ") == .preview, "count raw UTF16")
+    check(origin.presentation(requested: true, text: String(repeating: "a", count: 20000)) == .preview, "long selection offline")
 }
 print("Selection command source, window and automatic analysis checks passed")
