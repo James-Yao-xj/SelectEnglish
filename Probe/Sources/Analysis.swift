@@ -243,13 +243,20 @@ enum AppError: LocalizedError {
 }
 
 /// Nonsecret settings. The full endpoint is used without adding path components.
+enum ThinkingMode: String, CaseIterable {
+    case automatic, providerDefault, disabled
+}
+
 struct AIConfiguration {
     let endpoint: String
     let model: String
+    var thinkingMode: ThinkingMode = .automatic
 
     /// Reuse requires the same request bytes. Swift String equality folds canonical variants.
-    func matchesPreviousRequest(source: String, previousSource: String, previousEndpoint: String, previousModel: String) -> Bool {
-        source.utf8.elementsEqual(previousSource.utf8)
+    func matchesPreviousRequest(source: String, previousSource: String, previousEndpoint: String, previousModel: String,
+                                previousThinkingMode: ThinkingMode = .automatic) -> Bool {
+        thinkingMode == previousThinkingMode
+            && source.utf8.elementsEqual(previousSource.utf8)
             && endpoint.utf8.elementsEqual(previousEndpoint.utf8)
             && model.utf8.elementsEqual(previousModel.utf8)
     }
@@ -323,9 +330,10 @@ final class AnalysisClient {
             "messages": [["role": "system", "content": instruction],
                          ["role": "user", "content": String(decoding: sourceData, as: UTF8.self)]]
         ]
-        // Apply this documented option only to the official host and known current models.
-        if url.host?.lowercased() == "api.deepseek.com",
-           ["deepseek-flash", "deepseek-v4-pro"].contains(configuration.model) {
+        // Never infer support from a hostname suffix or a model prefix.
+        let knownModel = url.host?.lowercased() == "api.deepseek.com"
+            && ["deepseek-flash", "deepseek-v4-pro"].contains(configuration.model)
+        if configuration.thinkingMode == .disabled || (configuration.thinkingMode == .automatic && knownModel) {
             body["thinking"] = ["type": "disabled"]
         }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)

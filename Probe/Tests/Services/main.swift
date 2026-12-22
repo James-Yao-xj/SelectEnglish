@@ -365,7 +365,12 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
             ("https://api.deepseek.com/chat/completions", "deepseek-v4-pro-extra", false),
             ("https://api.deepseek.com/chat/completions", "DEEPSEEK-FLASH", false)
         ]
-        for (endpoint, model, expectedThinkingControl) in providerCases {
+        let overrides: [(String, String, Bool, ThinkingMode)] = [
+            ("https://proxy.invalid/chat/completions", "new-model", true, .disabled),
+            ("https://api.deepseek.com/chat/completions", "deepseek-flash", false, .providerDefault)
+        ]
+        let automatic = providerCases.map { ($0.0, $0.1, $0.2, ThinkingMode.automatic) }
+        for (endpoint, model, expectedThinkingControl, mode) in automatic + overrides {
             MockProtocol.handler = { request in
                 let body: Data
                 if let direct = request.httpBody { body = direct }
@@ -384,13 +389,16 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
                 }
                 let object = try JSONSerialization.jsonObject(with: body) as! [String: Any]
                 if expectedThinkingControl {
-                    try check((object["thinking"] as? [String: String]) == ["type": "disabled"], "official current model uses explicit non-thinking")
-                } else { try check(object["thinking"] == nil, "custom host or unknown model gets no vendor option") }
+                    try check((object["thinking"] as? [String: String]) == ["type": "disabled"], "expected explicit non-thinking")
+                } else { try check(object["thinking"] == nil, "unexpected vendor option") }
                 try check(object["reasoning_effort"] == nil && object["max_tokens"] == nil, "no extra reasoning option or truncation cap")
                 try check(object["model"] as? String == model && request.url?.absoluteString == endpoint, "provider and model remain user configured")
                 return (200, envelope)
             }
-            _ = try await client.analyze(text: "keep asking", configuration: AIConfiguration(endpoint: endpoint, model: model), key: "test-key")
+            let config = AIConfiguration(endpoint: endpoint, model: model, thinkingMode: mode)
+            try check(config.matchesPreviousRequest(source: "x", previousSource: "x", previousEndpoint: endpoint,
+                      previousModel: model, previousThinkingMode: .automatic) == (mode == .automatic), "cache mode mismatch")
+            _ = try await client.analyze(text: "keep asking", configuration: config, key: "test-key")
         }
         print("PASS: serialized official DeepSeek host/model boundaries")
 
