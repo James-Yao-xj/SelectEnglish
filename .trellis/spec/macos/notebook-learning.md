@@ -150,3 +150,5 @@ Ten/twenty construction finds first eligible selected record via existing hasCar
 
 ### Engineering constraints (December 13)
 Short-circuit saved fields in place without changing match semantics. Keep the first unrevealed cursor at the end of the contiguous revealed prefix, fresh at zero for new rounds. A reveal closing a gap advances across previously revealed positions. Hiding never rewinds it. Compute eligibility on publication or option changes and reset it on pending/close. Saves refresh an open notebook even when minimized. A closed notebook releases the rows and snapshot, retaining selection UUID and query for the next show. Review stays independent.
+
+Interactive saves deduplicate exact source and analysis bytes, independent of UUID/date. Keep imports unchanged. Confirm deletion (default Cancel), recheck identity, content and disk snapshot. Preserve review drafts.
