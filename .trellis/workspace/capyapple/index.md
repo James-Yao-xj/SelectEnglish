@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 19
-- **Last Active**: 2026-12-21
+- **Total Sessions**: 20
+- **Last Active**: 2026-12-22
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~648 | Active |
+| `journal-1.md` | ~681 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 20 | 2026-12-22 | Mac reassessment fixes and build 22 verification | `7815eef`, `00873e5`, `d8922bc`, `ae04e1b`, `740e2f4`, `af2eb02`, `e5c2808`, `b1e0e9c`, `8d56ca7`, `735f572`, `a234ba9`, `cd27c3e` | `feat/windows-client` |
 | 19 | 2026-12-21 | Mac per-application copy fallback | `90627ae`, `18d2b0f` | `feat/windows-client` |
 | 18 | 2026-12-21 | Windows seven-hour quality iteration and x64 preview | `dbd96e2`, `718472a`, `83e2dea`, `b2269b5`, `5b02a6e`, `49695e8`, `413c632`, `46b8287`, `324c077`, `1c0b837`, `abff7a4` | `feat/windows-client` |
 | 17 | 2026-12-20 | Windows x64 desktop preview | `6cef9dfa04b69353b98589263f09405c0e60ee65`, `ffc57dee634f75db7a7d39544e2cbf8e3e70ccf7`, `f0ba0322f23a5b4442227f00151171c71ec9cd90`, `233b8be65db3e4f05d78b12c5e6e9b9c1621da65`, `a22a2340301c649ac45b656b7358c692eb02c53f`, `ad49c9fa607a630e304ff320b63858b74a30871f`, `4e1610090596487af648393bd665420c94cbc479`, `7a7f0727868c9c6483b716908b0ac4b251769b7a`, `4686f475ee21070f0457aad186a53f5a545b9439`, `77be64400e661c41decde7fe3bb71ca2d3271a31`, `77b979b88f075382a039b52f7883c182bed28b10`, `e04bb384c571a4378ffa2f39fbf7a80bacbe6f6c` | `feat/windows-client` |

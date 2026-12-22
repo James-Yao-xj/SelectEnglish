@@ -646,3 +646,36 @@ Approved apps can use targeted copy after failed AX selection. Kept browser cons
 ### Status
 
 [OK] **Completed**
+
+
+## Session 20: Mac reassessment fixes and build 22 verification
+<!-- trellis-session: v=2 fp=6f14f6fa35610456 -->
+
+**Date**: 2026-12-22
+**Task**: Mac reassessment fixes and build 22 verification
+**Branch**: `feat/windows-client`
+
+### Summary
+
+Integrated apostrophe matching, filtered vocabulary, exact save and confirmed deletion, silent empty selections, long-text preview and thinking preferences. Passed 22 offline executables, stress replay and universal beta package. No live UI or API test.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `7815eef` | Merge remote-tracking branch 'origin/main' into feat/windows-client |
+| `00873e5` | Keep source-matched vocabulary in mixed macOS sentence responses |
+| `d8922bc` | Keep sentence analysis when the sole vocabulary item omits possessive ’s |
+| `ae04e1b` | Distinguish Mac build 22 from the public beta and check Swift 5.9 before compiling |
+| `740e2f4` | fix(mac): make favorite writes idempotent and validate deletion snapshots |
+| `af2eb02` | fix(mac): guard popup actions, preview long selections and confirm favorite deletion |
+| `e5c2808` | feat(mac): support explicit thinking modes in compatible AI requests |
+| `b1e0e9c` | refactor(mac): isolate AI settings and persist thinking preferences |
+| `8d56ca7` | docs(mac): distinguish build 22 selection, privacy and AI behavior |
+| `735f572` | build: omit agent workspaces from source archives while retaining checkout history |
+| `a234ba9` | docs(trellis): capture Mac review decisions and regression contracts |
+| `cd27c3e` | test(mac): record review verification and replayable vocabulary and save stress tests |
+
+### Status
+
+[OK] **Completed**
