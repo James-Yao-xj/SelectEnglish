@@ -129,7 +129,7 @@ enum NotebookImport {
     }
 
     /// Sorted keys make recognized-field comparison stable while retaining raw string bytes.
-    private static func fingerprint<T: Encodable>(_ value: T) throws -> Data {
+    static func fingerprint<T: Encodable>(_ value: T) throws -> Data {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         return try encoder.encode(value)

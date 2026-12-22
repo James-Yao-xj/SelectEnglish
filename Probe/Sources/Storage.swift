@@ -128,11 +128,35 @@ final class NotebookStore {
         return NotebookStore(file: directory.appendingPathComponent("notebook.json"))
     }
 
-    /// Commit to disk before publishing the new in-memory collection.
-    func save(source: String, analysis: Analysis) throws {
+    /// Interactive saves compare exact text and every analysis field, independent of UUID/date.
+    func contains(source: String, analysis: Analysis) throws -> Bool {
+        if let loadError { throw AppError.message(loadError) }
+        let target = try NotebookImport.fingerprint(analysis)
+        for entry in entries where entry.source.utf8.elementsEqual(source.utf8) {
+            if try NotebookImport.fingerprint(entry.analysis) == target { return true }
+        }
+        return false
+    }
+
+    /// Return false without rewriting history when the exact result is already saved.
+    @discardableResult
+    func save(source: String, analysis: Analysis) throws -> Bool {
+        if try contains(source: source, analysis: analysis) {
+            try verifyDiskSnapshot()
+            return false
+        }
         var updated = entries
         updated.insert(SavedAnalysis(id: UUID(), createdAt: Date(), source: source, analysis: analysis), at: 0)
         try persist(updated)
+        return true
+    }
+
+    func delete(confirmed entry: SavedAnalysis, selectedID: UUID?) throws {
+        guard selectedID == entry.id, let current = entries.first(where: { $0.id == entry.id }),
+              try NotebookImport.fingerprint(current) == NotebookImport.fingerprint(entry) else {
+            throw AppError.message("选中的收藏已改变，请重新选择后再删除。")
+        }
+        try delete(id: entry.id)
     }
 
     func delete(id: UUID) throws {
@@ -155,6 +179,12 @@ final class NotebookStore {
         catch let error as CocoaError where error.code == .fileReadNoSuchFile { return nil }
     }
 
+    private func verifyDiskSnapshot() throws {
+        guard try readPersistedData() == persistedData else {
+            throw AppError.message("收藏文件已被其他程序修改，未覆盖文件。请在“我的收藏”中点击“重新读取收藏”后重试。")
+        }
+    }
+
     private func persist(_ updated: [SavedAnalysis]) throws {
         if let loadError { throw AppError.message(loadError) }
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -172,9 +202,7 @@ final class NotebookStore {
         }
         // Refuse observed external changes instead of replacing favorites from a stale snapshot.
         // The sidecar lock covers cooperating instances only, not arbitrary external programs.
-        guard try readPersistedData() == persistedData else {
-            throw AppError.message("收藏文件已被其他程序修改，未覆盖文件。请在“我的收藏”中点击“重新读取收藏”后重试。")
-        }
+        try verifyDiskSnapshot()
         let data = try JSONEncoder().encode(updated)
         try data.write(to: file, options: [.atomic, .completeFileProtectionUnlessOpen])
         persistedData = data

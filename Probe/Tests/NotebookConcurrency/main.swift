@@ -25,9 +25,51 @@ func expectBusy(_ operation: () throws -> Void) throws {
             try saveFromSnapshot(in: URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true), label: CommandLine.arguments[3])
             return
         }
+        try verifyInteractiveFavorites()
         try verifyReloadSnapshots()
         try verifyStore()
         try verifySimultaneousWriters()
+    }
+
+    static func verifyInteractiveFavorites() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("favorites.json")
+        let store = NotebookStore(file: file)
+        let source = "é", result = Analysis(translation: "fixture", expressions: [])
+        let inserted = try store.save(source: source, analysis: result)
+        let original = store.entries[0], bytes = try Data(contentsOf: file)
+        let again = try store.save(source: source, analysis: result)
+        let reopened = NotebookStore(file: file)
+        let repeated = try reopened.save(source: source, analysis: result)
+        let unchanged = try Data(contentsOf: file)
+        try check(inserted && !again && !repeated && bytes == unchanged && reopened.entries.map(\.id) == [original.id],
+                  "exact repeat retains UUID, date and bytes across reopen")
+
+        let alternative = Analysis(translation: "fixture", expressions: [], sentenceExplanation: "another")
+        try reopened.save(source: source, analysis: alternative)
+        try reopened.save(source: "e\u{301}", analysis: result)
+        let imported = SavedAnalysis(id: UUID(), createdAt: original.createdAt, source: source, analysis: result)
+        let plan = try NotebookImport.plan(incoming: [imported], existing: reopened.entries)
+        _ = try reopened.applyImport(plan)
+        try check(reopened.entries.count == 4, "retain alternate analysis, distinct raw source and imported UUID")
+
+        func expectRejected(_ operation: () throws -> Void) throws {
+            do { try operation() } catch { return }
+            throw AppError.message("TEST FAILED: stale favorite action accepted")
+        }
+        let edited = SavedAnalysis(id: original.id, createdAt: original.createdAt, source: source, analysis: alternative)
+        try expectRejected { try store.save(source: source, analysis: result) }
+        try expectRejected { try store.delete(confirmed: original, selectedID: original.id) }
+        try expectRejected { try reopened.delete(confirmed: edited, selectedID: original.id) }
+        try expectRejected { try reopened.delete(confirmed: original, selectedID: imported.id) }
+        try expectRejected { try reopened.delete(confirmed: original, selectedID: nil) }
+        try reopened.delete(confirmed: original, selectedID: original.id)
+        try expectRejected { try reopened.delete(confirmed: original, selectedID: original.id) }
+        let final = NotebookStore(file: file)
+        try check(final.entries.count == 3 && final.entries.last?.id == imported.id,
+                  "confirmed deletion removes only the original record after prepend")
+        print("PASS: exact favorite saves, import identity and guarded deletion")
     }
 
     static func verifyReloadSnapshots() throws {

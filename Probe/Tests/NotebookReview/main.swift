@@ -760,7 +760,9 @@ func cardCounts(_ cards: [ReviewCardFingerprint]) -> [ReviewCardFingerprint: Int
         _ = NotebookReviewSession(entries: store.entries)!.restartedRound()
         let afterPractice = try Data(contentsOf: file)
         try check(afterPractice == bytes && !FileManager.default.fileExists(atPath: file.appendingPathExtension("lock").path), "practice leaves notebook bytes and sidecar untouched")
-        try store.delete(id: first.id)
+        selected.setRecallDraft("fixture draft", forRound: selected.roundID, cardIndex: selected.index)
+        try store.delete(confirmed: first, selectedID: selected.currentID)
+        try check(selected.currentRecallDraft == "fixture draft", "confirmed deletion preserves the current draft")
         try check(store.entries.count == 1 && selected.count == 2 && selected.currentID == first.id,
             "external store changes do not replace a practice snapshot")
         try check(selected.answer == first.analysis.displayText, "snapshot retains the original saved answer after deletion")
