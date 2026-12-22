@@ -58,7 +58,7 @@ struct HomeView: View {
                         }
                     }.buttonStyle(.plain).foregroundStyle(accent)
                 } else {
-                    Text("在其他应用选中英文，重按或按 ⌃⌥⌘T。已配置 AI 时会自动分析。")
+                    Text("在其他应用选中英文，重按或按 ⌃⌥⌘T。已配置 AI 时自动分析短选文，长文发送前需确认。")
                         .foregroundStyle(ink.opacity(0.8))
                 }
             }.font(.system(size: 12))

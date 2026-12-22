@@ -35,10 +35,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     private var resultView: NSTextView { popup.resultView }
     private var stateLabel: NSTextField { popup.stateLabel }
     private var sourceLabel: NSTextField { popup.sourceLabel }
-    private lazy var endpointField = NSTextField()
-    private lazy var modelField = NSTextField()
-    private lazy var keyField = NSSecureTextField()
-    private lazy var settingsState = NSTextField(wrappingLabelWithString: "")
+    private lazy var settingsForm = AISettingsForm()
     private lazy var notebookBrowser = NotebookBrowser()
     private lazy var notebookSearch = NSSearchField()
     private lazy var notebookOrder = NSPopUpButton(frame: .zero, pullsDown: false)
@@ -95,7 +92,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     }
     private var currentAnalysis: Analysis? { didSet { refreshFavoriteButton() } }
     /// One completed result in memory only. Credentials and failures are never cached.
-    private var lastCompleted: (source: String, endpoint: String, model: String, result: Analysis)?
+    private var lastCompleted: (source: String, endpoint: String, model: String, mode: ThinkingMode, result: Analysis)?
     /// Invalidates AX and AI results after a newer trigger, cancel, or window close.
     private var generation = 0
     private var analysisTask: Task<Void, Never>?
@@ -272,26 +269,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     }
 
     private func makeSettingsWindow() {
-        let (window, stack) = window(title: "SelectEnglish · AI 设置", width: 720, height: 540)
+        let (window, stack) = window(title: "SelectEnglish · AI 设置", width: 720, height: 600)
         settingsWindow = window
         window.delegate = self
-        stack.addArrangedSubview(NSTextField(wrappingLabelWithString: "保存配置后，重按、菜单翻译和快捷键会自动分析读到的文字，包括可能不完整的网页或 PDF 选区。未配置时只显示原文。密钥以明文保存在本机用户私有文件中，仅当前用户可读写。旧版升级后需重新输入一次；同一服务留空可保留本地密钥，更换服务域名需输入新密钥。"))
-        stack.addArrangedSubview(NSTextField(labelWithString: "完整 HTTPS 接口地址（包含 /chat/completions）"))
-        endpointField.setAccessibilityLabel("完整 HTTPS 接口地址")
-        endpointField.placeholderString = "https://你的服务地址/v1/chat/completions"
-        stack.addArrangedSubview(endpointField)
-        stack.addArrangedSubview(NSTextField(labelWithString: "模型名称"))
-        modelField.setAccessibilityLabel("模型名称")
-        stack.addArrangedSubview(modelField)
-        stack.addArrangedSubview(NSTextField(labelWithString: "API 密钥（只输入新密钥，不显示已保存密钥）"))
-        keyField.setAccessibilityLabel("新 API 密钥，留空保留已保存密钥")
-        keyField.placeholderString = "留空以保留已保存密钥"
-        stack.addArrangedSubview(keyField)
+        settingsForm.addFields(to: stack)
         browserCopyToggle.target = self
         browserCopyToggle.action = #selector(setBrowserCopyOption)
         stack.addArrangedSubview(browserCopyToggle)
         stack.addArrangedSubview(NSTextField(wrappingLabelWithString: "重按、菜单翻译或 ⌃⌥⌘T 读取浏览器选区失败时，可向原浏览器发送 ⌘C，临时复制并尝试恢复剪贴板。已配置 AI 时复制结果会自动发送，并发复制可能误发无关文字。不监听全局键盘；剪贴板管理器可能记录文本。手动诊断不会复制。"))
-        stack.addArrangedSubview(settingsState)
+        stack.addArrangedSubview(settingsForm.status)
         stack.addArrangedSubview(buttons([("保存设置", #selector(saveSettings)), ("删除已保存密钥", #selector(deleteKey))]))
         finishLayout(stack)
     }
@@ -418,7 +404,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         let helpScroll = scroll(help, height: 340)
         help.string = """
         1. 先了解会发送什么
-        配置 AI 后，在其他应用选中英文并重按或使用翻译选区命令，读取成功后会自动分析，包括可能不完整的网页或 PDF 选区。读取失败时默认尝试 ⌘C 并恢复剪贴板。复制结果也会发送给 AI。请先选中文字，避免误发整行或同时复制的内容。未配置时只显示原文。请勿选择密码、个人隐私或不宜交给该服务的内容。
+        配置 AI 后，在其他应用选中英文并重按或使用翻译选区命令，短选区读取成功后会自动分析，超过 2,000 个 UTF-16 单元需先确认发送。网页或 PDF 选区可能不完整。读取失败时默认尝试 ⌘C 并恢复剪贴板。复制结果也会发送给 AI。请先选中文字，避免误发整行或同时复制的内容。未配置时只显示原文。请勿选择密码、个人隐私或不宜交给该服务的内容。
 
         2. 配置你自己的 AI 服务
         在“AI 设置”填写完整接口地址、模型和密钥。服务可能收费；数据保留和使用方式由该服务的政策决定。应用不会替你创建服务账户。
@@ -556,10 +542,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         // Repeated presentation must not replace an open settings draft.
         if !settingsWindow.isVisible && !settingsWindow.isMiniaturized {
             browserCopyToggle.state = copyPolicy.browsersEnabled ? .on : .off
-            endpointField.stringValue = UserDefaults.standard.string(forKey: "ai.endpoint") ?? ""
-            modelField.stringValue = UserDefaults.standard.string(forKey: "ai.model") ?? ""
-            keyField.stringValue = ""
-            settingsState.stringValue = "密钥保存在本机私有文件。从旧版升级请重新输入一次；留空可保留本地已有密钥。"
+            settingsForm.load()
         }
         show(settingsWindow)
     }
@@ -648,42 +631,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
     @objc private func saveSettings() {
         invalidate()
         lastCompleted = nil
-        do {
-            let configuration = AIConfiguration(endpoint: endpointField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines),
-                                                model: modelField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines))
-            _ = try configuration.validatedURL()
-            let newKey = keyField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            if newKey.isEmpty && UserDefaults.standard.string(forKey: "ai.keyOrigin") != configuration.origin {
-                throw AppError.message("更换 AI 服务时必须输入该服务的新密钥，不能复用旧服务密钥。")
-            }
-            if !newKey.isEmpty {
-                try AIConfiguration.validateKey(newKey)
-                try KeyStore.saveBound(newKey, origin: configuration.origin)
-            }
-            UserDefaults.standard.set(configuration.endpoint, forKey: "ai.endpoint")
-            UserDefaults.standard.set(configuration.model, forKey: "ai.model")
-            keyField.stringValue = ""
-            settingsState.stringValue = newKey.isEmpty
-                ? "地址和模型已保存；将沿用已有密钥（本次未检查）。若未保存过密钥，请输入后再保存。"
-                : "地址、模型和新密钥已保存。下次重按或点击分析会向此接口发送原文。"
-        } catch { settingsState.stringValue = error.localizedDescription }
+        settingsForm.save()
     }
 
     @objc private func deleteKey() {
         invalidate()
         lastCompleted = nil
-        do { try KeyStore.save(""); keyField.stringValue = ""; settingsState.stringValue = "已删除密钥，不会再自动请求 AI。" }
-        catch { settingsState.stringValue = error.localizedDescription }
-    }
-
-    private func configuration() throws -> AIConfiguration {
-        let configuration = AIConfiguration(endpoint: UserDefaults.standard.string(forKey: "ai.endpoint") ?? "",
-                                            model: UserDefaults.standard.string(forKey: "ai.model") ?? "")
-        _ = try configuration.validatedURL()
-        guard UserDefaults.standard.string(forKey: "ai.keyOrigin") == configuration.origin else {
-            throw AppError.message("此服务尚未绑定密钥，请在 AI 设置中重新输入并保存。")
-        }
-        return configuration
+        settingsForm.deleteKey()
     }
 
     /// Capture before opening the window. A newer action invalidates this AX result.
@@ -819,12 +773,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
         guard !currentSource.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { stateLabel.stringValue = "请先在其他应用选中英文，再用力点按。"; return }
         guard currentSource.utf16.count <= SelectedTextLimit.maximumUTF16Units else { stateLabel.stringValue = "原文过长（长度上限 20,000），请缩短选区。"; return }
         let settings: AIConfiguration
-        do { settings = try configuration() }
+        do { settings = try AISettingsForm.configuration() }
         catch { stateLabel.stringValue = "原文已读取；\(error.localizedDescription)"; return }
         popup.setAnalysisAction(hasText: true)
         if !bypassReuse, let previous = lastCompleted,
            settings.matchesPreviousRequest(source: currentSource, previousSource: previous.source,
-                                           previousEndpoint: previous.endpoint, previousModel: previous.model) {
+                                           previousEndpoint: previous.endpoint, previousModel: previous.model, previousThinkingMode: previous.mode) {
             currentAnalysis = previous.result
             popup.display(previous.result)
             stateLabel.stringValue = "已复用上次结果，本次未请求 AI。"
@@ -847,7 +801,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
                 let result = try await self.client.analyze(text: text, configuration: settings, key: key)
                 guard self.generation == requestGeneration, !Task.isCancelled else { return }
                 self.currentAnalysis = result
-                self.lastCompleted = (text, settings.endpoint, settings.model, result)
+                self.lastCompleted = (text, settings.endpoint, settings.model, settings.thinkingMode, result)
                 self.popup.display(result)
                 let now = ProcessInfo.processInfo.systemUptime
                 let totalSeconds = now - actionStarted
@@ -886,7 +840,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, NS
             // A closing window may still report isVisible while this delegate call runs.
             updateDiagnosticPolling(excluding: window)
         }
-        if window === settingsWindow { keyField.stringValue = "" }
+        if window === settingsWindow { settingsForm.clearKeyDraft() }
         if window === notebookWindow {
             notebookIsOpen = false
             if let alert = deleteAlert {
