@@ -435,6 +435,11 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
             ("The scientist scrutinized the results.", "banana"),
             ("The scientists scrutinized the results.", "scientist"),
             ("A neuroscientist led the study.", "scientist"),
+            ("A neuroscientist’s work.", "scientist"),
+            ("The company's resilience grew.", "compan"),
+            ("The company's resilience grew.", "resilien"),
+            ("The company's-led study.", "company"),
+            ("company’s", "company"),
             ("A scientist-led study.", "scientist"),
             ("A scientist-led study.", "led"),
             ("They checked the internet.", "net"),
@@ -492,6 +497,16 @@ func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
             try check(filtered == Analysis(translation: mixedVocabulary.translation, expressions: mixedVocabulary.expressions,
                                            vocabulary: [resilience, grew], sentenceExplanation: mixedVocabulary.sentenceExplanation),
                       "HTTP result drops only the partial possessive and preserves matched entries in order")
+        }
+        let bareNoun = vocabularyResult("company")
+        let nounContent = String(decoding: try JSONEncoder().encode(bareNoun), as: UTF8.self)
+        let nounEnvelope = try JSONSerialization.data(withJSONObject: ["choices": [["message": ["content": nounContent]]]])
+        MockProtocol.handler = { _ in (200, nounEnvelope) }
+        for source in ["The company's resilience grew.", "The company’s resilience grew."] {
+            let filtered = try await client.analyze(text: source, configuration: settings, key: "test-key")
+            try check(filtered.vocabulary == [] && filtered.translation == bareNoun.translation
+                      && filtered.sentenceExplanation == bareNoun.sentenceExplanation,
+                      "omitting a lone possessive suffix preserves the sentence without showing the bare noun")
         }
         let decodedMixed = try JSONDecoder().decode(Analysis.self, from: mixedData)
         try check(decodedMixed == mixedVocabulary, "decoding alone preserves historical vocabulary")

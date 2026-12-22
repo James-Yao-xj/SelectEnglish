@@ -99,8 +99,11 @@ struct Analysis: Codable, Equatable {
                 }
             let matched = vocabulary.filter { Self.containsSourceForm($0.word, in: comparisonSource) }
             if matched.count != vocabulary.count {
-                // Only a sentence or fragment can retain a partial vocabulary list.
-                guard !isSingleWord, !matched.isEmpty else {
+                // A lone bare noun may omit ’s. Drop it without presenting it as a source form.
+                let omittedSuffix = vocabulary.count == 1
+                    && vocabulary[0].word.allSatisfy(\.isLetter)
+                    && Self.containsSourceForm(vocabulary[0].word + "'s", in: comparisonSource)
+                guard !isSingleWord, !matched.isEmpty || omittedSuffix else {
                     throw AppError.message("AI 返回的生词与原文词形不符，请重试。")
                 }
                 return Analysis(translation: translation, expressions: expressions, vocabulary: matched,
